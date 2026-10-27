@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Complete deterministic build:
-Build 252 themes (192 base + 30 round-7 Italian + 30 round-8 German + 30 round-9 Russian)
+Build 252 themes (192 base + 30 round-7 Italian + 30 round-8 German + 30 round-9 Russian + 30 round-10 German)
 Committed to git, 0root.ai as hosting context.
 
 The committed HEAD already has 342 themes (192 base + 30 r7 + 30 r8 + 30 r9).
