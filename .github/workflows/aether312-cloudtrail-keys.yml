@@ -1,0 +1,21 @@
+name: AETHER-312 CloudTrail Regional Key Provenance
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - '.github/workflows/aether312-cloudtrail-keys.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-cloudtrail-key-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/312 -p 'test_*.py' -v
+      - run: echo 'Synthetic CloudTrail key parity is not independently authenticated AWS provenance.'
