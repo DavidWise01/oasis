@@ -20,5 +20,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
       - run: python3 -m unittest discover -s aether/308 -p 'test_*.py' -v
       - run: echo 'STS caller identity is not bucket ownership. S3 readback is not independent custody.'
