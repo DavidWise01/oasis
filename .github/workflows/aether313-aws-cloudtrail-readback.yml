@@ -1,0 +1,22 @@
+name: AETHER-313 AWS CloudTrail Readback Qualification
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/313/**'
+      - '.github/workflows/aether313-aws-cloudtrail-readback.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-cloudtrail-acquisition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/313 -p 'test_*.py' -v
+      - run: echo 'This mocked suite performs zero live AWS calls and cannot qualify independent custody.'
