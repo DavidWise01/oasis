@@ -1,0 +1,56 @@
+{
+  "schema": "restitution65-observation/v1",
+  "mark": ".dlw",
+  "run": 46200110594,
+  "artifact": 15285132489,
+  "source_commit": "307d4ec91a0f8e7897360609e16d45a3375d0153",
+  "archive_sha256": "2165dc3a473e0e5cba658f6238532c77fc4e4bf2ab07f2a9575979d34719fc0e",
+  "timings_sha256": "efafdf812fa330859f4a571e00e95126880fe9dc1f1d7394e65c0154a2e17791",
+  "checksums_verified": 12,
+  "scope": "single hosted run, genesis based, Qualified::advance only",
+  "percentile": "nearest rank",
+  "rows": [
+    {
+      "scenario": "balanced",
+      "pairs": 360,
+      "median_base_ns": 906012.5,
+      "median_opt_ns": 876741,
+      "p95_base_ns": 1234417,
+      "p95_opt_ns": 1173565,
+      "speedup": 1.0743640809750623,
+      "faster_pairs": 316
+    },
+    {
+      "scenario": "scarcity",
+      "pairs": 360,
+      "median_base_ns": 3237754.5,
+      "median_opt_ns": 3191492.5,
+      "p95_base_ns": 5390526,
+      "p95_opt_ns": 5304736,
+      "speedup": 1.015246450634204,
+      "faster_pairs": 210
+    },
+    {
+      "scenario": "churn",
+      "pairs": 360,
+      "median_base_ns": 1160621.5,
+      "median_opt_ns": 1104684.5,
+      "p95_base_ns": 1652301,
+      "p95_opt_ns": 1573671,
+      "speedup": 1.0447534072170728,
+      "faster_pairs": 303
+    },
+    {
+      "scenario": "all",
+      "pairs": 1080,
+      "median_base_ns": 1178242,
+      "median_opt_ns": 1126808,
+      "p95_base_ns": 4916822,
+      "p95_opt_ns": 4866807,
+      "speedup": 1.0293905540912156,
+      "faster_pairs": 829
+    }
+  ],
+  "general_performance_authority": "HOLD",
+  "replication": "UNVERIFIED"
+}
