@@ -1,0 +1,21 @@
+name: AETHER-305 Witness Challenge Qualification
+on:
+  push:
+    paths:
+      - 'aether/292/**'
+      - 'aether/305/**'
+      - '.github/workflows/aether305-witness-challenge.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-challenge-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/305 -p 'test_*.py' -v
+      - run: echo 'Ed25519 signatures and pinned claims do not independently prove external custody.'
