@@ -1,0 +1,26 @@
+name: AETHER-307 Provider Highwater Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/264/**'
+      - 'aether/292/**'
+      - 'aether/294/**'
+      - 'aether/297/**'
+      - 'aether/305/**'
+      - 'aether/306/**'
+      - 'aether/307/**'
+      - '.github/workflows/aether307-provider-highwater.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-provider-highwater:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/307 -p 'test_*.py' -v
+      - run: echo 'Owner-bound S3 metadata and signed highwater are not independent immutable provider custody.'
