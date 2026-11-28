@@ -1,0 +1,24 @@
+name: AETHER-306 Remote Witness Acquisition
+on:
+  push:
+    paths:
+      - 'aether/264/**'
+      - 'aether/292/**'
+      - 'aether/294/**'
+      - 'aether/305/**'
+      - 'aether/306/**'
+      - '.github/workflows/aether306-remote-witness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-witness-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/306 -p 'test_*.py' -v
+      - run: echo 'Remote preimage/signature parity cannot establish independently controlled custody.'
