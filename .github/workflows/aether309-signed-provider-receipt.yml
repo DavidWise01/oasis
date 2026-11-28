@@ -1,0 +1,26 @@
+name: AETHER-309 Provider Receipt and Credential Ancestry
+on:
+  push:
+    paths:
+      - 'aether/264/**'
+      - 'aether/292/**'
+      - 'aether/296/**'
+      - 'aether/297/**'
+      - 'aether/307/**'
+      - 'aether/308/**'
+      - 'aether/309/**'
+      - '.github/workflows/aether309-signed-provider-receipt.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-signed-receipt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/309 -p 'test_*.py' -v
+      - run: echo 'Receipt signatures, caller-account identity and declared graph independence are not remote custody proof.'
