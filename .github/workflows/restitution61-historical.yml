@@ -1,0 +1,68 @@
+name: RESTITUTION-61 historical linkage
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution61-historical.yml'
+permissions:
+  contents: read
+jobs:
+  linkage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compile and link historical revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$(mktemp -d "$RUNNER_TEMP/restitution61-evidence.XXXXXXXX")"
+          echo "OUT=$out" >> "$GITHUB_ENV"
+          lab="$(mktemp -d "$RUNNER_TEMP/restitution61-build.XXXXXXXX")"
+          base=33ccd22342da653c67d298b0650d228a8d84129d
+          opt=d3303057236098aa0899c2d8664c6508dd757542
+          test "$(git rev-parse "$opt^")" = "$base"
+          printf '%s\n%s\n' "$base" "$opt" > "$out/revisions.txt"
+          git worktree add --detach "$lab/base" "$base"
+          git worktree add --detach "$lab/opt" "$opt"
+          rustup toolchain install 1.100.0 --profile minimal
+          rustc +1.100.0 -Vv > "$out/rustc.txt"
+          for side in base opt; do
+            crate="$lab/$side/apps/uep/rust"
+            cp apps/uep/rust/Cargo.lock "$crate/Cargo.lock"
+            cargo +1.100.0 test --locked --lib --manifest-path "$crate/Cargo.toml" > "$out/$side-test.log" 2>&1
+            sed -i "s/^name = \"oasis-uep\"/name = \"oasis-uep-$side\"/;s/\[\"rlib\", \"cdylib\"\]/[\"rlib\"]/" "$crate/Cargo.toml"
+            git -C "$lab/$side" diff -- apps/uep/rust/Cargo.toml > "$out/$side-manifest.patch"
+            git -C "$lab/$side" diff --exit-code -- apps/uep/rust/src
+          done
+          mkdir -p "$lab/harness/src"
+          cat > "$lab/harness/Cargo.toml" <<EOF
+          [package]
+          name = "restitution61-linkage"
+          version = "0.1.0"
+          edition = "2021"
+          [dependencies]
+          base = { package = "oasis-uep-base", path = "$lab/base/apps/uep/rust" }
+          opt = { package = "oasis-uep-opt", path = "$lab/opt/apps/uep/rust" }
+          EOF
+          cat > "$lab/harness/src/main.rs" <<'RS'
+          fn main() {
+              let a = base::restitution::estimate(120000000000,[999;22],[0;22]).unwrap();
+              let b = opt::restitution::estimate(120000000000,[999;22],[0;22]).unwrap();
+              assert_eq!((a.due_cents,a.carbon_cents,a.ai_cents),(b.due_cents,b.carbon_cents,b.ai_cents));
+              println!("historical libraries linked; arithmetic smoke parity passed");
+          }
+          RS
+          cargo +1.100.0 generate-lockfile --manifest-path "$lab/harness/Cargo.toml" > "$out/resolve.log" 2>&1
+          cp "$lab/harness/Cargo.lock" "$out/harness.Cargo.lock"
+          cargo +1.100.0 run --locked --release --manifest-path "$lab/harness/Cargo.toml" > "$out/linkage.log" 2>&1
+          (cd "$out" && sha256sum * > SHA256SUMS)
+      - name: Retain evidence
+        if: always() && env.OUT != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: restitution61-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.OUT }}/
+          if-no-files-found: error
