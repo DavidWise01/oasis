@@ -26,8 +26,9 @@ jobs:
           python3 tools/restitution55_verify.py "$out/ledger.jsonl" > "$out/verification.json"
           cargo +1.100.0 run --locked --release --bin restitution54_ledger > "$out/replay.jsonl"
           cmp "$out/ledger.jsonl" "$out/replay.jsonl"
+          python3 tools/restitution57_checkpoint.py "$out/ledger.jsonl" > "$out/adversarial.json"
           rm "$out/replay.jsonl"
-          (cd "$out" && sha256sum commit.txt ledger.jsonl verification.json > SHA256SUMS)
+          (cd "$out" && sha256sum commit.txt ledger.jsonl verification.json adversarial.json > SHA256SUMS)
       - name: Upload qualified ledger
         if: success()
         uses: actions/upload-artifact@v4
