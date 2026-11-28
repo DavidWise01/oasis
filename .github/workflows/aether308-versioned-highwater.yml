@@ -1,0 +1,24 @@
+name: AETHER-308 Version-Pinned Provider High-Water
+on:
+  push:
+    paths:
+      - 'aether/264/**'
+      - 'aether/296/**'
+      - 'aether/297/**'
+      - 'aether/306/**'
+      - 'aether/307/**'
+      - 'aether/308/**'
+      - '.github/workflows/aether308-versioned-highwater.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-versioned-highwater:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s aether/308 -p 'test_*.py' -v
+      - run: echo 'STS caller identity is not bucket ownership. S3 readback is not independent custody.'
