@@ -1,0 +1,20 @@
+name: AETHER-311 CloudTrail Native Digest Integrity
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - '.github/workflows/aether311-cloudtrail-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-cloudtrail-integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/311 -p 'test_*.py' -v
+      - run: echo 'Locally supplied CloudTrail keys and synthetic signatures do not prove independent AWS origin.'
