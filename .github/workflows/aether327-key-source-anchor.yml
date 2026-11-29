@@ -1,0 +1,24 @@
+name: AETHER-327 Coordinated RSA Forgery Boundary
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/325/**'
+      - 'aether/326/**'
+      - 'aether/327/**'
+      - '.github/workflows/aether327-key-source-anchor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-key-ancestry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/327 -p 'test_*.py' -v
+      - run: echo 'Synthetic independent key pins do not prove externally authenticated AWS source control. HOLD.'
