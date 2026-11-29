@@ -101,9 +101,9 @@ class CrossWitnessGossip358(unittest.TestCase):
  def test_claimed_time_after_cutoff(self):
   self.mutate(0,observed_utc_claim="2026-11-29T00:00:00Z")
   with self.assertRaisesRegex(ValueError,"GOSSIP_TIME_CLAIM_AFTER_CUTOFF"):self.offline()
- def test_missing_gossip_coverage(self):
+ def test_missing_gossip_message(self):
   self.gossip["messages"].pop();self.repin()
-  with self.assertRaisesRegex(ValueError,"GOSSIP_COVERAGE_INCOMPLETE"):self.offline()
+  with self.assertRaisesRegex(ValueError,"GOSSIP_MESSAGE_COUNT_INVALID"):self.offline()
  def test_duplicate_gossip_message_replay(self):
   self.gossip["messages"].append(copy.deepcopy(self.gossip["messages"][0]))
   self.repin()
