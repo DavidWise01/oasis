@@ -94,15 +94,12 @@ def signed_anchor(plan,pin,bundles,statement,public_pem):
         fail("WITNESS_ANCHOR_SUBSTITUTED")
     if not isinstance(statement["nonce"],str) or not 16<=len(statement["nonce"])<=128:
         fail("WITNESS_NONCE_INVALID")
-def verify(plan,pin,source326,bundles,capture326,statement,public_pem):
+def verify(plan,pin,source325,source326,bundles,capture326,statement,public_pem):
     validate(plan,pin,source326,bundles)
     signed_anchor(plan,pin,bundles,statement,public_pem)
-    previous=verify326(source326,sha(source326),
-                       {"schema":"AETHER-325/plan-v1","targets":[
-                           {"profile":t["profile"]} for t in source326["targets"]]},
-                       bundles,capture326) if False else None
-    # Re-run source chain against a separately provided frozen AETHER-325
-    # plan: this phase cannot reconstruct the complete source plan.
+    previous=verify326(source326,sha(source326),source325,bundles,capture326)
+    if previous["versioned_digest_bytes_match"] is not True:
+        fail("SOURCE326_VERSIONED_DIGEST_PARITY_FAILED")
     results=[qualify312(bundle) for bundle in bundles]
     if not all(r["cloudtrail_signature_matches_selected_key"] for r in results):
         fail("RSA_CHAIN_MISSING")
@@ -113,7 +110,7 @@ def verify(plan,pin,source326,bundles,capture326,statement,public_pem):
             "reasons":["PUBLIC_KEY_PIN_PROVENANCE_NOT_INDEPENDENTLY_OBSERVED",
                        "SIGNED_WITNESS_COULD_SHARE_OPERATOR_ANCESTRY",
                        "SELF_CONSISTENT_REPLACEMENT_RSA_BUNDLE_CAN_PASS_WITH_REPIN",
-                       "SOURCE_326_CAPTURE_NOT_YET_REVALIDATED"]}
+                       "TWO_RSA_KEYS_AND_WITNESS_NOT_PROOF_OF_SEPARATE_CONTROLLERS"]}
 def forgery_probe(original,substitute,anchor):
     """Detect coordinated key+digest+log substitution against a frozen root."""
     if not isinstance(anchor,list) or len(anchor)!=2:fail("TWO_ANCHORS_REQUIRED")
@@ -130,7 +127,7 @@ def forgery_probe(original,substitute,anchor):
 def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(dest="mode",required=True)
     v=sub.add_parser("verify")
-    for key in ("plan","source326-plan","bundles","witness","witness-key"):
+    for key in ("plan","source325-plan","source326-plan","bundles","capture326","witness","witness-key"):
         v.add_argument("--"+key,type=Path,required=True)
     v.add_argument("--plan-sha256",required=True)
     f=sub.add_parser("probe")
@@ -140,8 +137,8 @@ def main():
     try:
         if args.mode=="verify":
             data=lambda k:json.loads(getattr(args,k.replace("-","_")).read_bytes())
-            result=verify(data("plan"),args.plan_sha256,data("source326-plan"),
-                          data("bundles"),None,data("witness"),
+            result=verify(data("plan"),args.plan_sha256,data("source325-plan"),
+                          data("source326-plan"),data("bundles"),data("capture326"),data("witness"),
                           args.witness_key.read_text())
         else:
             data=lambda k:json.loads(getattr(args,k).read_bytes())
