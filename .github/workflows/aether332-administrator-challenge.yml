@@ -1,0 +1,29 @@
+name: AETHER-332 Administrator Challenge and Credential Separation
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/325/**'
+      - 'aether/326/**'
+      - 'aether/327/**'
+      - 'aether/328/**'
+      - 'aether/329/**'
+      - 'aether/330/**'
+      - 'aether/331/**'
+      - 'aether/332/**'
+      - '.github/workflows/aether332-administrator-challenge.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-administrator-challenge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/332 -p 'test_*.py' -v
+      - run: echo 'Two signed challenges can share one operator: independent control unverified. HOLD.'
