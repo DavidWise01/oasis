@@ -1,0 +1,23 @@
+name: AETHER-352 CloudTrail Key Provenance and Checkpoint
+on:
+  push:
+    paths:
+      - 'aether/312/**'
+      - 'aether/350/**'
+      - 'aether/351/**'
+      - 'aether/352/**'
+      - '.github/workflows/aether352-key-custody.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-key-readback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/352 -p 'test_*.py' -v
+      - run: echo 'AWS public-key readback and signed checkpoint are not proof of independent historical custody. HOLD.'
