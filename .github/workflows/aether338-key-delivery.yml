@@ -1,0 +1,24 @@
+name: AETHER-338 CloudTrail Key and Versioned Digest Readback
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/336/**'
+      - 'aether/337/**'
+      - 'aether/338/**'
+      - '.github/workflows/aether338-key-delivery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-key-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/338 -p 'test_*.py' -v
+      - run: echo 'AWS SDK readback claims are not independent public-key provenance or custody. HOLD.'
