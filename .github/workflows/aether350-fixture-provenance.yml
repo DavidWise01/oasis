@@ -1,0 +1,20 @@
+name: AETHER-350 CloudTrail Event Fixture and Witness
+on:
+  push:
+    paths:
+      - 'aether/350/**'
+      - '.github/workflows/aether350-fixture-provenance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/350 -p 'test_*.py' -v
+      - run: echo 'Synthetic or redacted fixture validation does not establish authentic AWS origin or independent time. HOLD.'
