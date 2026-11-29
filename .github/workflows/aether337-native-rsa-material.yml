@@ -1,0 +1,26 @@
+name: AETHER-337 Native RSA Material and Signed Log Parity
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/333/**'
+      - 'aether/334/**'
+      - 'aether/335/**'
+      - 'aether/336/**'
+      - 'aether/337/**'
+      - '.github/workflows/aether337-native-rsa-material.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-native-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/337 -p 'test_*.py' -v
+      - run: echo 'Native RSA matches caller-supplied keys; independently authenticated AWS origin remains unverified. HOLD.'
