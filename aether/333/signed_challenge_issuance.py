@@ -45,7 +45,7 @@ def signature(pub,st):
         pub.verify(raw,canon(body))
     except (ValueError,TypeError,InvalidSignature) as ex:
         raise ValueError("ISSUER_SIGNATURE_INVALID") from ex
-def check(plan,pin,p332,c332,p330,baseline,issue,prior):
+def check(plan,pin,p332,c332,c330,issue,prior):
     strict(plan,{"schema","source332_plan_sha256","source332_response_sha256",
                  "source330_capture_sha256","issuer_key_pem","issuer_key_sha256",
                  "issuer_identity_claim","prior_checkpoint_sha256",
@@ -53,7 +53,7 @@ def check(plan,pin,p332,c332,p330,baseline,issue,prior):
     if plan["schema"]!="AETHER-333/plan-v1" or sha(plan)!=pin:fail("PLAN_PIN_CHANGED")
     if (plan["source332_plan_sha256"]!=sha(p332) or
         plan["source332_response_sha256"]!=sha(c332) or
-        plan["source330_capture_sha256"]!=sha(p330)):
+        plan["source330_capture_sha256"]!=sha(c330)):
         fail("FROZEN_332_OR_330_CHANGED")
     if not isinstance(plan["issuer_key_pem"],str) or digest(plan["issuer_key_pem"].encode())!=plan["issuer_key_sha256"]:
         fail("ISSUER_KEY_PIN_CHANGED")
@@ -111,18 +111,18 @@ def check(plan,pin,p332,c332,p330,baseline,issue,prior):
                        "SIGNED_ISSUE_EXPIRY_TIMES_HAVE_NO_EXTERNAL_CLOCK_ATTESTATION",
                        "ADMINISTRATOR_KEYS_MAY_SHARE_A_COMMON_CONTROLLER",
                        "ISSUANCE_SIGNED_AFTER_RESPONSES_DOES_NOT_PROVE_CHALLENGE_ORDER"]}
-def qualify(plan,pin,p332,c332,p330,prior,issue,p331,c331,p329,root328,
+def qualify(plan,pin,p332,c332,p330,c330,prior,issue,p331,c331,p329,root328,
             baseline,receipts,baseline_pin,rootpin,p327,p325,p326,bundles,
             capture326,witness327,pub327,statements328,pubkeys328):
-    checked=check(plan,pin,p332,c332,p330,baseline,issue,prior)
-    frozen=qualify332(p332,sha(p332),p331,c331,p330,baseline,c332,p329,
+    checked=check(plan,pin,p332,c332,c330,issue,prior)
+    frozen=qualify332(p332,sha(p332),p331,c331,p330,c330,c332,p329,
                       root328,baseline,receipts,baseline_pin,rootpin,p327,p325,
                       p326,bundles,capture326,witness327,pub327,statements328,pubkeys328)
     if frozen["frozen_331_chain_requalified"] is not True:fail("FROZEN_332_CHAIN_FAILED")
     return {**checked,"frozen_332_chain_requalified":True}
 def main():
     ap=argparse.ArgumentParser()
-    names=("plan","source332-plan","responses332","capture330","prior333","issuance333",
+    names=("plan","source332-plan","responses332","source330-plan","capture330","prior333","issuance333",
            "source331-plan","record331","source329-plan","root328","prior329",
            "receipts329","plan327","plan325","plan326","bundles","capture326",
            "witness327","pub327","statements328","pubkeys328")
@@ -133,7 +133,7 @@ def main():
     try:
         def j(n):return json.loads(getattr(a,n.replace("-","_")).read_bytes())
         result=qualify(j("plan"),a.plan_sha256,j("source332-plan"),j("responses332"),
-             j("capture330"),j("prior333"),j("issuance333"),j("source331-plan"),
+             j("source330-plan"),j("capture330"),j("prior333"),j("issuance333"),j("source331-plan"),
              j("record331"),j("source329-plan"),j("root328"),j("prior329"),
              j("receipts329"),a.external_baseline_sha256,a.root328_sha256,
              j("plan327"),j("plan325"),j("plan326"),j("bundles"),j("capture326"),
