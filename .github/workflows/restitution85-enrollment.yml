@@ -1,0 +1,33 @@
+name: RESTITUTION-85 external enrollment verifier
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution85-enrollment.yml'
+      - 'apps/uep/rust/src/bin/restitution85.rs'
+      - 'apps/uep/rust/tools/restitution85_enrollment_test.py'
+permissions:
+  contents: read
+jobs:
+  enrollment:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and qualify enrollment
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r85"
+          mkdir "$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution85
+          python3 apps/uep/rust/tools/restitution85_enrollment_test.py apps/uep/rust/target/release/restitution85 "$d/enrollment" | tee "$d/result.json"
+          git rev-parse HEAD > "$d/source.txt"
+          rustc +1.100.0 -Vv > "$d/compiler.txt"
+          openssl version > "$d/openssl.txt"
+          (cd "$d" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution85-enrollment
+          path: ${{ runner.temp }}/r85/
