@@ -1,0 +1,30 @@
+name: AETHER-333 Signed Issuer Challenge and Time Bounds
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/325/**'
+      - 'aether/326/**'
+      - 'aether/327/**'
+      - 'aether/328/**'
+      - 'aether/329/**'
+      - 'aether/330/**'
+      - 'aether/331/**'
+      - 'aether/332/**'
+      - 'aether/333/**'
+      - '.github/workflows/aether333-signed-issuer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-signed-issuer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/333 -p 'test_*.py' -v
+      - run: echo 'Signed issuer claims are not authenticated live challenge freshness. HOLD.'
