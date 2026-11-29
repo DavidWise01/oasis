@@ -1,0 +1,42 @@
+{
+  "schema": "restitution84-custody/v1",
+  "mark": ".dlw",
+  "source_commit": "8634fe163d6d3fc82877cb6d00c1964aabf55e30",
+  "run": 46276877760,
+  "artifact": 15316028623,
+  "sha256": "52aa1113acf65e109af8971d42e70907636f6c3b5ecfffa80c788b0388a6d3f5",
+  "archive_bytes": 531782,
+  "verified_checksums": {
+    "primary": 40,
+    "inherited": 12
+  },
+  "native": {
+    "race_trials": 10,
+    "accepted": 10,
+    "race_rejected": 70,
+    "restart_rejected": 10,
+    "adversarial_rejected": 5,
+    "untrusted_key_files_ignored": true
+  },
+  "registry_qualification": "PASS_SCOPED",
+  "custody": "UNVERIFIED",
+  "required_external_provisioning": {
+    "roots": [
+      1,
+      2,
+      3
+    ],
+    "algorithm": "Ed25519",
+    "public_key_format": "canonical DER SubjectPublicKeyInfo",
+    "required_per_root": [
+      "public key",
+      "independent custody evidence",
+      "domain-separated challenge signature",
+      "operator-approved key fingerprint"
+    ],
+    "private_keys": "never submitted to repository or shared runner",
+    "approval": "out-of-band trusted enrollment; signatures alone do not establish independence"
+  },
+  "phase_freeze": "HOLD",
+  "actual_payments": 0
+}
