@@ -1,0 +1,51 @@
+{
+  "schema": "restitution101-freeze/v1",
+  "watermark": ".dlw",
+  "scope": "synthetic portable authority technical qualification",
+  "sealed_prior_phases": 6,
+  "phase_vii": {
+    "qualified": 6,
+    "total": 8,
+    "freeze": "HOLD"
+  },
+  "evidence": {
+    "run": 46296036629,
+    "artifact": 15324291026,
+    "archive_sha256": "f78559f7157d5e5f21f25ee7e238bea89571b85b07412f9939bfed738409eaac",
+    "manifest_checks": [
+      3,
+      13,
+      3,
+      34
+    ],
+    "locally_verified": {
+      "capsules": 10,
+      "frames": 70,
+      "signatures": 30
+    },
+    "hosted_mutation_rejections": 12870,
+    "unique_capsule_hashes": [
+      "55f9fd97caa1b620636d89e642cf290b5d1f31ef8d54722ae67a98367361f9b7",
+      "ad3163294d17945bd711c749384c1a6849315044de819212f2c9699da1163929",
+      "42e488e9cd1cd24147c7fd962ac3d4296383c1744c5fdba6ce82cea4d815c5da",
+      "aaa4a28b566456d936364269065e21e73d5025f8e863dcf40b5cb26007151d9a"
+    ],
+    "synthetic_roots": [
+      "34cee7697aa8f06067e3ed2c9e29dc7549f8f15cff9593e3b335af3bfafba8ad",
+      "eddbeb8580be968205af8b00db47f987b72ecc92c626d582aa1b666a1960e752",
+      "eec42e1bc9e114ef3dbaaf3a7116756d23e3745486ebb185a7434e5165ce8442"
+    ]
+  },
+  "gateway": {
+    "status": "HOLD",
+    "independent_custody": false,
+    "required": [
+      "three out-of-band approved independent custodians",
+      "separate key possession challenges",
+      "independent retained high-water",
+      "explicit operator authorization"
+    ],
+    "synthetic_authority": false,
+    "settlement_enabled": false
+  }
+}
