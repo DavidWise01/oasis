@@ -27,7 +27,7 @@ class NativeMaterial337(unittest.TestCase):
   self.bundle=fx.bundle
   self.archive={"schema":"AETHER-336/observed-log-v1",
     "archive_b64":base64.b64encode(self.raw).decode(),
-    "archive_sha256":sha(self.raw) if False else __import__("hashlib").sha256(self.raw).hexdigest(),
+    "archive_sha256":__import__("hashlib").sha256(self.raw).hexdigest(),
     "records":copy.deepcopy(self.puts)}
   self.proof,self.native=native_proof(self.bundle,self.archive)
   self.witness=Ed25519PrivateKey.generate()
