@@ -1,0 +1,114 @@
+name: RESTITUTION-77 historical migration
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution77-migration.yml'
+permissions:
+  contents: read
+jobs:
+  producer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Produce migration tape and uninterrupted reference
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r77-origin"
+          mkdir "$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 run --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution77 -- produce "$d/migration.bin" "$d/reference.bin"
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r77-origin
+          path: ${{ runner.temp }}/r77-origin/
+  receivers:
+    needs: producer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            substrate: arm64
+          - runner: ubuntu-24.04
+            substrate: wasm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: r77-origin
+          path: ${{ runner.temp }}/r77-origin
+      - name: Verify transferred input
+        run: |
+          cd "$RUNNER_TEMP/r77-origin"
+          sha256sum -c SHA256SUMS
+          grep -Fx "$GITHUB_SHA" source.txt
+          mkdir "$RUNNER_TEMP/r77-receiver"
+      - name: Native ARM64 resume
+        if: matrix.substrate == 'arm64'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 run --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution77 -- resume "$RUNNER_TEMP/r77-origin/migration.bin" "$RUNNER_TEMP/r77-receiver/resumed.bin"
+      - name: Chromium WASM resume
+        if: matrix.substrate == 'wasm'
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
+          cargo +1.100.0 rustc --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution77 --target wasm32-unknown-unknown -- -C link-arg=--export=r77_put -C link-arg=--export=r77_run -C link-arg=--export=r77_byte
+          npm install --prefix "$RUNNER_TEMP/browser77" --no-save --package-lock=false playwright@1.51.1
+          "$RUNNER_TEMP/browser77/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/browser77/node_modules" node <<'JS'
+          const fs=require('node:fs'),{chromium}=require('playwright');
+          (async()=>{const browser=await chromium.launch();try{
+          const page=await browser.newPage();
+          const result=await page.evaluate(async ({wasm,input})=>{
+            const e=(await WebAssembly.instantiate(new Uint8Array(wasm),{})).instance.exports;
+            for(const b of input)if(e.r77_put(b)!==0)throw Error('transfer');
+            const n=e.r77_run();if(n<=208||n>1048576)throw Error('length');
+            const out=Array.from({length:n},(_,i)=>e.r77_byte(i));
+            if(out.some(x=>x>255)||e.r77_byte(n)!==256)throw Error('bounds');
+            return out;
+          },{wasm:Array.from(fs.readFileSync('apps/uep/rust/target/wasm32-unknown-unknown/release/restitution77.wasm')),input:Array.from(fs.readFileSync(process.env.RUNNER_TEMP+'/r77-origin/migration.bin'))});
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/r77-receiver/resumed.bin',Buffer.from(result));
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/r77-receiver/browser.txt',browser.version());
+          }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - name: Compare resumed tape
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r77-receiver"
+          cmp "$d/resumed.bin" "$RUNNER_TEMP/r77-origin/reference.bin"
+          git rev-parse HEAD > "$d/source.txt"
+          uname -a > "$d/kernel.txt"
+          rustc +1.100.0 -Vv > "$d/compiler.txt"
+          (cd "$d" && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r77-${{ matrix.substrate }}
+          path: ${{ runner.temp }}/r77-receiver/
+  parity:
+    needs: receivers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: collected
+      - run: |
+          set -euo pipefail
+          for d in r77-origin r77-arm64 r77-wasm; do
+            (cd "collected/$d" && sha256sum -c SHA256SUMS)
+            grep -Fx "$GITHUB_SHA" "collected/$d/source.txt"
+          done
+          cmp collected/r77-origin/reference.bin collected/r77-arm64/resumed.bin
+          cmp collected/r77-origin/reference.bin collected/r77-wasm/resumed.bin
+          sha256sum collected/r77-origin/reference.bin collected/r77-*/resumed.bin > collected/parity.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: restitution77-parity
+          path: collected/
