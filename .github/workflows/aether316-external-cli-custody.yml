@@ -1,0 +1,28 @@
+name: AETHER-316 Signed External CLI Custody
+on:
+  push:
+    paths:
+      - 'aether/264/**'
+      - 'aether/292/**'
+      - 'aether/294/**'
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/313/**'
+      - 'aether/314/**'
+      - 'aether/315/**'
+      - 'aether/316/**'
+      - '.github/workflows/aether316-external-cli-custody.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-external-cli-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/316 -p 'test_*.py' -v
+      - run: echo 'No live AWS or external custodian operations. Independent custody and historical selector authenticity HOLD.'
