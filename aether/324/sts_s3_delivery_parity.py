@@ -9,7 +9,7 @@ import argparse,datetime,hashlib,json,re,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"323"))
-from sts_assume_role_event import verify_saved as verify323,qualify as qualify323,utc
+from sts_assume_role_event import qualify as qualify323,utc
 from cross_account_checkpoint_readback import canonical,sha,strict
 SCHEMA="AETHER-324/session-s3-evidence-v1"
 HOLD={"operational_authority":"HOLD","physical_act_allowed":False,
@@ -101,7 +101,6 @@ def check_s3_event(plan,t,p323,r323,p321,r321,index,raw):
             "bucket":params["bucketName"],"key":params["key"],"version":params["versionId"]}
 def verify_saved(plan,pin,p323,r323,p321,r321,evidence):
     validate_plan(plan,pin,p323,r323,p321,r321)
-    verify323(p323,sha(p323),None,None,r323) if False else None
     exactly(evidence,{"schema","plan_sha256","s3_logs","delivery_claim"},"EVIDENCE_SCHEMA_INVALID")
     if evidence["schema"]!=SCHEMA or evidence["plan_sha256"]!=pin:
         reject("EVIDENCE_PLAN_CHANGED")
