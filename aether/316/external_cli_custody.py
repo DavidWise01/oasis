@@ -4,7 +4,7 @@
 All external custody, signer control, and historical coverage claims remain HOLD.
 No native AWS validation or network operation occurs without explicit opt-in.
 """
-import argparse,base64,hashlib,json,re,sqlite3,sys
+import argparse,base64,datetime,hashlib,json,re,sqlite3,sys
 from pathlib import Path
 from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parents[1]
@@ -52,6 +52,11 @@ def validate_plan(trust,pin):
         raise ValueError("ANCESTRY_ROOT_INVALID")
     if len(set(roots.values()))!=4:raise ValueError("DECLARED_SHARED_ANCESTRY")
     # Distinct labels are NEVER sufficient to mark independent custody.
+def utc_stamp(value):
+    if not isinstance(value,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",value):
+        raise ValueError("HISTORY_TIMESTAMP_INVALID")
+    try:return datetime.datetime.fromisoformat(value.replace("Z","+00:00"))
+    except ValueError as exc:raise ValueError("HISTORY_TIMESTAMP_INVALID") from exc
 def historical_coverage(history,plan):
     strict(history,{"schema","trail_arn","region","interval_start","interval_end",
                     "periods"},"HISTORY_SCHEMA_INVALID")
@@ -59,6 +64,9 @@ def historical_coverage(history,plan):
         raise ValueError("TRAIL_HISTORY_SCOPE_CHANGED")
     if history["interval_start"]!=plan["validate_logs_start"] or history["interval_end"]!=plan["validate_logs_end"]:
         raise ValueError("HISTORY_INTERVAL_CHANGED")
+    utc_stamp(history["interval_start"]);utc_stamp(history["interval_end"])
+    if utc_stamp(history["interval_start"])>=utc_stamp(history["interval_end"]):
+        raise ValueError("HISTORY_INTERVAL_INVALID")
     periods=history["periods"]
     if not isinstance(periods,list) or not 1<=len(periods)<=128:
         raise ValueError("HISTORY_PERIODS_INVALID")
@@ -68,6 +76,7 @@ def historical_coverage(history,plan):
                   "provenance_type"},"HISTORY_PERIOD_SCHEMA_INVALID")
         if not all(isinstance(p[k],str) for k in ("start","end","provenance_type")):
             raise ValueError("HISTORY_PERIOD_TYPE_INVALID")
+        utc_stamp(p["start"]);utc_stamp(p["end"])
         if not cursor==p["start"] or not p["start"]<p["end"] or p["end"]>history["interval_end"]:
             raise ValueError("HISTORY_GAP_OVERLAP_OR_ORDER")
         if not ishash(p["config_sha256"]):raise ValueError("HISTORY_CONFIGURATION_PIN_INVALID")
