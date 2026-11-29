@@ -1,0 +1,25 @@
+{
+  "schema": "restitution78-freeze/v1",
+  "mark": ".dlw",
+  "source_commit": "29ac33668cbc06db2d664809c7b2d54f581a2787",
+  "run_id": 46269051296,
+  "artifact_id": 15313705767,
+  "archive_bytes": 219918,
+  "archive_sha256": "d56c8326092c1033e9fe83654aa308698b10e1610682c62313609c2b844ac17c",
+  "payload_checksums_verified": 12,
+  "opening": 1080,
+  "migration": 1260,
+  "terminal": 1440,
+  "migration_bytes": 99760,
+  "migration_sha256": "667190a55cced3ea80e3d8b675c4a8330e7ae92f4f70ba04e52399e538a306ba",
+  "terminal_bytes": 199120,
+  "terminal_sha256": "5fd03d6ed4f67d0f33b27c0e8901cf604f4f18ee1ada80a7bc15ef198a99f8df",
+  "paths": [
+    "x86_64 to aarch64",
+    "x86_64 to Chromium WASM"
+  ],
+  "hosted_corruption_assertions": "PASS",
+  "qualification": "SEALED_SCOPED",
+  "producer_independent_authentication": "UNVERIFIED",
+  "actual_payments": 0
+}
