@@ -1,0 +1,26 @@
+name: AETHER-359 Recipient-Signed Gossip Receipts
+on:
+  push:
+    paths:
+      - 'aether/312/**'
+      - 'aether/354/**'
+      - 'aether/355/**'
+      - 'aether/356/**'
+      - 'aether/357/**'
+      - 'aether/358/**'
+      - 'aether/359/**'
+      - '.github/workflows/aether359-recipient-delivery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-recipient-ack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/359 -p 'test_*.py' -v
+      - run: echo 'Local recipient signatures do not establish independent network delivery or historical custody. HOLD.'
