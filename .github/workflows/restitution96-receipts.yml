@@ -1,0 +1,43 @@
+name: RESTITUTION-96 signed fork exclusion
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution96-receipts.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  forks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify signed fork exclusion
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r96"
+          mkdir "$d" "$d/fixture" "$d/original"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15320164755/zip" > "$d/origin.zip"
+          echo "12c674e0f04e7108ed7cd3275abf90cec4a366881d463beedaf305a389a87580  $d/origin.zip" | sha256sum -c -
+          unzip -q "$d/origin.zip" -d "$d/original"
+          (cd "$d/original" && sha256sum -c SHA256SUMS)
+          cp "$d/original/genesis.bin" "$d/fixture/"
+          export R96_FIXTURE="$d/fixture"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution96 -- --nocapture | tee "$d/result.txt"
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && find fixture -type f ! -name 'private-*' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum origin.zip result.txt source.txt >> SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution96-receipt-evidence
+          path: |
+            ${{ runner.temp }}/r96/fixture/
+            ${{ runner.temp }}/r96/result.txt
+            ${{ runner.temp }}/r96/source.txt
+            ${{ runner.temp }}/r96/origin.zip
+            ${{ runner.temp }}/r96/SHA256SUMS
+            !${{ runner.temp }}/r96/fixture/private-*
