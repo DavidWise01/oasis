@@ -1,0 +1,24 @@
+name: AETHER-315 Native CLI Evidence Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/313/**'
+      - 'aether/314/**'
+      - 'aether/315/**'
+      - '.github/workflows/aether315-native-cli-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-native-cli-record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/315 -p 'test_*.py' -v
+      - run: echo 'No live AWS validation is executed by offline CI. Custody, historic coverage and time remain unverified.'
