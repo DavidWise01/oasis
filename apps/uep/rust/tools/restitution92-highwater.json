@@ -1,0 +1,25 @@
+{
+  "schema": "restitution92-highwater/v1",
+  "mark": ".dlw",
+  "source": "9b8e102fa16f3c678c07ea315dc281ff7c5ab277",
+  "run": 46287301461,
+  "artifact": 15320164755,
+  "archive_sha256": "12c674e0f04e7108ed7cd3275abf90cec4a366881d463beedaf305a389a87580",
+  "manifest_checks": 13,
+  "genesis": {
+    "frames": 6,
+    "bytes": 590,
+    "head": "29d3814f282b97d678a492d06b69a27f5775c32ffeab7006fe20fef646d28709",
+    "sha256": "676b40f789f8cdb72ebb16cb9500d3fed6ebf6add4914873e8aa08fa07fe0a52"
+  },
+  "synthetic_successor": {
+    "frames": 7,
+    "bytes": 687,
+    "head": "4e030baf3bef1b21ac355c9c409f1ee817030d2e0740150d935534a3a5d7c80a",
+    "sha256": "fdb6b31d2fe477a01fec16cf8103e5abe7b2918ed654ae51457ac49f6ddac402",
+    "authoritative": false
+  },
+  "independent_recomputation": "PASS",
+  "independent_custody": false,
+  "freeze": "HOLD"
+}
