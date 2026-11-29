@@ -1,0 +1,22 @@
+name: AETHER-344 Exact S3 Version Readback and Historical Anchor
+on:
+  push:
+    paths:
+      - 'aether/342/**'
+      - 'aether/343/**'
+      - 'aether/344/**'
+      - '.github/workflows/aether344-provider-anchor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-readback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/344 -p 'test_*.py' -v
+      - run: echo 'Versioned provider observation and signed anchor do not authenticate independent prior custody. HOLD.'
