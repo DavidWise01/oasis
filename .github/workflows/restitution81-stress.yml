@@ -1,0 +1,34 @@
+name: RESTITUTION-81 persistent authority stress
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution81-stress.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover signed evidence and stress concurrent admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r81"
+          mkdir "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15314506640/zip" > "$d/signed.zip"
+          echo "12c68e4ae68231bf36b8e937acadf458e68bc66056b82f7ff93b64755d92c76e  $d/signed.zip" | sha256sum -c -
+          unzip -q "$d/signed.zip" -d "$d/input"
+          (cd "$d/input" && sha256sum -c SHA256SUMS)
+          python3 apps/uep/rust/tools/restitution81_stress.py "$d/input/migration.bin" "$d/input/witness" "$d/stress" | tee "$d/result.json"
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution81-stress
+          path: ${{ runner.temp }}/r81/
