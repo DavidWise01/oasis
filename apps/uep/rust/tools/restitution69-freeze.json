@@ -1,0 +1,32 @@
+{
+  "schema": "restitution69-freeze/v1",
+  "mark": ".dlw",
+  "scope": "UEP-293R historical opening 1080, closing 1440; five processes on one runner",
+  "source_commit": "c2bc2287a603f90808ed368986d5d1a36e9c7895",
+  "run_id": 46210161079,
+  "artifact_id": 15289966160,
+  "archive_bytes": 83501,
+  "archive_sha256": "33053232ac6659a8346bf646ef0c9a41adc506badf88de08435768c3c5959768",
+  "summary_sha256": "e74ad20ecca987f1820c3605d5da113b1da05107b650465a2363a1b6f42e6f5b",
+  "checksums_verified": 22,
+  "summary_recomputed": true,
+  "runner_cpu": "Intel Xeon 6975P-C",
+  "repetitions": 5,
+  "matched_pairs": 5400,
+  "timed_executions": 10800,
+  "faster_pairs": 3920,
+  "pooled_speedup": 1.0227781443446546,
+  "median_speedup": 1.0230540043321812,
+  "min_speedup": 1.0175659313257313,
+  "max_speedup": 1.0268669191150053,
+  "sample_sd": 0.0033717421120731846,
+  "scenario_medians": {
+    "balanced": 1.0609648909060871,
+    "scarcity": 1.0091471577489202,
+    "churn": 1.0389891175209245
+  },
+  "qualification": "SEALED_SCOPED",
+  "independent_hardware": "UNVERIFIED",
+  "causal_scale_comparison": "UNVERIFIED_DIFFERENT_WORKLOADS",
+  "general_performance_authority": "HOLD"
+}
