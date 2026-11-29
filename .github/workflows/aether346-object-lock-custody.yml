@@ -1,0 +1,24 @@
+name: AETHER-346 Object Lock Retention and Signed Event Custody
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/344/**'
+      - 'aether/345/**'
+      - 'aether/346/**'
+      - '.github/workflows/aether346-object-lock-custody.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-object-lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/346 -p 'test_*.py' -v
+      - run: echo 'Object Lock snapshot and saved CloudTrail signatures do not prove independent historical custody. HOLD.'
