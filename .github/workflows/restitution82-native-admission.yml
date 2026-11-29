@@ -1,0 +1,65 @@
+name: RESTITUTION-82 native temporal admission
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution82-native-admission.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify original signatures and run native contention tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r82"
+          mkdir "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15314506640/zip" > "$d/signed.zip"
+          echo "12c68e4ae68231bf36b8e937acadf458e68bc66056b82f7ff93b64755d92c76e  $d/signed.zip" | sha256sum -c -
+          unzip -q "$d/signed.zip" -d "$d/input"
+          (cd "$d/input" && sha256sum -c SHA256SUMS)
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution82
+          export EXE="$PWD/apps/uep/rust/target/release/restitution82" EVIDENCE="$d"
+          python3 - <<'PY' | tee "$d/result.json"
+          import os,pathlib,subprocess,concurrent.futures,json,shutil
+          d=pathlib.Path(os.environ["EVIDENCE"])
+          exe=os.environ["EXE"]
+          package=d/"input/migration.bin"; witness=d/"input/witness"
+          def call(state,p=package,w=witness):
+              x=subprocess.run([exe,str(p),str(w),str(state)],capture_output=True,text=True,check=True)
+              assert x.stdout.strip() in ("ADMIT","REJECT")
+              return x.stdout.strip()
+          rows=[]
+          for i in range(10):
+              state=d/f"race-{i}";state.mkdir()
+              with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                  result=list(pool.map(lambda _:call(state),range(8)))
+              assert result.count("ADMIT")==1 and result.count("REJECT")==7
+              assert call(state)=="REJECT"
+              assert (state/"1260").read_text().strip()=="667190a55cced3ea80e3d8b675c4a8330e7ae92f4f70ba04e52399e538a306ba"
+              rows.append(result)
+          bad=d/"bad";bad.mkdir()
+          altered=d/"altered.bin";b=package.read_bytes();altered.write_bytes(b[:-1]+bytes([b[-1]^1]))
+          assert call(bad,p=altered)=="REJECT"
+          w=d/"forged";shutil.copytree(witness,w);(w/"w1.sig").write_bytes(bytes(64))
+          assert call(bad,w=w)=="REJECT"
+          shutil.copyfile(witness/"w1.sig",w/"w1.sig");shutil.copyfile(witness/"w1.pem",w/"w2.pem")
+          assert call(bad,w=w)=="REJECT"
+          assert not list(bad.iterdir())
+          print(json.dumps({"race_trials":rows,"accepted":10,"race_rejected":70,"restart_rejected":10,"adversarial_rejected":3,"independent_custody":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          rustc +1.100.0 -Vv > "$d/compiler.txt"
+          openssl version > "$d/openssl.txt"
+          (cd "$d" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution82-native
+          path: ${{ runner.temp }}/r82/
