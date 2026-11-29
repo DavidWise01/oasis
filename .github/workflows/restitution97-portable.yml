@@ -1,0 +1,41 @@
+name: RESTITUTION-97 portable certificate verification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution97-portable.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify original archive and portable receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r97"
+          mkdir "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15323068699/zip" > "$d/origin.zip"
+          echo "ce35887d2374ba6cab18cbd7cf0782e07b11a06fe669613b453360c91b4dc614  $d/origin.zip" | sha256sum -c -
+          unzip -q "$d/origin.zip" -d "$d/input"
+          (cd "$d/input" && sha256sum -c SHA256SUMS)
+          export R97_FIXTURE="$d/input/fixture"
+          # Deliberately remove original submitted signatures from the working copy.
+          find "$R97_FIXTURE" -maxdepth 1 -type d -name 'sigs-*' -exec rm -r {} +
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution97 -- --nocapture | tee "$d/result.txt"
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum origin.zip result.txt source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution97-portable
+          path: |
+            ${{ runner.temp }}/r97/origin.zip
+            ${{ runner.temp }}/r97/result.txt
+            ${{ runner.temp }}/r97/source.txt
+            ${{ runner.temp }}/r97/SHA256SUMS
