@@ -1,0 +1,44 @@
+name: RESTITUTION-98 canonical evidence capsule
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution98-capsule.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capsule:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover original portable evidence and qualify capsules
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r98"
+          mkdir "$d" "$d/outer" "$d/input" "$d/capsules"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15323367966/zip" > "$d/origin.zip"
+          echo "292717e88b7cb65b55c3b9e1fa135009fb8aa864514703f69da769029aad276d  $d/origin.zip" | sha256sum -c -
+          unzip -q "$d/origin.zip" -d "$d/outer"
+          (cd "$d/outer" && sha256sum -c SHA256SUMS)
+          echo "ce35887d2374ba6cab18cbd7cf0782e07b11a06fe669613b453360c91b4dc614  $d/outer/origin.zip" | sha256sum -c -
+          unzip -q "$d/outer/origin.zip" -d "$d/input"
+          (cd "$d/input" && sha256sum -c SHA256SUMS)
+          export R98_FIXTURE="$d/input/fixture" R98_OUTPUT="$d/capsules"
+          find "$R98_FIXTURE" -maxdepth 1 -type d -name 'sigs-*' -exec rm -r {} +
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution98 -- --nocapture | tee "$d/result.txt"
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum capsules/*.bin origin.zip result.txt source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution98-capsules
+          path: |
+            ${{ runner.temp }}/r98/capsules/
+            ${{ runner.temp }}/r98/origin.zip
+            ${{ runner.temp }}/r98/result.txt
+            ${{ runner.temp }}/r98/source.txt
+            ${{ runner.temp }}/r98/SHA256SUMS
