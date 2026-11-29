@@ -1,0 +1,25 @@
+name: AETHER-322 IAM Trust and Role Boundary
+on:
+  push:
+    paths:
+      - 'aether/292/**'
+      - 'aether/318/**'
+      - 'aether/319/**'
+      - 'aether/320/**'
+      - 'aether/321/**'
+      - 'aether/322/**'
+      - '.github/workflows/aether322-iam-trust-boundary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-iam-trust-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/322 -p 'test_*.py' -v
+      - run: echo 'Mock IAM policy and STS identities are not independent account administration evidence. HOLD.'
