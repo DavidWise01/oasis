@@ -8,7 +8,7 @@ import argparse,hashlib,json,re,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"321"))
-from cross_account_checkpoint_readback import qualify as qualify321,canonical,sha,strict
+from cross_account_checkpoint_readback import qualify as qualify321,canonical,sha,strict,same_principal
 SCHEMA="AETHER-322/iam-trust-evidence-v1"
 HOLD={"operational_authority":"HOLD","physical_act_allowed":False,
       "physical_qualification_percent":0,"independent_administration_verified":False,
@@ -76,6 +76,8 @@ def read_role(plan,p321,iam_clients,sts_clients):
         account=target["expected_account"]
         caller=sts_clients[i].get_caller_identity()
         if caller.get("Account")!=account:fail("STS_ACCOUNT_CHANGED")
+        if not same_principal(plan["custodian_roles"][i],caller.get("Arn"),account):
+            fail("STS_ASSUMED_ROLE_IDENTITY_CHANGED")
         role=iam_clients[i].get_role(RoleName=role_name(plan["custodian_roles"][i],account)).get("Role",{})
         if role.get("Arn")!=plan["custodian_roles"][i]:
             fail("IAM_ROLE_ARN_CHANGED")
@@ -113,8 +115,7 @@ def verify_saved(plan,pin,p321,record321,observed):
         target=p321["capture_targets"][i]
         if row["account"]!=target["expected_account"] or row["role_arn"]!=plan["custodian_roles"][i]:
             fail("ROLE_IDENTITY_CHANGED")
-        if not isinstance(row["caller_arn"],str) or not row["caller_arn"].startswith(
-            "arn:aws:sts::"+target["expected_account"]+":assumed-role/"):
+        if not same_principal(plan["custodian_roles"][i],row["caller_arn"],target["expected_account"]):
             fail("STS_ROLE_SESSION_INVALID")
         if not isinstance(row["role_id"],str) or not re.fullmatch(r"AROA[A-Z0-9]{10,40}",row["role_id"]):
             fail("ROLE_ID_INVALID")
