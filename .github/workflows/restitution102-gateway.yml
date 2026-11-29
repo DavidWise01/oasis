@@ -1,0 +1,33 @@
+name: RESTITUTION-102 external gateway exclusion
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution102-gateway.yml'
+permissions:
+  contents: read
+jobs:
+  gateway:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify fail-closed external gateway
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution102
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution102
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          root=Path("apps/uep/rust")
+          manifest=json.loads((root/"tools/restitution101-freeze.json").read_text())
+          exe=root/"target/release/restitution102"
+          assert manifest["gateway"]["settlement_enabled"] is False
+          for key in manifest["evidence"]["synthetic_roots"]:
+              p=subprocess.run([str(exe),key,"b"*64,"c"*64],capture_output=True,text=True)
+              assert p.returncode==1 and p.stdout.strip()=="SYNTHETIC_IDENTITY_HOLD"
+          p=subprocess.run([str(exe),"a"*64,"b"*64,"c"*64],capture_output=True,text=True)
+          assert p.returncode==1 and p.stdout.strip()=="EXTERNAL_CUSTODY_UNPROVISIONED_HOLD"
+          print("Manifest parity and executable fail-closed checks passed")
+          PY
