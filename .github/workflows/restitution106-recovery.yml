@@ -1,0 +1,17 @@
+name: RESTITUTION-106 concurrent recovery
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution106-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution106 -- --nocapture
