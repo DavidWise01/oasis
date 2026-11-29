@@ -37,14 +37,14 @@ def remove_field(event,path):
     del node[parts[-1]]
 def validated_manifest(manifest,fixture,plan):
     exact(manifest,{"schema","source_log_uncompressed_sha256",
-       "source_bundle_sha256","fixture_sha256","records","redaction_policy"},
+       "source_bundle_sha256","source_event_ids","records","redaction_policy"},
        "REDACTION_MANIFEST_SCHEMA_INVALID")
     if manifest["schema"]!="AETHER-351/redaction-manifest-v1":
         fail("REDACTION_MANIFEST_VERSION_INVALID")
     if manifest["redaction_policy"]!="remove-only-allowlist-v1":
         fail("REDACTION_POLICY_INVALID")
-    if manifest["fixture_sha256"]!=sha(fixture):
-        fail("MANIFEST_FIXTURE_CHANGED")
+    if manifest["source_event_ids"]!=plan["expected_event_ids"]:
+        fail("MANIFEST_EVENT_IDS_CHANGED")
     rows=manifest["records"]
     if not isinstance(rows,list) or len(rows)!=3:fail("THREE_MAPPING_ROWS_REQUIRED")
     ids=plan["expected_event_ids"]
@@ -90,18 +90,10 @@ def verify(plan,pin,p350,fixture,prior349,witness350,external_prior,bundle,
     previous=qualify350(p350,sha(p350),fixture,prior349,witness350,external_prior)
     if previous["fixture_shape_qualified"] is not True:fail("FROZEN_350_REJECTED")
     validated_manifest(manifest,fixture,p350)
-    if (manifest["source_bundle_sha256"]!=sha(bundle) or
-        fixture["redaction_manifest_sha256"]!=sha({
-            "schema":manifest["schema"],
-            "source_log_uncompressed_sha256":manifest["source_log_uncompressed_sha256"],
-            "source_bundle_sha256":manifest["source_bundle_sha256"],
-            "fixture_sha256":manifest["fixture_sha256"],
-            "records":manifest["records"],
-            "redaction_policy":manifest["redaction_policy"]})):
-        # AETHER-350 fixture hash contains manifest hash. That creates a
-        # circular commitment if the manifest also hashes the full fixture.
-        # The documented solution is to bind the *event-array* hash only.
-        fail("REDACTION_CIRCULAR_PIN_UNSUPPORTED")
+    if manifest["source_bundle_sha256"]!=sha(bundle):
+        fail("MANIFEST_BUNDLE_CHANGED")
+    if fixture["redaction_manifest_sha256"]!=sha(manifest):
+        fail("FIXTURE_MANIFEST_PIN_CHANGED")
     native=qualify312(bundle)
     if native["cloudtrail_signature_matches_selected_key"] is not True:
         fail("FROZEN_312_RSA_REJECTED")
