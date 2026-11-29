@@ -1,0 +1,23 @@
+name: AETHER-320 Two-Custodian Authorization Boundary
+on:
+  push:
+    paths:
+      - 'aether/292/**'
+      - 'aether/318/**'
+      - 'aether/319/**'
+      - 'aether/320/**'
+      - '.github/workflows/aether320-two-custodians.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-cross-account-claims:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/320 -p 'test_*.py' -v
+      - run: echo 'Role ARNs and two signatures are not independent AWS account authorization. HOLD.'
