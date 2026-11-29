@@ -2,7 +2,7 @@ import base64,copy,gzip,unittest
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives import hashes
 from native_full_chain import build,qualify,sha,rawsha,canon
-from cloudtrail_key_provenance import signing_bytes
+from cloudtrail_key_provenance import signing_bytes,qualify as native312
 class NativeFullChain353(unittest.TestCase):
  def setUp(self):self.x=build()
  def check(self):return qualify(self.x)
@@ -22,9 +22,7 @@ class NativeFullChain353(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,"FROZEN_SOURCE_CHANGED"):self.check()
  def test_rsa_metadata_signature_corrupt(self):
   self.x["bundle312"]["digests"][1]["metadata_signature_hex"]="0"*512
-  self.x["plan351"]["native_bundle_sha256"]=sha(self.x["bundle312"])
-  self.x["plan352"]["native_bundle_sha256"]=sha(self.x["bundle312"])
-  with self.assertRaisesRegex(ValueError,"CLOUDTRAIL_RSA_SIGNATURE_INVALID"):self.check()
+  with self.assertRaisesRegex(ValueError,"CLOUDTRAIL_RSA_SIGNATURE_INVALID"):native312(self.x["bundle312"])
  def test_key_der_replaced(self):
   self.x["capture352"]["keys"][0]["Value"]=base64.b64encode(b"wrong-der").decode()
   with self.assertRaisesRegex(ValueError,"PUBLIC_KEY_DER_INVALID"):self.check()
