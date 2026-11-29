@@ -1,0 +1,23 @@
+name: AETHER-348 Second Epoch Object Lock and Timestamp Claims
+on:
+  push:
+    paths:
+      - 'aether/312/**'
+      - 'aether/346/**'
+      - 'aether/347/**'
+      - 'aether/348/**'
+      - '.github/workflows/aether348-second-epoch.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-second-epoch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/348 -p 'test_*.py' -v
+      - run: echo 'Second epoch and caller-signed UTC claims do not establish independent custody or authenticated time. HOLD.'
