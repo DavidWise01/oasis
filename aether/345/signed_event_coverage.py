@@ -72,7 +72,9 @@ def check_pairs(plan,p343,readback,records):
                     item.get("awsRegion")==p343["region"] and
                     item.get("recipientAccountId")==p343["account"] and
                     item.get("requestID")==request_id and
-                    (params.get("bucketName"),params.get("key"),params.get("versionId"))==want):
+                    params.get("bucketName")==want[0] and params.get("key")==want[1] and
+                    (params.get("versionId") if kind=="GetObject" else
+                     (item.get("responseElements") or {}).get("x-amz-version-id"))==want[2]):
                     found.append(item)
             if len(found)!=1:fail("SIGNED_EVENT_MISSING_DUPLICATED_OR_WRONG_VERSION:"+str(i)+":"+kind)
             item=found[0]
@@ -104,7 +106,7 @@ def verify(plan,pin,p344,p343,c343,p342,registration,answers,transport,
       "signed_log_sha256":native["log_uncompressed_sha256"],
       "reasons":["SUPPLIED_RSA_PUBLIC_KEYS_NOT_INDEPENDENTLY_AUTHENTICATED",
         "SAVED_CLOUDTRAIL_EVENTS_DO_NOT_PROVE_COMPLETE_COVERAGE",
-        "PUTOBJECT_VERSIONID_IN_EVENT_PARAMETERS_MAY_NOT_BE_EMITTED_BY_AWS",
+        "PUTOBJECT_VERSION_ID_SOURCED_FROM_RESPONSE_ELEMENTS_CLAIM",
         "SIGNED_EVENTTIME_FIELDS_DO_NOT_PROVE_TRUSTED_PRE_RESPONSE_ANCHOR",
         "SAME_CONTROLLER_CAN_REPLACE_SIGNING_KEYS_AND_FULL_HISTORY"]}
 def main():
