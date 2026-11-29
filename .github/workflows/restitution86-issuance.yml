@@ -1,0 +1,68 @@
+name: RESTITUTION-86 durable issuance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution86-issuance.yml'
+permissions:
+  contents: read
+jobs:
+  issue:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test issuance and receipts
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r86"
+          mkdir "$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution86 --bin restitution86_receipt
+          export BIN="$PWD/apps/uep/rust/target/release" OUT="$d"
+          python3 - <<'PY' | tee "$d/result.json"
+          import pathlib,os,subprocess,hashlib,tempfile,concurrent.futures,json
+          d=pathlib.Path(os.environ["OUT"]); bin=pathlib.Path(os.environ["BIN"])
+          reg=d/"registry";reg.mkdir();(reg/"issued").mkdir()
+          state=d/"receipts";state.mkdir()
+          def run(*a):return subprocess.run(list(map(str,a)),capture_output=True,text=True)
+          def good(*a):
+              p=run(*a);assert p.returncode==0,p.stderr;return p.stdout.strip()
+          ids=[]
+          with tempfile.TemporaryDirectory() as temp:
+              t=pathlib.Path(temp)
+              for root in (1,2,3):
+                  key=t/f"{root}.pem";pub=d/f"{root}.der"
+                  good("openssl","genpkey","-algorithm","ED25519","-out",key)
+                  good("openssl","pkey","-in",key,"-pubout","-outform","DER","-out",pub)
+                  pin=reg/f"root-{root}.pin";pin.write_bytes(hashlib.sha256(pub.read_bytes()).digest())
+                  with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                      batch=list(pool.map(lambda _:good(bin/"restitution86",reg,pub,root,600),range(4)))
+                  ids.extend(batch)
+                  for nonce in batch:
+                      record=(reg/"issued"/nonce/"challenge.bin").read_bytes()
+                      assert len(record)==81 and record[1:33].hex()==nonce
+                      msg=t/"msg";msg.write_bytes(b"OASIS/RESTITUTION/ENROLL/v1\0"+record)
+                      sig=d/f"{nonce}.sig"
+                      good("openssl","pkeyutl","-sign","-inkey",key,"-rawin","-in",msg,"-out",sig)
+                      assert good(bin/"restitution86_receipt",reg,nonce,sig,state)=="POSSESSION_VERIFIED"
+                      assert (state/nonce).read_bytes()==record+sig.read_bytes()
+                      assert good(bin/"restitution86_receipt",reg,nonce,sig,state)=="REJECT"
+                  assert run(bin/"restitution86",reg,pub,root,901).returncode!=0
+                  pin.write_bytes(bytes(32))
+                  assert run(bin/"restitution86",reg,pub,root,600).returncode!=0
+                  # Use a fresh receipt directory so replay cannot mask registry rejection.
+                  fresh=d/f"rejected-{root}";fresh.mkdir()
+                  assert good(bin/"restitution86_receipt",reg,batch[0],d/f"{batch[0]}.sig",fresh)=="REJECT"
+                  assert not list(fresh.iterdir())
+                  pin.write_bytes(hashlib.sha256(pub.read_bytes()).digest())
+          assert len(set(ids))==12 and len(list((reg/"issued").iterdir()))==12
+          assert len(list(state.iterdir()))==12
+          print(json.dumps({"issued":12,"unique_nonces":12,"receipts":12,"replays_rejected":12,"policy_rejections":9,"independent_custody":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution86-issuance
+          path: ${{ runner.temp }}/r86/
