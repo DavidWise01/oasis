@@ -1,0 +1,37 @@
+{
+  "schema": "restitution71-observation/v1",
+  "mark": ".dlw",
+  "source_commit": "9905dbc2100405c80a95e8bafcbf88daf664be9e",
+  "run": 46211535320,
+  "artifact": 15290097968,
+  "archive_sha256": "e84d666e98612d7d0ce83a4fed66863e99c106fb2899c769f0ce923b6cd20a63",
+  "checksums_verified": 27,
+  "matched_pairs": 10800,
+  "faster_pairs": 8549,
+  "depths": [
+    {
+      "depth": 720,
+      "pooled_ratio": 1.0370210200437946,
+      "faster_pairs": 4277,
+      "known": 31,
+      "median_ratios": {
+        "balanced": 1.065908746778345,
+        "scarcity": 1.0199022278591299,
+        "steady": 1.2340220072048218
+      }
+    },
+    {
+      "depth": 1080,
+      "pooled_ratio": 1.0330706406266683,
+      "faster_pairs": 4272,
+      "known": 43,
+      "median_ratios": {
+        "balanced": 1.065601481678922,
+        "scarcity": 1.017356385254784,
+        "steady": 1.1757349359176452
+      }
+    }
+  ],
+  "scope": "locally recalculated CSV descriptive statistics; causal attribution unverified",
+  "pages": "CANCELLED"
+}
