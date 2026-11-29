@@ -1,0 +1,20 @@
+name: AETHER-336 CloudTrail Temporal Evidence
+on:
+  push:
+    paths:
+      - 'aether/336/**'
+      - '.github/workflows/aether336-temporal-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-temporal-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/336 -p 'test_*.py' -v
+      - run: echo 'Saved RSA claims and CloudTrail event times are not independently authenticated provider chronology. HOLD.'
