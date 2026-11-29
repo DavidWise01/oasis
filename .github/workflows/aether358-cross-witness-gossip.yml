@@ -1,0 +1,25 @@
+name: AETHER-358 Cross-Witness Gossip
+on:
+  push:
+    paths:
+      - 'aether/312/**'
+      - 'aether/354/**'
+      - 'aether/355/**'
+      - 'aether/356/**'
+      - 'aether/357/**'
+      - 'aether/358/**'
+      - '.github/workflows/aether358-cross-witness-gossip.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-gossip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/358 -p 'test_*.py' -v
+      - run: echo 'Offline signed gossip is not independent transport or historical custody. HOLD.'
