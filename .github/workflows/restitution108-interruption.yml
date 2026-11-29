@@ -1,0 +1,34 @@
+name: RESTITUTION-108 actual process interruption
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution108-interruption.yml'
+permissions:
+  contents: read
+jobs:
+  interruption:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify six SIGKILL persistence boundaries
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r108"
+          mkdir "$d" "$d/evidence"
+          export R108_OUTPUT="$d/evidence"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution108 -- --nocapture | tee "$d/result.txt"
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && find evidence -type d | sort > directories.txt && tar -cf evidence.tar evidence && sha256sum evidence.tar directories.txt result.txt source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution108-interruption
+          path: |
+            ${{ runner.temp }}/r108/evidence.tar
+            ${{ runner.temp }}/r108/directories.txt
+            ${{ runner.temp }}/r108/result.txt
+            ${{ runner.temp }}/r108/source.txt
+            ${{ runner.temp }}/r108/SHA256SUMS
