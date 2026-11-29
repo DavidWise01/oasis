@@ -1,0 +1,74 @@
+{
+  "schema": "restitution109-quarantine/v1",
+  "watermark": ".dlw",
+  "scope": "isolated synthetic interruption experiments",
+  "source": {
+    "commit": "ca3e2bd1f2a3d2b3bd8c17b4dc11a55575ca226a",
+    "run": 46302589960,
+    "artifact": 15326308555,
+    "sha256": "6ad60031782168c4d0db7c12158711ef75629cc8040c1285c4f950931594556b"
+  },
+  "verification": {
+    "manifest": 4,
+    "directories": 19,
+    "signatures": 6,
+    "complete_receipts": 3,
+    "partial_prefix_parity": true
+  },
+  "challenge_bytes": 247,
+  "complete_receipt_bytes": 403,
+  "nonce": "0303030303030303030303030303030303030303030303030303030303030303",
+  "issued_sha256": "20fca31354d42422cebbabefaafc28c1ebddb4e12e3ed4009501405911dcee78",
+  "records": [
+    {
+      "boundary": 0,
+      "identity": "46302589960/boundary-0",
+      "receipt_bytes": null,
+      "receipt_sha256": null,
+      "decision": "NO_RECEIPT_OBSERVED",
+      "automatic_replay": false
+    },
+    {
+      "boundary": 1,
+      "identity": "46302589960/boundary-1",
+      "receipt_bytes": 0,
+      "receipt_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "decision": "QUARANTINE_HOLD",
+      "automatic_replay": false
+    },
+    {
+      "boundary": 2,
+      "identity": "46302589960/boundary-2",
+      "receipt_bytes": 201,
+      "receipt_sha256": "e3e5b601e541c960cdf2207da9970606f90814e57ab96aac719dc515532be379",
+      "decision": "QUARANTINE_HOLD",
+      "automatic_replay": false
+    },
+    {
+      "boundary": 3,
+      "identity": "46302589960/boundary-3",
+      "receipt_bytes": 403,
+      "receipt_sha256": "363479fd4ce0ad34209a79a02de93ac129cf4e5b4953f88b79b1ee95f7df080b",
+      "decision": "VALID_CONSUMPTION_HOLD",
+      "automatic_replay": false
+    },
+    {
+      "boundary": 4,
+      "identity": "46302589960/boundary-4",
+      "receipt_bytes": 403,
+      "receipt_sha256": "363479fd4ce0ad34209a79a02de93ac129cf4e5b4953f88b79b1ee95f7df080b",
+      "decision": "VALID_CONSUMPTION_HOLD",
+      "automatic_replay": false
+    },
+    {
+      "boundary": 5,
+      "identity": "46302589960/boundary-5",
+      "receipt_bytes": 403,
+      "receipt_sha256": "363479fd4ce0ad34209a79a02de93ac129cf4e5b4953f88b79b1ee95f7df080b",
+      "decision": "VALID_CONSUMPTION_HOLD",
+      "automatic_replay": false
+    }
+  ],
+  "independent_custody": false,
+  "settlement_enabled": false
+}
