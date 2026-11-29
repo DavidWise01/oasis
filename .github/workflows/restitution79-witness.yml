@@ -1,0 +1,35 @@
+name: RESTITUTION-79 pinned witness admission
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution79-witness.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover frozen migration artifact and test admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r79"
+          mkdir "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15313705767/zip" > "$d/origin.zip"
+          echo "d56c8326092c1033e9fe83654aa308698b10e1610682c62313609c2b844ac17c  $d/origin.zip" | sha256sum -c -
+          unzip -p "$d/origin.zip" r77-origin/migration.bin > "$d/migration.bin"
+          echo "667190a55cced3ea80e3d8b675c4a8330e7ae92f4f70ba04e52399e538a306ba  $d/migration.bin" | sha256sum -c -
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 run --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution79 -- "$d/migration.bin" | tee "$d/result.json"
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution79-admission
+          path: ${{ runner.temp }}/r79/
