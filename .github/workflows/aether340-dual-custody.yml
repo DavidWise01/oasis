@@ -1,0 +1,22 @@
+name: AETHER-340 Dual Custodian Highwater
+on:
+  push:
+    paths:
+      - 'aether/338/**'
+      - 'aether/339/**'
+      - 'aether/340/**'
+      - '.github/workflows/aether340-dual-custody.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-dual-custody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/340 -p 'test_*.py' -v
+      - run: echo 'Two signed receipts do not independently prove two custodians. HOLD.'
