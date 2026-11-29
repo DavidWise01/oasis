@@ -1,0 +1,103 @@
+name: RESTITUTION-75 isolated cross-platform parity
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution75-portability.yml'
+      - 'apps/uep/rust/src/bin/restitution74.rs'
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native transcript
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/restitution75-evidence"
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          git rev-parse HEAD > "$RUNNER_TEMP/restitution75-evidence/source.txt"
+          rustup toolchain install 1.100.0 --profile minimal
+          rustc +1.100.0 -Vv > "$RUNNER_TEMP/restitution75-evidence/compiler.txt"
+          uname -a > "$RUNNER_TEMP/restitution75-evidence/kernel.txt"
+          cargo +1.100.0 run --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution74 -- "$RUNNER_TEMP/restitution75-evidence/transcript.bin"
+          test "$(wc -c < "$RUNNER_TEMP/restitution75-evidence/transcript.bin")" = 69120
+          (cd "$RUNNER_TEMP/restitution75-evidence" && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-${{ matrix.arch }}
+          path: ${{ runner.temp }}/restitution75-evidence/
+  wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build WASM and execute in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/restitution75-evidence"
+          git rev-parse HEAD > "$RUNNER_TEMP/restitution75-evidence/source.txt"
+          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
+          rustc +1.100.0 -Vv > "$RUNNER_TEMP/restitution75-evidence/compiler.txt"
+          cargo +1.100.0 rustc --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution74 --target wasm32-unknown-unknown -- -C link-arg=--export=restitution74_run -C link-arg=--export=restitution74_byte
+          cp apps/uep/rust/target/wasm32-unknown-unknown/release/restitution74.wasm "$RUNNER_TEMP/restitution75-evidence/"
+          npm install --prefix "$RUNNER_TEMP/browser74" --no-save --package-lock=false playwright@1.51.1
+          "$RUNNER_TEMP/browser74/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/browser74/node_modules" node <<'JS'
+          const fs=require('node:fs'),{chromium}=require('playwright');
+          (async()=>{const browser=await chromium.launch({headless:true});try{
+          const page=await browser.newPage();
+          const bytes=Array.from(fs.readFileSync(process.env.RUNNER_TEMP+'/restitution75-evidence/restitution74.wasm'));
+          const result=await page.evaluate(async bytes=>{
+            const e=(await WebAssembly.instantiate(new Uint8Array(bytes),{})).instance.exports;
+            const n=e.restitution74_run();if(n!==69120)throw Error('length');
+            const out=Array.from({length:n},(_,i)=>e.restitution74_byte(i));
+            if(out.some(x=>x>255)||e.restitution74_byte(n)!==256)throw Error('byte bounds');
+            return out;
+          },bytes);
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/restitution75-evidence/transcript.bin',Buffer.from(result));
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/restitution75-evidence/browser.txt',browser.version()+'\n');
+          }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          (cd "$RUNNER_TEMP/restitution75-evidence" && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-wasm
+          path: ${{ runner.temp }}/restitution75-evidence/
+  parity:
+    needs: [native, wasm]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: collected
+      - name: Compare all ordered digests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for d in native-x86_64 native-aarch64 browser-wasm; do
+            (cd "collected/$d" && sha256sum -c SHA256SUMS)
+            grep -Fx "$GITHUB_SHA" "collected/$d/source.txt"
+            test "$(wc -c < "collected/$d/transcript.bin")" = 69120
+          done
+          cmp collected/native-x86_64/transcript.bin collected/native-aarch64/transcript.bin
+          cmp collected/native-x86_64/transcript.bin collected/browser-wasm/transcript.bin
+          sha256sum collected/*/transcript.bin | tee collected/parity.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: restitution75-parity
+          path: collected/
