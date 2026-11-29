@@ -1,0 +1,24 @@
+name: AETHER-345 RSA-Signed S3 Event Coverage
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/343/**'
+      - 'aether/344/**'
+      - 'aether/345/**'
+      - '.github/workflows/aether345-signed-event-coverage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-six-events:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/345 -p 'test_*.py' -v
+      - run: echo 'Six matching signed-log events are not authenticated complete AWS chronology. HOLD.'
