@@ -1,0 +1,26 @@
+name: AETHER-329 Retained Root Highwater and Rollback
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/325/**'
+      - 'aether/326/**'
+      - 'aether/327/**'
+      - 'aether/328/**'
+      - 'aether/329/**'
+      - '.github/workflows/aether329-retained-root.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-root-history:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/329 -p 'test_*.py' -v
+      - run: echo 'Signed highwater claims are not authenticated external custody or time. HOLD.'
