@@ -101,6 +101,8 @@ def verify(plan,pin,p350,fixture,prior349,witness350,external_prior,bundle,
     original=unpack_gzip(compressed)
     if rawsha(original)!=manifest["source_log_uncompressed_sha256"]:
         fail("ORIGINAL_LOG_SHA256_CHANGED")
+    if fixture["source_digest_sha256"]!=rawsha(original):
+        fail("FIXTURE_SOURCE_DIGEST_CHANGED")
     sources=selected_source_events(original,p350["expected_event_ids"])
     for i,(source,row,expected) in enumerate(zip(sources,manifest["records"],fixture["events"])):
         if sha(source)!=row["source_event_sha256"]:fail("SOURCE_EVENT_BYTES_CHANGED:"+str(i))
