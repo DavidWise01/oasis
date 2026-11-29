@@ -140,6 +140,17 @@ def qualify(plan,record,external_head):
         if (observed["mode"]!="COMPLIANCE" or observed["legal_hold"]!="ON" or
             observed["retain_until"]<item["minimum_retain_until"]):
             fail("RETENTION_WEAKENED")
+    events=record["management_events"]
+    if not isinstance(events,list) or len(events)>1000:fail("MANAGEMENT_RECORDS_INVALID")
+    seen=set()
+    for ev in events:
+        strict(ev,{"event_id","event_name","event_time","event_sha256"},"MANAGEMENT_RECORD_SCHEMA_INVALID")
+        if (not isinstance(ev["event_id"],str) or not ev["event_id"] or
+            ev["event_id"] in seen or ev["event_name"] not in plan["management_event_names"] or
+            not hash64(ev["event_sha256"]) or
+            not stamp(plan["history_start"])<=stamp(ev["event_time"])<=stamp(plan["history_end"])):
+            fail("MANAGEMENT_RECORD_BOUNDARY_INVALID")
+        seen.add(ev["event_id"])
     if record["history_absence_is_not_coverage_proof"] is not True:
         fail("HISTORY_BOUNDARY_REMOVED")
     return {**HOLD,"native_retention_claims_consistent":True,
