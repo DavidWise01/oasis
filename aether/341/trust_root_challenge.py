@@ -98,10 +98,10 @@ def validate(plan,pin,p340,r340,challenge,answers):
     return {"challenge_sha256":sha(challenge),"answer_hashes":[sha(x) for x in answers]}
 def verify(plan,pin,p340,p339,p338,c338,manifest,prior,checkpoint,r340,
            external_pin,challenge,answers):
+    matched=validate(plan,pin,p340,r340,challenge,answers)
     frozen=verify340(p340,sha(p340),p339,p338,c338,manifest,prior,checkpoint,r340,external_pin)
     if frozen["two_custodian_signatures_consistent"] is not True:
         reject("FROZEN_340_REJECTED")
-    matched=validate(plan,pin,p340,r340,challenge,answers)
     return {**HOLD,**matched,"trust_root_signature_matched":True,
       "custodian_challenge_responses_matched":True,
       "reasons":["TRUST_ROOT_KEY_AND_PRIOR_CHALLENGE_PIN_ARE_CALLER_SUPPLIED",
