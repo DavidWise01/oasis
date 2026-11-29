@@ -1,0 +1,22 @@
+name: AETHER-354 Exact CloudTrail Versioned Ingress
+on:
+  push:
+    paths:
+      - 'aether/312/**'
+      - 'aether/353/**'
+      - 'aether/354/**'
+      - '.github/workflows/aether354-versioned-ingress.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-ingress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/354 -p 'test_*.py' -v
+      - run: echo 'Offline signed RSA and versioned S3 captures do not independently establish AWS origin or historical custody. HOLD.'
