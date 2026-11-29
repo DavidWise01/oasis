@@ -43,8 +43,7 @@ def validate(plan,plan_pin,source320plan,checkpoints):
                   "bucket","key","version","expected_raw_sha256","expected_length",
                   "minimum_retention_until"},"TARGET_SCHEMA_INVALID")
         if (t["expected_account"]!=source320plan["custodian_accounts"][idx] or
-            t["expected_principal_arn"]!=source320plan["custodian_keys"][idx]["principal_arn"] or
-            t["region"]!=source320plan["source_region"] if "source_region" in source320plan else False):
+            t["expected_principal_arn"]!=source320plan["custodian_keys"][idx]["principal_arn"]):
             reject("TARGET_CUSTODIAN_CHANGED")
         if (not isinstance(t["aws_profile"],str) or
             not re.fullmatch("[A-Za-z0-9_-]{1,64}",t["aws_profile"]) or
@@ -160,11 +159,10 @@ def main():
             with args.out.open("x",encoding="utf-8") as f:f.write(canonical(result).decode())
             result={**HOLD,"capture_sha256":sha(result),"saved_only":True}
         else:
-            result=qualify(plan,args.plan_sha256,source,*[load(name) for name in extra],
-                           checks,load("history320"),load("record")) if False else qualify(
-                           plan,args.plan_sha256,source,load("source319-plan"),load("source318-plan"),
-                           load("source318-record"),load("authority319"),load("anchor319"),
-                           load("history319"),checks,load("history320"),load("record"))
+            result=qualify(plan,args.plan_sha256,source,load("source319-plan"),
+                           load("source318-plan"),load("source318-record"),
+                           load("authority319"),load("anchor319"),load("history319"),
+                           checks,load("history320"),load("record"))
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:
         result={**HOLD,"reasons":["REJECTED:"+type(e).__name__+":"+str(e)[:130]]}
     print(json.dumps(result,sort_keys=True,indent=2));return 1
