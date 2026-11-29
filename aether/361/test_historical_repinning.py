@@ -46,8 +46,8 @@ class HistoricalRepinning361(unittest.TestCase):
  def full(self):
   f=self.f;g=f.f;h=g.f;i=h.f;j=i.f;k=j.f
   return qualify(self.plan,self.pin,f.plan,g.plan,h.plan,i.plan,
-    j.plan,k.plan,k.bundle,k.capture,k.receipt,k.external,
-    j.old,k.f.proof,j.new,j.proof,i.records,h.gossip,g.acks,f.custody,
+    j.plan,k.plan,k.f.plan,k.f.bundle,k.f.capture,k.f.receipt,k.f.external,
+    j.old,k.proof,j.new,j.proof,i.records,h.gossip,g.acks,f.custody,
     f.prior,self.receipt,self.external,j.external_old,j.external_new)
  def test_valid_fixed_receipt_pin(self):
   self.assertEqual(self.offline()["historical_receipt_sha256"],self.external)
