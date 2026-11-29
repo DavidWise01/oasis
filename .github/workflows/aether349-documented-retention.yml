@@ -1,0 +1,22 @@
+name: AETHER-349 Documented Retention Event and Witness
+on:
+  push:
+    paths:
+      - 'aether/347/**'
+      - 'aether/348/**'
+      - 'aether/349/**'
+      - '.github/workflows/aether349-documented-retention.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-event-shape:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/349 -p 'test_*.py' -v
+      - run: echo 'AWS documented event-name selector is tested against mocks; independent witness custody is not proven. HOLD.'
