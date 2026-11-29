@@ -1,0 +1,33 @@
+{
+  "schema": "restitution112-seal/v1",
+  "mark": ".dlw",
+  "scope": "synthetic historical quarantine qualification only",
+  "source": {
+    "run": 46318372611,
+    "artifact": 15332383914,
+    "commit": "2db0b6693c45fab8fa386575e1472d9b18e84cad",
+    "published_archive_sha256": "6e00c3a86ccb16d7bacad48d4b0db40cfd087b1ed9e7749ddfe94348a4de1c15"
+  },
+  "highwater": {
+    "frames": 6,
+    "bytes": 476,
+    "head": "631f1d0196735f4afb6ea3e50c9a15a5c350070479a5d1846ddae655d4ed236f",
+    "binary_sha256": "d100fedd4ff9f4202193b4a58132f30e1202aa100b051e7d5b9f6f05580b8bad"
+  },
+  "qualification": {
+    "hosted": "PASS",
+    "rejection_assertions": 954,
+    "decision_comparisons": 7,
+    "byte_parity": true,
+    "local_archive_verification": false
+  },
+  "succession": {
+    "preserve_exact_prefix": true,
+    "domain": "OASIS/RESTITUTION/CUSTODY-QUARANTINE/SUCCESSOR/v1",
+    "automatic_promotion": false,
+    "unknown_successor": "HOLD",
+    "independent_custody": false,
+    "settlement_enabled": false
+  },
+  "phase_vii": "HOLD"
+}
