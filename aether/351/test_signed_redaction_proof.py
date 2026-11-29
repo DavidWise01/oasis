@@ -52,6 +52,7 @@ class SignedRedaction351(unittest.TestCase):
   self.pin=sha(self.plan)
  def resign_bundle(self):
   self.manifest["source_bundle_sha256"]=sha(self.bundle)
+  self.f.fixture["source_digest_sha256"]=rawsha(gzip.decompress(base64.b64decode(self.bundle["log_gzip_b64"])))
   self.f.fixture["redaction_manifest_sha256"]=sha(self.manifest)
   self.plan["native_bundle_sha256"]=sha(self.bundle)
   self.plan["external_bundle_anchor_sha256"]=sha(self.bundle)
