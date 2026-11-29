@@ -1,0 +1,55 @@
+name: RESTITUTION-113 quarantine succession
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution113-succession.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  succession:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify bounded append-only succession
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r113"
+          mkdir "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15332383914/zip" > "$d/origin.zip"
+          echo "6e00c3a86ccb16d7bacad48d4b0db40cfd087b1ed9e7749ddfe94348a4de1c15  $d/origin.zip" | sha256sum -c -
+          unzip -q "$d/origin.zip" -d "$d/original"
+          (cd "$d/original" && sha256sum -c SHA256SUMS && cmp rust.bin python.bin)
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution113 -- --nocapture | tee "$d/native.txt"
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution113
+          export R113_OUTPUT="$d"
+          python3 - <<'PY' | tee "$d/result.json"
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R113_OUTPUT"])
+          g=(d/"original/rust.bin").read_bytes()
+          assert len(g)==476 and hashlib.sha256(g).hexdigest()=="d100fedd4ff9f4202193b4a58132f30e1202aa100b051e7d5b9f6f05580b8bad"
+          exe="apps/uep/rust/target/release/restitution113"
+          def check(name,b,expected):
+              p=d/(name+".bin");p.write_bytes(b)
+              q=subprocess.run([exe,str(p)],capture_output=True,text=True)
+              assert q.returncode==1 and q.stdout.strip()==expected
+          check("pinned",g,"PINNED_HISTORY_HOLD")
+          domain=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/SUCCESSOR/v1\0"
+          for i in range(1,5):
+              rec=(7).to_bytes(8,"big")+bytes([i])*32+bytes([9])*32
+              h=hashlib.sha256(domain+g[-32:]+rec).digest()
+              check(f"fork-{i}",g+rec+h,"UNAUTHORIZED_SUCCESSOR_HOLD")
+          print(json.dumps({"pinned":1,"forks_held":4,"automatic_promotions":0,"independent_custody":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum *.bin origin.zip native.txt result.json source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution113-succession
+          path: ${{ runner.temp }}/r113/
