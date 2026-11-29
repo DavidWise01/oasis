@@ -1,0 +1,23 @@
+name: AETHER-356 Merkle Append-Only Consistency
+on:
+  push:
+    paths:
+      - 'aether/312/**'
+      - 'aether/354/**'
+      - 'aether/355/**'
+      - 'aether/356/**'
+      - '.github/workflows/aether356-append-only-consistency.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-consistency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/356 -p 'test_*.py' -v
+      - run: echo 'Signed append-only Merkle consistency is not proof of independent historical publication. HOLD.'
