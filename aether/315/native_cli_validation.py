@@ -112,7 +112,7 @@ def qualify(plan,bundle,evidence,saved314,cli_record):
     if raw_hash(stdout)!=cli_record["stdout_sha256"] or raw_hash(stderr)!=cli_record["stderr_sha256"]:
         reject("CLI_OUTPUT_DIGEST_CHANGED")
     parsed=check_output(stdout,stderr,cli_record["exit_code"],plan)
-    return {**HOLD,"aws_cli_validation_executed":True,
+    return {**HOLD,"cli_execution_claim_present":True,
             "local_crypto_and_object_parity":local["byte_and_crypto_parity"],
             **parsed,"evidence_sha256":raw_hash(canonical(cli_record)),
             "reasons":["CLI_STDOUT_UNTRUSTED_WITHOUT_EXECUTION_PROVENANCE",
