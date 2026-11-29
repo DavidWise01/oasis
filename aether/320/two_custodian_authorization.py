@@ -25,7 +25,7 @@ def verify(obj,fields,pem,role):
     strict(obj,set(fields)|{"signature_b64"},role+"_SCHEMA_INVALID")
     body={k:v for k,v in obj.items() if k!="signature_b64"}
     if not ed_verify(pem,body,obj["signature_b64"]):fail(role+"_SIGNATURE_INVALID")
-def validate(plan,pin,source_plan,source_record):
+def validate(plan,pin,source319plan,source318plan,source318record):
     strict(plan,{"schema","source_319_plan_sha256","source_319_record_sha256",
                  "source_highwater_sha256","provider_account","custodian_accounts",
                  "controller_roots","custodian_keys","history_key_pem","history_key_sha256",
@@ -33,16 +33,16 @@ def validate(plan,pin,source_plan,source_record):
            "PLAN_SCHEMA_INVALID")
     if plan["schema"]!="AETHER-320/plan-v1" or not hex64(pin) or sha(plan)!=pin:
         fail("PLAN_PIN_CHANGED")
-    if (plan["source_319_plan_sha256"]!=sha(source_plan) or
-        plan["source_319_record_sha256"]!=sha(source_record) or
-        plan["source_highwater_sha256"]!=source_plan["source_317_highwater_sha256"]):
+    if (plan["source_319_plan_sha256"]!=sha(source319plan) or
+        plan["source_319_record_sha256"]!=sha(source318record) or
+        plan["source_highwater_sha256"]!=source319plan["source_317_highwater_sha256"]):
         fail("SOURCE_319_CHANGED")
     accounts=plan["custodian_accounts"]
     if (not isinstance(accounts,list) or len(accounts)!=2 or
         any(not isinstance(x,str) or not re.fullmatch(r"\d{12}",x) for x in accounts) or
         len(set(accounts+[plan["provider_account"]]))!=3):
         fail("ACCOUNT_SEPARATION_INVALID")
-    if plan["provider_account"]!=source_plan["custodian_account"]:
+    if plan["provider_account"]!=source318plan["expected_bucket_owner"]:
         fail("PROVIDER_ACCOUNT_319_CONFLICT")
     roots=plan["controller_roots"]
     strict(roots,{"provider","custodian_a","custodian_b","operator","clock"},
@@ -58,9 +58,9 @@ def validate(plan,pin,source_plan,source_record):
         if k["account"]!=accounts[index] or not isinstance(k["public_key_pem"],str):
             fail("CUSTODIAN_KEY_ACCOUNT_CHANGED")
         if keyhash(k["public_key_pem"])!=k["key_sha256"]:fail("CUSTODIAN_KEY_PIN_CHANGED")
-        if not isinstance(k["principal_arn"],str) or not k["principal_arn"].startswith(
-            "arn:aws:iam:"+":" +k["account"]+":") and not k["principal_arn"].startswith(
-            "arn:aws:sts::"+k["account"]+":"):
+        if (not isinstance(k["principal_arn"],str) or not (
+            k["principal_arn"].startswith("arn:aws:iam::"+k["account"]+":role/") or
+            k["principal_arn"].startswith("arn:aws:sts::"+k["account"]+":assumed-role/"))):
             fail("CUSTODIAN_PRINCIPAL_ARN_INVALID")
         used.append(k["public_key_pem"])
     if (not isinstance(plan["history_key_pem"],str) or
@@ -100,18 +100,19 @@ def checkpoints(plan,pin,records):
         if not isinstance(nonce,str) or len(nonce)<16 or nonce in nonces:
             fail("CHECKPOINT_NONCE_REPLAY")
         nonces.add(nonce)
-def history(plan,pin,source_record,statement):
+def history(plan,pin,source318plan,source318record,statement):
     fields={"schema","plan_sha256","source_record_sha256","provider_account",
             "trail_name","events","history_controller_claim"}
     verify(statement,fields,plan["history_key_pem"],"HISTORY")
     if (statement["schema"]!="AETHER-320/management-ancestry-v1" or
         statement["plan_sha256"]!=pin or
-        statement["source_record_sha256"]!=sha(source_record) or
-        statement["provider_account"]!=plan["provider_account"]):
+        statement["source_record_sha256"]!=sha(source318record) or
+        statement["provider_account"]!=plan["provider_account"] or
+        statement["trail_name"]!=source318plan["trail_name"]):
         fail("HISTORY_BINDING_CHANGED")
     if not isinstance(statement["trail_name"],str) or not statement["trail_name"]:
         fail("HISTORY_TRAIL_MISSING")
-    recorded=source_record["management_events"]
+    recorded=source318record["management_events"]
     events=statement["events"]
     if not isinstance(events,list) or len(events)!=len(recorded):
         fail("HISTORY_EVENTS_COUNT_CHANGED")
@@ -127,19 +128,15 @@ def history(plan,pin,source_record,statement):
         if not isinstance(event["source_arn_claim"],str) or not isinstance(event["source_region_claim"],str):
             fail("HISTORY_ANCESTRY_CLAIM_INVALID")
     return len(events)
-def qualify(plan,pin,source_plan,source_record,authorization,anchor,
-            source_history,records,history_statement):
-    validate(plan,pin,source_plan,source_record)
-    prior=qualify319(source_plan,source_plan_pin=sha(source_plan),source_plan=None,
-                     source_record=None,authorization=None,anchor=None,history=None) if False else None
-    # The caller supplies AETHER-319 verification preimage separately; the
-    # exact AETHER-319 aggregate report is hash-pinned, not reinterpreted.
-    if not isinstance(source_record,dict) or source_record.get("schema")!="AETHER-319/qualified-report-v1":
-        fail("SOURCE_319_QUALIFICATION_REQUIRED")
-    if source_record.get("operational_authority")!="HOLD" or source_record.get("physical_act_allowed") is not False:
+def qualify(plan,pin,source319plan,source318plan,source318record,authorization,
+            anchor,source_history,records,history_statement):
+    validate(plan,pin,source319plan,source318plan,source318record)
+    prior=qualify319(source319plan,sha(source319plan),source318plan,source318record,
+                     authorization,anchor,source_history)
+    if prior["operational_authority"]!="HOLD" or prior["physical_act_allowed"] is not False:
         fail("SOURCE_319_AUTHORITY_CHANGED")
     checkpoints(plan,pin,records)
-    count=history(plan,pin,source_record,history_statement)
+    count=history(plan,pin,source318plan,source318record,history_statement)
     return {**HOLD,"two_checkpoint_signatures_match":True,
             "two_claimed_custodian_accounts_distinct":True,
             "history_claims_bound_to_source":True,
@@ -151,15 +148,15 @@ def qualify(plan,pin,source_plan,source_record,authorization,anchor,
                        "HISTORICAL_CLOUDTRAIL_DATA_EVENTS_INCOMPLETE"]}
 def main():
     p=argparse.ArgumentParser()
-    for x in ("plan","source-plan","source-record","authorization","anchor",
+    for x in ("plan","source319-plan","source318-plan","source318-record","authorization","anchor",
               "source-history","checkpoints","history"):
         p.add_argument("--"+x,type=Path,required=True)
     p.add_argument("--plan-sha256",required=True)
     a=p.parse_args()
     try:
         def get(x):return json.loads(getattr(a,x.replace("-","_")).read_bytes())
-        result=qualify(get("plan"),a.plan_sha256,get("source-plan"),get("source-record"),
-                       get("authorization"),get("anchor"),get("source-history"),
+        result=qualify(get("plan"),a.plan_sha256,get("source319-plan"),get("source318-plan"),
+                       get("source318-record"),get("authorization"),get("anchor"),get("source-history"),
                        get("checkpoints"),get("history"))
     except (OSError,ValueError,TypeError,KeyError) as e:
         result={**HOLD,"reasons":["REJECTED:"+type(e).__name__+":"+str(e)[:120]]}
