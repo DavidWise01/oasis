@@ -1,0 +1,24 @@
+name: AETHER-357 Two-Witness Split View
+on:
+  push:
+    paths:
+      - 'aether/312/**'
+      - 'aether/354/**'
+      - 'aether/355/**'
+      - 'aether/356/**'
+      - 'aether/357/**'
+      - '.github/workflows/aether357-two-witness-split-view.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-split-view:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/357 -p 'test_*.py' -v
+      - run: echo 'Two caller-supplied witness signatures do not establish independent custody. HOLD.'
