@@ -1,0 +1,82 @@
+name: RESTITUTION-87 interrupted record recovery
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution87-recovery.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Classify retained evidence and isolated crash residues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r87"
+          mkdir "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15316523240/zip" > "$d/origin.zip"
+          echo "a28cde14705e4e766325131cce4244d2859c3c230d28762986cc3ca92c94951d  $d/origin.zip" | sha256sum -c -
+          unzip -q "$d/origin.zip" -d "$d/input"
+          (cd "$d/input" && sha256sum -c SHA256SUMS)
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution87
+          export EXE="$PWD/apps/uep/rust/target/release/restitution87" OUT="$d"
+          python3 - <<'PY' | tee "$d/result.json"
+          import os,pathlib,subprocess,shutil,hashlib,json
+          d=pathlib.Path(os.environ["OUT"]); original=d/"input"; exe=os.environ["EXE"]
+          rows=[]
+          def snapshot(p):
+              return {str(x.relative_to(p)):hashlib.sha256(x.read_bytes()).hexdigest() for x in p.rglob("*") if x.is_file()}
+          def check(base,nonce,expected,label):
+              before=snapshot(base)
+              result=subprocess.check_output([exe,str(base/"registry"),str(base/"receipts"),nonce],text=True).strip()
+              assert result==expected,(label,result,expected)
+              assert snapshot(base)==before
+              rows.append({"case":label,"result":result})
+          for path in sorted((original/"registry/issued").iterdir()):
+              nonce=path.name
+              check(original,nonce,"SIGNED_RECEIPT_PRESENT","retained-"+nonce)
+          nonce=sorted((original/"registry/issued").iterdir())[0].name
+          for label,expected in [
+              ("reservation-only","QUARANTINE_ISSUANCE"),
+              ("partial-key","QUARANTINE_ISSUANCE"),
+              ("missing-challenge","QUARANTINE_ISSUANCE"),
+              ("partial-challenge","QUARANTINE_ISSUANCE"),
+              ("unconsumed","ISSUED_UNCONSUMED"),
+              ("empty-receipt","QUARANTINE_RECEIPT"),
+              ("partial-receipt","QUARANTINE_RECEIPT"),
+              ("wrong-record","QUARANTINE_RECEIPT"),
+              ("bad-signature","QUARANTINE_RECEIPT"),
+              ("changed-pin","QUARANTINE_REGISTRY")]:
+              base=d/label;shutil.copytree(original,base)
+              issue=base/"registry/issued"/nonce; receipt=base/"receipts"/nonce
+              key=issue/"key.der";challenge=issue/"challenge.bin"
+              if label=="reservation-only":key.unlink();challenge.unlink()
+              elif label=="partial-key":key.write_bytes(key.read_bytes()[:10])
+              elif label=="missing-challenge":challenge.unlink()
+              elif label=="partial-challenge":challenge.write_bytes(challenge.read_bytes()[:40])
+              elif label=="unconsumed":receipt.unlink()
+              elif label=="empty-receipt":receipt.write_bytes(b"")
+              elif label=="partial-receipt":receipt.write_bytes(receipt.read_bytes()[:81])
+              elif label=="wrong-record":
+                  b=bytearray(receipt.read_bytes());b[0]^=1;receipt.write_bytes(b)
+              elif label=="bad-signature":
+                  b=bytearray(receipt.read_bytes());b[-1]^=1;receipt.write_bytes(b)
+              elif label=="changed-pin":
+                  root=challenge.read_bytes()[0];(base/"registry"/f"root-{root}.pin").write_bytes(bytes(32))
+              check(base,nonce,expected,label)
+              assert issue.is_dir()
+          print(json.dumps({"cases":rows,"retained":12,"residue_cases":10,"source_mutations":0,"actual_crash_injection":False,"independent_custody":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum origin.zip result.json source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution87-recovery
+          path: ${{ runner.temp }}/r87/
