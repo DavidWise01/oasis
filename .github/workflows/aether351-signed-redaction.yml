@@ -1,0 +1,23 @@
+name: AETHER-351 Signed CloudTrail Redaction Replay
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/350/**'
+      - 'aether/351/**'
+      - '.github/workflows/aether351-signed-redaction.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-redaction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/351 -p 'test_*.py' -v
+      - run: echo 'Redaction replay and caller-supplied key material do not prove independent AWS origin or custody. HOLD.'
