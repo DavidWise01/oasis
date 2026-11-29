@@ -1,0 +1,93 @@
+{
+  "schema": "restitution103-provisioning/v1",
+  "watermark": ".dlw",
+  "status": "UNPROVISIONED_HOLD",
+  "parent": {
+    "commit": "0d69795c10687a43be641c7da543410cf3701ae1",
+    "manifest": "apps/uep/rust/tools/restitution101-freeze.json",
+    "genesis_head": "29d3814f282b97d678a492d06b69a27f5775c32ffeab7006fe20fef646d28709",
+    "evidence_archive_sha256": "f78559f7157d5e5f21f25ee7e238bea89571b85b07412f9939bfed738409eaac"
+  },
+  "protocol": {
+    "domain": "OASIS/RESTITUTION/EXTERNAL-CUSTODY/v1\\0",
+    "encoding": "ASCII domain followed by NUL; fixed-width binary fields",
+    "fields": [
+      [
+        "genesis_head",
+        32
+      ],
+      [
+        "archive_digest",
+        32
+      ],
+      [
+        "registry_commitment",
+        32
+      ],
+      [
+        "witness_slot",
+        1
+      ],
+      [
+        "public_key_fingerprint",
+        32
+      ],
+      [
+        "challenge_nonce",
+        32
+      ],
+      [
+        "custody_evidence_digest",
+        32
+      ],
+      [
+        "issued_unix_seconds_be",
+        8
+      ],
+      [
+        "expires_unix_seconds_be",
+        8
+      ]
+    ],
+    "signature": "Ed25519",
+    "nonce": "32 bytes from OS CSPRNG, unique across all issuance records",
+    "maximum_lifetime_seconds": 900,
+    "registry": "ordered three distinct canonical Ed25519 DER fingerprints, approved out of band; reject all known synthetic fingerprints",
+    "transitions": [
+      "PROPOSED",
+      "OPERATOR_REVIEWED",
+      "CHALLENGE_ISSUED",
+      "POSSESSION_VERIFIED",
+      "CUSTODY_REVIEWED",
+      "HIGHWATER_ACKNOWLEDGED",
+      "REVIEW_ELIGIBLE"
+    ],
+    "persistence": "append-only write-once records; consume nonce durably before reporting success; incomplete records held; no authority from filesystem presence alone"
+  },
+  "witnesses": [
+    {
+      "slot": 1,
+      "fingerprint": null,
+      "custody_evidence_digest": null,
+      "approval": null,
+      "highwater_acknowledgment": null
+    },
+    {
+      "slot": 2,
+      "fingerprint": null,
+      "custody_evidence_digest": null,
+      "approval": null,
+      "highwater_acknowledgment": null
+    },
+    {
+      "slot": 3,
+      "fingerprint": null,
+      "custody_evidence_digest": null,
+      "approval": null,
+      "highwater_acknowledgment": null
+    }
+  ],
+  "independent_custody": false,
+  "settlement_enabled": false,
+  "automatic_promotion": false
+}
