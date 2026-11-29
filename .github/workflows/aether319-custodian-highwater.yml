@@ -1,0 +1,23 @@
+name: AETHER-319 Custodian Authority and Highwater
+on:
+  push:
+    paths:
+      - 'aether/292/**'
+      - 'aether/317/**'
+      - 'aether/318/**'
+      - 'aether/319/**'
+      - '.github/workflows/aether319-custodian-highwater.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-custody-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/319 -p 'test_*.py' -v
+      - run: echo 'Separate signing roles do not prove independent provider custody. HOLD.'
