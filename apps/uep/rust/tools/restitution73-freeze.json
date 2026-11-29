@@ -1,0 +1,43 @@
+{
+  "schema": "restitution73-freeze/v1",
+  "mark": ".dlw",
+  "scope": "historical UEP-293R direct inclusive profiling at 720 and 1080 opening periods",
+  "source_commit": "066858f5f24ee5e4e4aac1a74c68af129e1405f0",
+  "run_id": 46214333413,
+  "artifact_id": 15291097090,
+  "archive_bytes": 407522,
+  "archive_sha256": "9c03c743f6b451c871e5d503300d030cc560b06f3a565f9eaa9527985c1726e4",
+  "checksums_verified": 17,
+  "profile_rows": 66960,
+  "matched_pairs": 2160,
+  "profile_channels": 31,
+  "observation_calls": {
+    "base": 4320,
+    "opt": 2160,
+    "avoided": 2160
+  },
+  "fingerprint_calls": {
+    "base": 4320,
+    "opt": 4320
+  },
+  "inclusive_ns": {
+    "state_fingerprint": {
+      "base": 240120880,
+      "opt": 140987604
+    },
+    "state_encode": {
+      "base": 220235561,
+      "opt": 121905916
+    },
+    "observation_verify": {
+      "base": 197138456,
+      "opt": 98102889
+    }
+  },
+  "canonical_parity": "PASS",
+  "instrumentation_parity": "PASS",
+  "qualification": "SEALED_SCOPED",
+  "inclusive_overlap": true,
+  "independent_hardware": "UNVERIFIED",
+  "general_performance_authority": "HOLD"
+}
