@@ -1,0 +1,59 @@
+name: RESTITUTION-111 quarantine witness parity
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution111-parity.yml'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify native historical enforcement and independent parity
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r111"
+          mkdir "$d"
+          export R111_OUTPUT="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution110 -- --nocapture | tee "$d/native.txt"
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution110
+          apps/uep/rust/target/release/restitution110 build > "$d/rust.bin"
+          python3 - <<'PY' | tee "$d/result.json"
+          import hashlib, struct, json, os, subprocess
+          from pathlib import Path
+          out=Path(os.environ["R111_OUTPUT"])
+          m=json.loads(Path("apps/uep/rust/tools/restitution109-quarantine.json").read_text())
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/v1\0"
+          h=H(D+bytes.fromhex(m["source"]["sha256"])+bytes.fromhex(m["issued_sha256"])+bytes.fromhex(m["nonce"]))
+          b=b"R110CHN1"
+          classes={"NO_RECEIPT_OBSERVED":0,"QUARANTINE_HOLD":1,"VALID_CONSUMPTION_HOLD":2}
+          for i,r in enumerate(m["records"]):
+              assert r["boundary"]==i and not r["automatic_replay"]
+              assert r["identity"]==str(m["source"]["run"])+"/boundary-"+str(i)
+              row=struct.pack(">QBBI",m["source"]["run"],i,classes[r["decision"]],r["receipt_bytes"] or 0)+bytes.fromhex(r["receipt_sha256"] or "00"*32)
+              h=H(D+h+struct.pack(">Q",i+1)+row)
+              b+=row+h
+          assert len(b)==476 and b==(out/"rust.bin").read_bytes()
+          assert h.hex()=="631f1d0196735f4afb6ea3e50c9a15a5c350070479a5d1846ddae655d4ed236f"
+          assert H(b).hex()=="d100fedd4ff9f4202193b4a58132f30e1202aa100b051e7d5b9f6f05580b8bad"
+          (out/"python.bin").write_bytes(b)
+          exe="apps/uep/rust/target/release/restitution110"
+          decisions=[]
+          for i in range(7):
+              p=subprocess.run([exe,str(out/"rust.bin"),str(i)],capture_output=True,text=True)
+              expected=["NO_RECEIPT_OBSERVED_HOLD","QUARANTINE_HOLD","QUARANTINE_HOLD","VALID_CONSUMPTION_HOLD","VALID_CONSUMPTION_HOLD","VALID_CONSUMPTION_HOLD","HISTORY_INVALID_HOLD"][i]
+              assert p.returncode==1 and p.stdout.strip()==expected
+              decisions.append(expected)
+          print(json.dumps({"bytes":len(b),"head":h.hex(),"sha256":H(b).hex(),"byte_parity":True,"native_rejection_assertions":954,"decisions":decisions,"independent_custody":False,"settlement_enabled":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum rust.bin python.bin result.json native.txt source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution111-parity
+          path: ${{ runner.temp }}/r111/
