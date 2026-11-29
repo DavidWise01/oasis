@@ -1,0 +1,23 @@
+name: RESTITUTION-105 signed consumption
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution105-consumption.yml'
+permissions:
+  contents: read
+jobs:
+  consumption:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution105
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution105
+          python3 - <<'PY'
+          import subprocess
+          p=subprocess.run(["apps/uep/rust/target/release/restitution105"],capture_output=True,text=True)
+          assert p.returncode==1 and p.stdout.strip()=="EXTERNAL_CUSTODY_UNPROVISIONED_HOLD"
+          PY
