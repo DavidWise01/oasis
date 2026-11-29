@@ -95,6 +95,21 @@ def validate(plan,pin,p356,old_head,new_head,proof,records):
     exact(records,{"schema","old","new"},"WITNESS_BATCH_SCHEMA_INVALID")
     if records["schema"]!="AETHER-357/witness-batch-v1":
         fail("WITNESS_BATCH_VERSION_INVALID")
+    # Detect two conflicting signed views before comparing either to the
+    # locally frozen target head. This makes equivocation a first-class error.
+    for epoch in ("old","new"):
+        pair=records[epoch]
+        if not isinstance(pair,list) or len(pair)!=2:
+            fail("EXACT_TWO_PER_EPOCH_REQUIRED")
+        for w,r in zip(plan["witnesses"],pair):
+            exact(r,{"schema","witness_id","endpoint_claim","controller_claim",
+              "source_tree_head_sha256","log_id","tree_size","root_sha256",
+              "observed_utc_claim","sequence","nonce_b64","signature_b64"},
+              "WITNESS_RECORD_SCHEMA_INVALID")
+            verify_sig(w["public_pem"],r)
+        if (pair[0]["tree_size"],pair[0]["root_sha256"])!=(
+             pair[1]["tree_size"],pair[1]["root_sha256"]):
+            fail("SPLIT_VIEW_DETECTED:"+epoch)
     for epoch,head in (("old",old_head),("new",new_head)):
         pair=records[epoch]
         if not isinstance(pair,list) or len(pair)!=2:
