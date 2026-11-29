@@ -1,0 +1,30 @@
+name: RESTITUTION-88 actual process interruption
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution88-crash.yml'
+permissions:
+  contents: read
+jobs:
+  crash:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and terminate instrumented processes
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r88"
+          mkdir "$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution86 --bin restitution86_receipt --bin restitution87 --bin restitution88_issue --bin restitution88_receipt
+          python3 apps/uep/rust/tools/restitution88_crash.py apps/uep/rust/target/release "$d/cases" | tee "$d/result.json"
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restitution88-crash
+          path: ${{ runner.temp }}/r88/
