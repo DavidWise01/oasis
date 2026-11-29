@@ -1,0 +1,28 @@
+name: AETHER-361 Historical Receipt Anti-Repinning
+on:
+  push:
+    paths:
+      - 'aether/312/**'
+      - 'aether/354/**'
+      - 'aether/355/**'
+      - 'aether/356/**'
+      - 'aether/357/**'
+      - 'aether/358/**'
+      - 'aether/359/**'
+      - 'aether/360/**'
+      - 'aether/361/**'
+      - '.github/workflows/aether361-historical-repinning.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixed-historical-pin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/361 -p 'test_*.py' -v
+      - run: echo 'A self-supplied pinned receipt is not independently retained historical evidence. HOLD.'
