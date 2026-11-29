@@ -65,9 +65,17 @@ def validate(plan,plan_pin,source320plan,checkpoints):
         raw=canonical(checkpoints[idx])
         if t["expected_raw_sha256"]!=hash_bytes(raw) or t["expected_length"]!=len(raw):
             reject("CHECKPOINT_OBJECT_BYTES_NOT_PINNED")
+def same_principal(expected,actual,account):
+    if expected==actual:return True
+    prefix="arn:aws:iam::"+account+":role/"
+    assumed="arn:aws:sts::"+account+":assumed-role/"
+    if isinstance(expected,str) and isinstance(actual,str) and expected.startswith(prefix) and actual.startswith(assumed):
+        role=expected[len(prefix):].split("/")[-1]
+        return bool(role) and actual[len(assumed):].split("/")[0]==role and len(actual[len(assumed):].split("/"))>=2
+    return False
 def read_one(target,sts,s3):
     caller=sts.get_caller_identity()
-    if caller.get("Account")!=target["expected_account"] or caller.get("Arn")!=target["expected_principal_arn"]:
+    if caller.get("Account")!=target["expected_account"] or not same_principal(target["expected_principal_arn"],caller.get("Arn"),target["expected_account"]):
         reject("STS_ACCOUNT_OR_PRINCIPAL_CHANGED")
     params={"Bucket":target["bucket"],"Key":target["key"],
             "VersionId":target["version"],"ExpectedBucketOwner":target["expected_account"]}
@@ -110,10 +118,11 @@ def verify_saved(plan,plan_pin,source320plan,checkpoints,record):
                     "raw_b64","length","retention_mode","retain_until",
                     "get_request_id","retention_request_id"},"READBACK_SCHEMA_INVALID")
         for key,expected in (("account",t["expected_account"]),
-                             ("principal_arn",t["expected_principal_arn"]),
                              ("bucket",t["bucket"]),("key",t["key"]),("version",t["version"]),
                              ("raw_sha256",t["expected_raw_sha256"]),("length",t["expected_length"])):
             if row[key]!=expected:reject("SAVED_IDENTITY_OR_OBJECT_CHANGED:"+key)
+        if not same_principal(t["expected_principal_arn"],row["principal_arn"],t["expected_account"]):
+            reject("SAVED_PRINCIPAL_ROLE_CHANGED")
         raw=base64bytes(row["raw_b64"])
         if raw!=canonical(checkpoint) or hash_bytes(raw)!=row["raw_sha256"]:
             reject("SAVED_CHECKPOINT_BYTES_CHANGED")
