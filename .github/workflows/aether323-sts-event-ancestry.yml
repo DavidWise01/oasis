@@ -1,0 +1,26 @@
+name: AETHER-323 STS AssumeRole Event Ancestry
+on:
+  push:
+    paths:
+      - 'aether/292/**'
+      - 'aether/318/**'
+      - 'aether/319/**'
+      - 'aether/320/**'
+      - 'aether/321/**'
+      - 'aether/322/**'
+      - 'aether/323/**'
+      - '.github/workflows/aether323-sts-event-ancestry.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-sts-event-ancestry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/323 -p 'test_*.py' -v
+      - run: echo 'Synthetic AssumeRole events do not establish live AWS provenance or independent control. HOLD.'
