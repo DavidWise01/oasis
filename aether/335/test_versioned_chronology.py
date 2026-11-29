@@ -101,9 +101,12 @@ class Chronology335(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"PROVIDER_EVENT_DELAY_EXCESSIVE"):self.checked(row)
     def test_saved_timestamp_before_issuance(self):
         row=self.captured();row["observations"][0]["last_modified_claim"]="2026-11-28T00:59:00Z"
+        row["observations"][1]["last_modified_claim"]="2026-11-28T00:59:50Z"
+        row["observations"][2]["last_modified_claim"]="2026-11-28T01:00:40Z"
         with self.assertRaisesRegex(ValueError,"REGISTRATION_PROVIDER_TIME_OUTSIDE_ISSUE_CLAIM"):self.checked(row)
     def test_saved_timestamp_after_expiry(self):
-        row=self.captured();row["observations"][2]["last_modified_claim"]="2026-11-28T01:05:00Z"
+        row=self.captured();row["observations"][1]["last_modified_claim"]="2026-11-28T01:03:00Z"
+        row["observations"][2]["last_modified_claim"]="2026-11-28T01:05:00Z"
         with self.assertRaisesRegex(ValueError,"TRANSPORT_PROVIDER_TIME_OUTSIDE_EXPIRY_CLAIM"):self.checked(row)
     def test_frozen_registration_substitution(self):
         self.f.registration["sequence"]=999
