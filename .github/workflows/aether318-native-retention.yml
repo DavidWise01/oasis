@@ -1,0 +1,20 @@
+name: AETHER-318 Provider Retention and Historical Events
+on:
+  push:
+    paths:
+      - 'aether/317/**'
+      - 'aether/318/**'
+      - '.github/workflows/aether318-native-retention.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-retention-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s aether/318 -p 'test_*.py' -v
+      - run: echo 'AWS-native retention metadata is not independent custodian authorization. HOLD.'
