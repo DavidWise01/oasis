@@ -51,11 +51,11 @@ class DualCustody360(unittest.TestCase):
   return inspect(self.plan,self.pin,self.f.plan,self.f.acks,
     self.custody,self.prior)
  def full(self):
-  f=self.f;g=f.f;h=g.f;i=h.f;j=i.f
-  return qualify(self.plan,self.pin,f.plan,g.plan,h.plan,i.plan,j.plan,
-    j.bundle,j.capture,j.receipt,j.external,
-    h.old,i.proof,h.new,h.proof,g.records,g.gossip,f.acks,self.custody,
-    self.prior,h.external_old,h.external_new)
+  f=self.f;g=f.f;h=g.f;i=h.f;j=i.f;k=j.f
+  return qualify(self.plan,self.pin,f.plan,g.plan,h.plan,i.plan,j.plan,k.plan,
+    k.bundle,k.capture,k.receipt,k.external,
+    i.old,j.proof,i.new,i.proof,h.records,g.gossip,f.acks,self.custody,
+    self.prior,i.external_old,i.external_new)
  def test_two_valid_custody_signatures(self):
   r=self.offline()
   self.assertEqual(r["custody_records_checked"],2)
