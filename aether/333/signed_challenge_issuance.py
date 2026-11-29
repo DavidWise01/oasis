@@ -85,7 +85,7 @@ def check(plan,pin,p332,c332,c330,issue,prior):
         issue["source332_plan_sha256"]!=sha(p332) or
         issue["response_hashes_sha256"]!=sha(c332["signed_responses"]) or
         issue["challenge_batch_sha256"]!=p332["challenge_batch_sha256"] or
-        issue["source330_capture_sha256"]!=sha(p330) or
+        issue["source330_capture_sha256"]!=sha(c330) or
         issue["prior_checkpoint_sha256"]!=sha(prior) or
         issue["prior_sequence"]!=prior["sequence"] or
         issue["sequence"]!=prior["sequence"]+1):
