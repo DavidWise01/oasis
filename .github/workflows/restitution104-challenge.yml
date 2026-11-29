@@ -1,0 +1,30 @@
+name: RESTITUTION-104 custody challenge issuance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution104-challenge.yml'
+permissions:
+  contents: read
+jobs:
+  challenge:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify challenge issuance and temporal bounds
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution104
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution104
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          root=Path("apps/uep/rust")
+          m=json.loads((root/"tools/restitution103-provisioning.json").read_text())
+          assert sum(n for _,n in m["protocol"]["fields"])==209
+          assert m["protocol"]["maximum_lifetime_seconds"]==900
+          assert not m["settlement_enabled"]
+          p=subprocess.run([str(root/"target/release/restitution104")],capture_output=True,text=True)
+          assert p.returncode==1 and p.stdout.strip()=="EXTERNAL_CUSTODY_UNPROVISIONED_HOLD"
+          PY
