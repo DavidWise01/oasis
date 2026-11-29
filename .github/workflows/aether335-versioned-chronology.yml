@@ -1,0 +1,22 @@
+name: AETHER-335 Versioned Challenge Chronology
+on:
+  push:
+    paths:
+      - 'aether/333/**'
+      - 'aether/334/**'
+      - 'aether/335/**'
+      - '.github/workflows/aether335-versioned-chronology.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-chronology:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/335 -p 'test_*.py' -v
+      - run: echo 'S3 LastModified response claims alone are not externally authenticated chronology. HOLD.'
