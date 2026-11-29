@@ -1,0 +1,34 @@
+name: AETHER-324 STS-to-S3 Delivery Parity
+on:
+  push:
+    paths:
+      - 'aether/292/**'
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/313/**'
+      - 'aether/314/**'
+      - 'aether/315/**'
+      - 'aether/316/**'
+      - 'aether/317/**'
+      - 'aether/318/**'
+      - 'aether/319/**'
+      - 'aether/320/**'
+      - 'aether/321/**'
+      - 'aether/322/**'
+      - 'aether/323/**'
+      - 'aether/324/**'
+      - '.github/workflows/aether324-sts-s3-parity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-sts-s3-claims:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/324 -p 'test_*.py' -v
+      - run: echo 'S3 data events and delivery archive hashes are unverified external claims; HOLD.'
