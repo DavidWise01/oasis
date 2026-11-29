@@ -128,8 +128,8 @@ def qualify(plan,record,external_head):
                    "history_absence_is_not_coverage_proof"},"RECORD_SCHEMA_INVALID")
     if record["schema"]!=SCHEMA or record["plan_sha256"]!=sha_obj(plan):
         fail("RECORD_PLAN_CHANGED")
-    if record["source_317_highwater_sha256"]!=plan["source_317_highwater_sha256"] or
-       external_head!=plan["source_317_highwater_sha256"]:
+    if (record["source_317_highwater_sha256"]!=plan["source_317_highwater_sha256"] or
+        external_head!=plan["source_317_highwater_sha256"]):
         fail("EXTERNAL_HIGHWATER_MISMATCH")
     if record["custodian_calling_account"]!=plan["custodian_account_claim"]:
         fail("CUSTODIAN_CALLER_CHANGED")
@@ -137,8 +137,8 @@ def qualify(plan,record,external_head):
     for item,observed in zip(plan["objects"],record["retention_rows"]):
         if (observed["bucket"],observed["key"],observed["version"])!=(
                 item["bucket"],item["key"],item["version"]):fail("RETENTION_TARGET_CHANGED")
-        if observed["mode"]!="COMPLIANCE" or observed["legal_hold"]!="ON" or
-            observed["retain_until"]<item["minimum_retain_until"]:
+        if (observed["mode"]!="COMPLIANCE" or observed["legal_hold"]!="ON" or
+            observed["retain_until"]<item["minimum_retain_until"]):
             fail("RETENTION_WEAKENED")
     if record["history_absence_is_not_coverage_proof"] is not True:
         fail("HISTORY_BOUNDARY_REMOVED")
