@@ -115,5 +115,5 @@ class RecipientDeliveryAck359(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,"FROZEN_SOURCE_CHANGED"):self.offline()
  def test_changed_log_id(self):
   self.plan["log_id"]="forged-log";self.pin=sha(self.plan)
-  with self.assertRaisesRegex(ValueError,"WITNESS_TRUST_ROOT_CHANGED"):self.offline()
+  with self.assertRaisesRegex(ValueError,"LOG_ID_CHANGED"):self.offline()
 if __name__=="__main__":unittest.main()
