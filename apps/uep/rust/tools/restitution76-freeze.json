@@ -1,0 +1,29 @@
+{
+  "schema": "restitution76-freeze/v1",
+  "mark": ".dlw",
+  "source_commit": "c284b088346713e2202256f5c0f7d510dd5664a7",
+  "run_id": 46219436149,
+  "artifact_id": 15293326801,
+  "archive_bytes": 336180,
+  "archive_sha256": "a7c33e4363e46981db1a083d9bc18d5a1eb8060c326539870501eb0068d9dff7",
+  "payload_checksums_verified": 13,
+  "transcript_bytes_each": 69120,
+  "transcript_sha256": "1899202cbf4e8d07aff17ba6ae5c310d49f1b0171af91e6ed2eefdedbc3177f0",
+  "wasm_sha256": "8a0d5d2f9ccad2ac2857e3693569c3a465d2aeafc8e4442170fefc415c549408",
+  "substrates": [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "wasm32-unknown-unknown Chromium 134.0.6998.35"
+  ],
+  "scenario_sha256": {
+    "balanced": "edbc73a9b57c966513e3739cabecb382f4360685aaf0d9dea66eeb09a38efa97",
+    "scarcity": "e5dacf8210d250d39beaf5946e1b9c9994221e3ec416d72da13f6ba66293818a",
+    "steady": "6fafae63ef2531392d11657ab767baab25bc28f3b2d81183276c576a6fe88667"
+  },
+  "transitions_per_substrate": 1080,
+  "byte_equality": true,
+  "qualification": "SEALED_SCOPED",
+  "historical_archive_portability": "UNVERIFIED",
+  "performance_comparison": "UNVERIFIED",
+  "actual_payments": 0
+}
