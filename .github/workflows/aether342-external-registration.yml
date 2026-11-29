@@ -1,0 +1,24 @@
+name: AETHER-342 External Registration and Split Custodian Transport
+on:
+  push:
+    paths:
+      - 'aether/338/**'
+      - 'aether/339/**'
+      - 'aether/340/**'
+      - 'aether/341/**'
+      - 'aether/342/**'
+      - '.github/workflows/aether342-external-registration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-registration-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/342 -p 'test_*.py' -v
+      - run: echo 'Saved observer registration and custody timestamps are unverified external chronology. HOLD.'
