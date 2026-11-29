@@ -1,0 +1,23 @@
+name: AETHER-326 AWS Key and Digest Provenance Boundary
+on:
+  push:
+    paths:
+      - 'aether/311/**'
+      - 'aether/312/**'
+      - 'aether/325/**'
+      - 'aether/326/**'
+      - '.github/workflows/aether326-key-digest-provenance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-key-digest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47' 'boto3>=1.34,<2'
+      - run: python3 -m unittest discover -s aether/326 -p 'test_*.py' -v
+      - run: echo 'Mock AWS key responses and S3 digest bytes do not prove independent provider origin or custody. HOLD.'
