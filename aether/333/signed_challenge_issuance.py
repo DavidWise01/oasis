@@ -68,7 +68,7 @@ def check(plan,pin,p332,c332,c330,issue,prior):
                   "source330_capture_sha256","observed_utc_claim"},"PRIOR_SCHEMA_INVALID")
     if prior["schema"]!="AETHER-333/prior-highwater-v1" or sha(prior)!=plan["prior_checkpoint_sha256"]:
         fail("PRIOR_HIGHWATER_PIN_CHANGED")
-    if prior["source330_capture_sha256"]!=sha(p330):fail("PRIOR_HIGHWATER_SOURCE_CHANGED")
+    if prior["source330_capture_sha256"]!=sha(c330):fail("PRIOR_HIGHWATER_SOURCE_CHANGED")
     if type(prior["sequence"]) is not int or prior["sequence"]<1:fail("PRIOR_SEQUENCE_INVALID")
     utc(prior["observed_utc_claim"])
     strict(issue,{"schema","challenge_id","issuer_identity_claim",
