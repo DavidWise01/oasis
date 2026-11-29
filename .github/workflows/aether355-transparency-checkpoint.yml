@@ -1,0 +1,23 @@
+name: AETHER-355 Merkle Transparency Inclusion
+on:
+  push:
+    paths:
+      - 'aether/312/**'
+      - 'aether/353/**'
+      - 'aether/354/**'
+      - 'aether/355/**'
+      - '.github/workflows/aether355-transparency-checkpoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-inclusion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/355 -p 'test_*.py' -v
+      - run: echo 'Signed Merkle tree inclusion is not authenticated historical external custody. HOLD.'
