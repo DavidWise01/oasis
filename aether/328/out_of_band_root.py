@@ -71,7 +71,6 @@ def qualify(root,pinned_hash,plan327,plan325,plan326,bundles,capture326,
         fail("TWO_CUSTODIANS_REQUIRED")
     if [digest(p.encode()) for p in pubkeys]!=root["custodian_public_key_sha256s"]:
         fail("CUSTODIAN_KEYS_NOT_PRECOMMITTED")
-    if sha(witness327)!=sha(witness327):fail("UNREACHABLE")  # unused by trust
     nonces=set()
     for index,(statement,pem) in enumerate(zip(statements,pubkeys)):
         body=signed(statement,pem,"CUSTODIAN_"+str(index))
