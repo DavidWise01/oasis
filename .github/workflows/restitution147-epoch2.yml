@@ -1,0 +1,87 @@
+name: RESTITUTION-147 second generation exclusion qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution147-epoch2.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  epoch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified witness archive and reconstruct successor epoch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r147"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15425892557/zip" > "$d/export/original.zip"
+          echo "f373ead7b1b2e03885ba567c1e334a56135970ae8255b36384a205bcc7d91424  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp three-messages.bin python-three-messages.bin)
+          test "$(cat "$d/source.txt")" = "c76d27838899e7a3a58c1dd563a3aa3825fa9c10"
+          export R146_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution146 epoch2_tests::succession -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R146_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          cap=(d/"exclusion-capsule.bin").read_bytes()
+          signed=(d/"three-signatures.bin").read_bytes()
+          msgs=(d/"three-messages.bin").read_bytes()
+          fp=(d/"three-fingerprints.bin").read_bytes()
+          assert len(cap)==5040 and len(signed)==324 and len(msgs)==819 and len(fp)==96
+          assert cap[:8]==b"R131EXC1"
+          assert H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-CAPSULE/v1\0"+cap[:-32])==cap[-32:]
+          roots=[cap[j:j+32] for j in range(80,368,32)]
+          assert roots==sorted(roots) and len(set(roots))==9
+          head=cap[48:80]
+          for idx,j in enumerate(range(368,4976,72),10):
+              frame=cap[j:j+72]
+              assert int.from_bytes(frame[:8],"big")==idx
+              key=frame[8:40]
+              assert key!=bytes(32) and key not in roots
+              head=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-SUCCESSION/v1\0"+head+frame[:40])
+              assert head==frame[40:]
+              roots.append(key)
+          assert len(roots)==73 and head==cap[4976:5008]
+          original=tuple(roots)
+          for idx in range(3):
+              rec=signed[idx*108:(idx+1)*108]
+              key=rec[:44]; fingerprint=H(key)
+              assert key[:12]==bytes.fromhex("302a300506032b6570032100")
+              assert fingerprint==fp[idx*32:(idx+1)*32] and fingerprint not in roots
+              (d/"key.der").write_bytes(key)
+              (d/"sig").write_bytes(rec[44:])
+              (d/"msg").write_bytes(msgs[idx*273:(idx+1)*273])
+              subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"msg"),"-sigfile",str(d/"sig")],check=True)
+              roots.append(fingerprint)
+          assert tuple(roots[:73])==original and len(set(roots))==76
+          archive=H((d/"export/original.zip").read_bytes())
+          body=b"R146EP02"+H(cap)+head+archive+H(signed)+(73).to_bytes(8,"big")+(76).to_bytes(8,"big")+fp
+          epoch=body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-EPOCH2/v1\0"+body)
+          assert len(epoch)==280 and epoch==(d/"exclusion-epoch2.bin").read_bytes()
+          assert epoch[-32:]==(d/"exclusion-epoch2-head.bin").read_bytes()
+          inventory=b"".join(roots)
+          assert len(inventory)==2432 and inventory==(d/"exclusion-epoch2-roots.bin").read_bytes()
+          for name in ["exclusion-capsule.bin","three-signatures.bin","three-messages.bin","three-fingerprints.bin","exclusion-epoch2.bin","exclusion-epoch2-head.bin","exclusion-epoch2-roots.bin"]:
+              (d/"export"/name).write_bytes((d/name).read_bytes())
+          (d/"export/python-epoch2.bin").write_bytes(epoch)
+          (d/"export/python-roots.bin").write_bytes(inventory)
+          (d/"export/result.json").write_text(json.dumps({"scope":"synthetic exclusion qualification","historical_count":73,"successor_count":76,"epoch_bytes":280,"inventory_bytes":2432,"byte_parity":True,"signatures_reverified":3,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution147-epoch2
+          path: ${{ runner.temp }}/r147/export/
