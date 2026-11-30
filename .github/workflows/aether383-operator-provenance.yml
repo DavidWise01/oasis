@@ -1,0 +1,23 @@
+name: AETHER-383 Public Log Identity Provenance
+on:
+  push:
+    paths:
+      - 'aether/383/**'
+      - '.github/workflows/aether383-operator-provenance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  operator-identity-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 dependency
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Run adversarial provenance suite
+        run: python3 -m unittest discover -s aether/383 -p 'test_*.py' -v
+      - name: Preserve independent custody HOLD
+        run: echo 'Signed identity declarations and distinct observer keys do not prove independent controllers or historical publication. HOLD.'
