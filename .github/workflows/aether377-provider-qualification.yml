@@ -1,0 +1,21 @@
+name: AETHER-377 Independent Provider Boundary
+on:
+  push:
+    paths:
+      - 'aether/377/**'
+      - '.github/workflows/aether377-provider-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provider-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute offline provider qualification tests
+        run: python3 -m unittest discover -s aether/377 -p 'test_*.py' -v
+      - name: Preserve evidence boundary
+        run: echo 'Three agreeing provider claims cannot prove independent administration, historical custody, or trusted time. HOLD.'
