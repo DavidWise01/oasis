@@ -1,0 +1,24 @@
+name: AETHER-365 Frozen Checkpoint Adversarial Qualification
+on:
+  push:
+    paths:
+      - 'aether/364/**'
+      - 'aether/365/**'
+      - '.github/workflows/aether365-checkpoints.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checkpoint-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install cryptographic verification
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Exercise frozen checkpoint adversarial suite
+        run: python3 -m unittest discover -s aether/365 -p 'test_*.py' -v
+      - name: Preserve custody boundary
+        run: echo 'Caller-supplied pin, signatures and witnesses are not independently retrieved historical proof. HOLD.'
