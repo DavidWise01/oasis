@@ -6,6 +6,8 @@ import base64,hashlib,json,re,sys
 from datetime import datetime,timezone
 from pathlib import Path
 from urllib.parse import urlsplit
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"387"))
+import rekor_v1
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import ec,ed25519
@@ -73,7 +75,7 @@ def verify_note(note_bytes,key,algorithm):
   else:key.verify(signature,head.encode())
  except InvalidSignature as e:raise ValueError("SIGNED_NOTE_INVALID") from e
  return sha(note_bytes)
-def verify(target_bytes,receipt,note_bytes,claimed_observed_utc):
+def verify(target_bytes,receipt,checkpoint_response_bytes,claimed_observed_utc):
  receipt_keys={"classification","tuf_client_executed","target_sha256","target_name",
                "bootstrap_root_sha256","target_bytes","reasons",
                "operational_authority","physical_act_allowed","physical_qualification_percent",
@@ -88,13 +90,18 @@ def verify(target_bytes,receipt,note_bytes,claimed_observed_utc):
       re.fullmatch("[0-9a-f]{64}",receipt["bootstrap_root_sha256"]),"RECEIPT_BINDING")
  need(receipt["classification"]=="TUF_CLIENT_VERIFIED_HOLD" and receipt["tuf_client_executed"] is True,"LIVE_TUF_REQUIRED")
  need(receipt["target_name"]=="trusted_root.json" and receipt["target_sha256"]==sha(target_bytes),"TARGET_RECEIPT_MISMATCH")
+ response_result=rekor_v1.verify_raw(checkpoint_response_bytes)
+ try:response=json.loads(checkpoint_response_bytes)
+ except (ValueError,UnicodeError) as e:raise ValueError("CHECKPOINT_RESPONSE_JSON") from e
+ note_bytes=response["signedTreeHead"].encode("utf-8")
  key,key_id,algorithm=extract_key(target_bytes,"https://rekor.sigstore.dev",claimed_observed_utc)
  note_sha=verify_note(note_bytes,key,algorithm)
  return {**HOLD,"classification":"TUF_RECEIPT_BOUND_REKOR_SIGNATURE_HOLD",
          "signature_valid_against_target_key":True,
          "key_selected_from_target":True,
          "target_sha256":sha(target_bytes),"rekor_log_key_id":key_id.hex(),
-         "signed_note_sha256":note_sha,
+         "signed_note_sha256":note_sha,"checkpoint_response_sha256":sha(checkpoint_response_bytes),
+         "checkpoint_tree_size":response_result["active_checkpoint"]["tree_size"],
          "limitations":["RECEIPT_IS_NOT_CRYPTOGRAPHICALLY_ATTESTED",
                         "TUF_BOOTSTRAP_ROOT_OUTSIDE_CUSTODY_NOT_PROVEN",
                         "OBSERVATION_TIME_IS_CALLER_CLAIM",
