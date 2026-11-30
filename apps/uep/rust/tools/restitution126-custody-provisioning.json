@@ -1,0 +1,59 @@
+{
+  "schema": "restitution126-custody-provisioning/v1",
+  "watermark": ".dlw",
+  "scope": "observation-only provisioning specification",
+  "source": {
+    "run": 46437793181,
+    "artifact": 15388561236,
+    "archive_sha256": "df00930f9c2ef41b3851f5ed99181a5b93633b11a97ec343ea068f89ccc690cd"
+  },
+  "qualification": {
+    "workflow_commit": "bc2986d79e99ba85b0a9202eefaa48cb8db28442",
+    "execution_verified": false
+  },
+  "synthetic_exclusion": {
+    "derive_from_verified_artifact": "anchor-roots.bin",
+    "expected_count": 3,
+    "exclude_prior_known_test_keys": true,
+    "unknown_key_is_not_proof_of_independence": true,
+    "missing_exclusion_evidence": "HOLD"
+  },
+  "slots": [
+    {
+      "slot": 1,
+      "public_key_fingerprint": null,
+      "administrator_identity": null,
+      "independent_control_evidence": null,
+      "external_anchor_receipt": null,
+      "review_status": "UNPROVISIONED_HOLD"
+    },
+    {
+      "slot": 2,
+      "public_key_fingerprint": null,
+      "administrator_identity": null,
+      "independent_control_evidence": null,
+      "external_anchor_receipt": null,
+      "review_status": "UNPROVISIONED_HOLD"
+    },
+    {
+      "slot": 3,
+      "public_key_fingerprint": null,
+      "administrator_identity": null,
+      "independent_control_evidence": null,
+      "external_anchor_receipt": null,
+      "review_status": "UNPROVISIONED_HOLD"
+    }
+  ],
+  "admission": {
+    "require_distinct_key_fingerprints": true,
+    "require_separately_verified_administrative_control": true,
+    "require_original_historical_references": true,
+    "require_challenge_response": true,
+    "require_external_receipt_retrieval": true,
+    "require_manual_independent_review": true,
+    "local_repository_alone_sufficient": false,
+    "automatic_promotion": false,
+    "settlement_enabled": false
+  },
+  "phase_vii": "HOLD"
+}
