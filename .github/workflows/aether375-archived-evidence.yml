@@ -1,0 +1,21 @@
+name: AETHER-375 Archived Byte Evidence Qualification
+on:
+  push:
+    paths:
+      - 'aether/375/**'
+      - '.github/workflows/aether375-archived-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive-evidence-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run bounded archive evidence adversarial regression
+        run: python3 -m unittest discover -s aether/375 -p 'test_*.py' -v
+      - name: Preserve independent custody HOLD
+        run: echo 'Matching archive bytes and claimed timestamps do not authenticate historical custody or publication time. HOLD.'
