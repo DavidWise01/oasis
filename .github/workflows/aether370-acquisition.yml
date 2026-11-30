@@ -1,0 +1,21 @@
+name: AETHER-370 Reproducible Acquisition Qualification
+on:
+  push:
+    paths:
+      - 'aether/370/**'
+      - '.github/workflows/aether370-acquisition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bounded-offline-transport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run mock-transport adversarial suite without remote requests
+        run: python3 -m unittest discover -s aether/370 -p 'test_*.py' -v
+      - name: Preserve HOLD
+        run: echo 'Valid HTTPS response bytes do not prove past custody, independent operator control or trusted time. HOLD.'
