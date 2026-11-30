@@ -1,0 +1,21 @@
+name: AETHER-376 External Evidence Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/376/**'
+      - '.github/workflows/aether376-external-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  external-evidence-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run offline adversarial qualification
+        run: python3 -m unittest discover -s aether/376 -p 'test_*.py' -v
+      - name: Preserve independent historical custody HOLD
+        run: echo 'Matching exported archives do not establish externally authenticated historical provenance. HOLD.'
