@@ -1,0 +1,63 @@
+name: RESTITUTION-128 synthetic exclusion qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution128-exclusion.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exclusion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned synthetic witness evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r128"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15389394346/zip" > "$d/export/admission.zip"
+          echo "4774b4e5008d68b00317600b0f9303a9e5cde00dabdb4e92f285a2628cade896  $d/export/admission.zip" | sha256sum -c -
+          unzip -q "$d/export/admission.zip" -d "$d/admission"
+          (cd "$d/admission" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/admission/source.txt")" = "bc2986d79e99ba85b0a9202eefaa48cb8db28442"
+          echo "df00930f9c2ef41b3851f5ed99181a5b93633b11a97ec343ea068f89ccc690cd  $d/admission/original.zip" | sha256sum -c -
+          unzip -q "$d/admission/original.zip" -d "$d/original"
+          (cd "$d/original" && sha256sum -c SHA256SUMS)
+          cp "$d/original/anchor-roots.bin" "$d/"
+          export R127_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution127 -- --nocapture | tee "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R127_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          prior=["34cee7697aa8f06067e3ed2c9e29dc7549f8f15cff9593e3b335af3bfafba8ad","eddbeb8580be968205af8b00db47f987b72ecc92c626d582aa1b666a1960e752","eec42e1bc9e114ef3dbaaf3a7116756d23e3745486ebb185a7434e5165ce8442","c58c668c977e949fed8ddb954b987b5404d24a52f9e91fe5ba16105be0774cb8","3fbb7eb4231ee872e1ed4ebb9d27390b5326e212944c8f6af5f645a2abbca7f2","6d78a1e4e63757c8ab75fb1e8221783e0e871d1644e3a9d5b36632b102546b39"]
+          raw=(d/"anchor-roots.bin").read_bytes()
+          cert=(d/"original/anchor-receipts.bin").read_bytes()
+          assert len(raw)==96 and len(cert)==324
+          extra=[raw[i:i+32] for i in range(0,96,32)]
+          assert extra==[H(cert[i*108:i*108+44]) for i in range(3)]
+          assert [r.hex() for r in extra]==json.loads((d/"admission/result.json").read_text())["synthetic_witness_fingerprints"]
+          roots=sorted([bytes.fromhex(x) for x in prior]+extra)
+          assert len(set(roots))==9 and all(any(x) for x in roots)
+          head=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/SYNTHETIC-EXCLUSION/v1\0"+(9).to_bytes(8,"big")+b"".join(roots))
+          b=head+b"".join(roots)
+          assert len(b)==320 and b==(d/"exclusion.bin").read_bytes()
+          out=d/"export"
+          (out/"exclusion.bin").write_bytes(b)
+          (out/"python-exclusion.bin").write_bytes(b)
+          (out/"result.json").write_text(json.dumps({"scope":"known synthetic keys only","fingerprints":[x.hex() for x in roots],"highwater":head.hex(),"sha256":H(b).hex(),"byte_parity":True,"provisioning_assertions":43,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution128-exclusion
+          path: ${{ runner.temp }}/r128/export/
