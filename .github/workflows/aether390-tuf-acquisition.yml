@@ -1,0 +1,23 @@
+name: AETHER-390 Maintained TUF Updater Admission
+on:
+  push:
+    paths:
+      - 'aether/390/**'
+      - '.github/workflows/aether390-tuf-acquisition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-updater-admission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install maintained TUF client
+        run: python3 -m pip install 'tuf>=5,<7'
+      - name: Execute isolated regression fixtures without network access
+        run: python3 -m unittest discover -s aether/390 -p 'test_*.py' -v
+      - name: Preserve external custody HOLD
+        run: echo 'A user-supplied root pin and successful TUF client refresh do not establish independent historical custody. HOLD.'
