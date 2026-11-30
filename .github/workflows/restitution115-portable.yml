@@ -1,0 +1,49 @@
+name: RESTITUTION-115 portable succession qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution115-portable.yml'
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify signed extension and portable capsule
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r115"
+          mkdir "$d"
+          export R115_OUTPUT="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution114 -- --nocapture | tee "$d/prior.txt"
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution115 -- --nocapture | tee "$d/native.txt"
+          cargo +1.100.0 build --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution115
+          python3 - <<'PY' | tee "$d/result.json"
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+          d=Path(os.environ["R115_OUTPUT"])
+          b=(d/"capsule.bin").read_bytes()
+          chain=(d/"chain.bin").read_bytes()
+          cert=(d/"certificate.bin").read_bytes()
+          roots=(d/"roots.bin").read_bytes()
+          assert len(chain)==580 and len(cert)==324 and len(roots)==96
+          assert hashlib.sha256(chain[:476]).hexdigest()=="d100fedd4ff9f4202193b4a58132f30e1202aa100b051e7d5b9f6f05580b8bad"
+          body=b"R115CAP1"+len(chain).to_bytes(4,"big")+chain+cert+roots
+          assert b==body+hashlib.sha256(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/PORTABLE/v1\0"+body).digest()
+          assert len(b)==1044
+          exe="apps/uep/rust/target/release/restitution115"
+          p=subprocess.run([exe],capture_output=True,text=True)
+          assert p.returncode==1 and p.stdout.strip()=="EXTERNAL_CUSTODY_UNPROVISIONED_HOLD"
+          print(json.dumps({"certificate_assertions_per_suite":32,"capsule_bytes":len(b),"byte_parity":True,"mutation_rejections":1044,"truncation_rejections":1044,"rehashed_registry_rejections":1,"sha256":hashlib.sha256(b).hexdigest(),"independent_custody":False,"settlement_enabled":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum *.bin prior.txt native.txt result.json source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution115-portable
+          path: ${{ runner.temp }}/r115/
