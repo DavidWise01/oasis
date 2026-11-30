@@ -84,7 +84,10 @@ class PublicCheckpoint381(unittest.TestCase):
   self.plan["root_publication_sha256"]=self.pubpin;self.pin_plan()
   self.fail("UTC_INVALID")
  def test_short_record_id(self):
-  self.publication["public_record_id"]="x";self.fail("PUBLICATION_CLAIM")
+  self.publication["public_record_id"]="x"
+  self.pubpin=digest(canonical(self.publication))
+  self.plan["root_publication_sha256"]=self.pubpin;self.pin_plan()
+  self.fail("PUBLICATION_CLAIM")
  def test_frozen_plan_rejects_repin(self):
   self.plan["checkpoint_sha256"]="f"*64
   with self.assertRaisesRegex(ValueError,"PLAN_PIN_CHANGED"):self.fetch()
