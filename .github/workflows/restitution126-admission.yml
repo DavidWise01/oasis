@@ -1,0 +1,65 @@
+name: RESTITUTION-126 portable anchor admission
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution126-admission.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover original evidence and qualify admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r126"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15388561236/zip" > "$d/export/original.zip"
+          echo "df00930f9c2ef41b3851f5ed99181a5b93633b11a97ec343ea068f89ccc690cd  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "394d37d7294fb2b55d44b3cf234036daf9db699b"
+          echo "11dde5d2eef7a02e8b9fff951d2374dfa97f9aa008c8da5f1b828e67a979d99f  $d/anchor.zip" | sha256sum -c -
+          mkdir "$d/anchor"
+          unzip -q "$d/anchor.zip" -d "$d/anchor"
+          (cd "$d/anchor" && sha256sum -c SHA256SUMS)
+          cp "$d/anchor/repinned.bin" "$d/"
+          echo "2cc4b64b4befd6d04754403fc799ef2a2c08c0b92d5c158e2420b4bd1a62c4a7  $d/anchor/registry.zip" | sha256sum -c -
+          unzip -q "$d/anchor/registry.zip" -d "$d/registry"
+          (cd "$d/registry" && sha256sum -c SHA256SUMS && cmp identity.bin python-identity.bin)
+          echo "665bf7a66f82bec1a1b90de180bf7127b49915c59406b6cac7935f89e1d61ca6  $d/registry/epoch.zip" | sha256sum -c -
+          unzip -q "$d/registry/epoch.zip" -d "$d/epoch"
+          (cd "$d/epoch" && sha256sum -c SHA256SUMS && cmp epoch.bin python-epoch.bin)
+          export R125_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution125 -- --nocapture | tee "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R125_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          b=(d/"synthetic-anchor-bundle.bin").read_bytes()
+          e=(d/"epoch/epoch.bin").read_bytes()
+          r=(d/"registry/identity.bin").read_bytes()
+          roots=(d/"anchor-roots.bin").read_bytes()
+          receipts=(d/"anchor-receipts.bin").read_bytes()
+          a=H((d/"anchor/registry.zip").read_bytes())
+          body=b"R124ANC1"+a+e+r+roots+receipts
+          assert len(b)==4900 and b==body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/ANCHOR-BUNDLE/v1\0"+body)
+          result={"scope":"synthetic qualification only","archive_sha256":a.hex(),"epoch_sha256":H(e).hex(),"registry_sha256":H(r).hex(),"bundle_sha256":H(b).hex(),"synthetic_witness_fingerprints":[roots[i:i+32].hex() for i in range(0,96,32)],"rejection_targets":9808,"independent_custody":False,"settlement_enabled":False}
+          assert len(set(result["synthetic_witness_fingerprints"]))==3
+          (d/"export/result.json").write_text(json.dumps(result,indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum original.zip native.txt result.json source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution126-admission
+          path: ${{ runner.temp }}/r126/export/
