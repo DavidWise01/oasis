@@ -23,7 +23,16 @@ class TrustedRekor391(unittest.TestCase):
   else:signature=self.private.sign(head.encode())
   self.note=(head+"\n— rekor.sigstore.dev "+b64(b"HINT"+signature)+"\n").encode()
   self.receipt={"classification":"TUF_CLIENT_VERIFIED_HOLD",
-    "tuf_client_executed":True,"target_sha256":sha(self.target),"target_name":"trusted_root.json"}
+    "tuf_client_executed":True,"target_sha256":sha(self.target),"target_name":"trusted_root.json",
+    "bootstrap_root_sha256":"a"*64,"target_bytes":len(self.target),
+    "reasons":["BOOTSTRAP_ROOT_OUTSIDE_CUSTODY_UNVERIFIED"],
+    "operational_authority":"HOLD","physical_act_allowed":False,
+    "physical_qualification_percent":0,"independent_custody_verified":False,
+    "trusted_timestamp_verified":False,"historical_finality_verified":False,
+    "rekor_checkpoint_signature_verified":False}
+ def align_receipt(self):
+  self.receipt["target_sha256"]=sha(self.target)
+  self.receipt["target_bytes"]=len(self.target)
  def check(self):return verify(self.target,self.receipt,self.note,self.issued)
  def reject(self,pattern):
   with self.assertRaisesRegex(ValueError,pattern):self.check()
@@ -47,27 +56,27 @@ class TrustedRekor391(unittest.TestCase):
  def test_bad_log_id(self):
   self.entry["logId"]["keyId"]=b64(b"x"*32)
   self.target=json.dumps({"tlogs":[self.entry]}).encode()
-  self.receipt["target_sha256"]=sha(self.target)
+  self.align_receipt()
   self.reject("LOG_ID_KEY_BINDING")
  def test_missing_rekor_log(self):
   self.entry["baseUrl"]="https://different.example.org"
   self.target=json.dumps({"tlogs":[self.entry]}).encode()
-  self.receipt["target_sha256"]=sha(self.target)
+  self.align_receipt()
   self.reject("REKOR_KEY_SELECTION")
  def test_ambiguous_rekor_key(self):
   self.target=json.dumps({"tlogs":[self.entry,self.entry]}).encode()
-  self.receipt["target_sha256"]=sha(self.target)
+  self.align_receipt()
   self.reject("REKOR_KEY_SELECTION")
  def test_expired_key(self):
   self.entry["publicKey"]["validFor"]["end"]="2025-01-01T00:00:00Z"
   self.target=json.dumps({"tlogs":[self.entry]}).encode()
-  self.receipt["target_sha256"]=sha(self.target)
+  self.align_receipt()
   self.reject("KEY_OUTSIDE_CLAIMED_VALIDITY")
  def test_forged_signature(self):
   head,tail=self.note.decode().split("\n\n")
   label,encoded=tail.strip().rsplit(" ",1)
   packed=base64.b64decode(encoded)
-  mutated=packed[:4]+bytes([packed[4]^1])+packed[5:]
+  mutated=packed[:-1]+bytes([packed[-1]^1])
   self.note=(head+"\n\n"+label+" "+b64(mutated)+"\n").encode()
   self.reject("SIGNED_NOTE_INVALID")
  def test_different_signing_key(self):
@@ -81,7 +90,7 @@ class TrustedRekor391(unittest.TestCase):
  def test_inconsistent_algorithm(self):
   self.entry["publicKey"]["keyDetails"]="PKIX_ED25519"
   self.target=json.dumps({"tlogs":[self.entry]}).encode()
-  self.receipt["target_sha256"]=sha(self.target)
+  self.align_receipt()
   self.reject("KEY_TYPE")
  def test_bad_date(self):
   self.issued="2026-02-30T12:00:00Z";self.reject("UTC_INVALID")
