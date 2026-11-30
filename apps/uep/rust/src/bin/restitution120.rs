@@ -1,0 +1,124 @@
+//! RESTITUTION-110: pinned synthetic interruption observations; no settlement. .dlw
+use sha2::{Digest,Sha256};
+use std::{io::Read,path::Path};
+type R<T>=Result<T,Box<dyn std::error::Error>>;
+const D:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/v1\0";
+const HEAD:&str="631f1d0196735f4afb6ea3e50c9a15a5c350070479a5d1846ddae655d4ed236f";
+const ARCHIVE:&str="6ad60031782168c4d0db7c12158711ef75629cc8040c1285c4f950931594556b";
+const ISSUED:&str="20fca31354d42422cebbabefaafc28c1ebddb4e12e3ed4009501405911dcee78";
+const EMPTY:&str="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+const PARTIAL:&str="e3e5b601e541c960cdf2207da9970606f90814e57ab96aac719dc515532be379";
+const COMPLETE:&str="363479fd4ce0ad34209a79a02de93ac129cf4e5b4953f88b79b1ee95f7df080b";
+fn unhex(s:&str)->[u8;32]{let mut b=[0;32];for i in 0..32{b[i]=u8::from_str_radix(&s[2*i..2*i+2],16).unwrap();}b}
+fn genesis()->[u8;32]{let mut h=Sha256::new();h.update(D);h.update(unhex(ARCHIVE));h.update(unhex(ISSUED));h.update([3u8;32]);h.finalize().into()}
+fn step(h:[u8;32],i:u64,r:&[u8])->[u8;32]{let mut x=Sha256::new();x.update(D);x.update(h);x.update(i.to_be_bytes());x.update(r);x.finalize().into()}
+fn row(i:u8)->Vec<u8>{let mut r=46302589960u64.to_be_bytes().to_vec();r.push(i);r.push(if i==0{0}else if i<3{1}else{2});r.extend([0u32,0,201,403,403,403][i as usize].to_be_bytes());r.extend(match i{0=>[0;32],1=>unhex(EMPTY),2=>unhex(PARTIAL),_=>unhex(COMPLETE)});r}
+fn build()->Vec<u8>{let mut b=b"R110CHN1".to_vec();let mut h=genesis();for i in 0..6{let r=row(i);h=step(h,i as u64+1,&r);b.extend(r);b.extend(h);}b}
+fn verify(b:&[u8])->bool{if b.len()!=476||!b.starts_with(b"R110CHN1"){return false}let mut h=genesis();for(i,f)in b[8..].chunks_exact(78).enumerate(){if f[..46]!=row(i as u8){return false}h=step(h,i as u64+1,&f[..46]);if h!=f[46..]{return false}}h==unhex(HEAD)}
+fn decision(b:&[u8],slot:u8)->&'static str{if !verify(b)||slot>=6{return "HISTORY_INVALID_HOLD"}match slot{0=>"NO_RECEIPT_OBSERVED_HOLD",1|2=>"QUARANTINE_HOLD",_=>"VALID_CONSUMPTION_HOLD"}}
+fn load(p:&Path)->R<Vec<u8>>{let mut b=Vec::new();std::fs::File::open(p)?.take(477).read_to_end(&mut b)?;Ok(b)}
+
+const SD:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/SUCCESSOR/v1\0";
+const SF:usize=104;
+const LIMIT:usize=64;
+fn successor_step(prev:[u8;32],seq:u64,id:[u8;32],evidence:[u8;32])->[u8;32]{
+ let mut h=Sha256::new();h.update(SD);h.update(prev);h.update(seq.to_be_bytes());h.update(id);h.update(evidence);h.finalize().into()
+}
+fn succession(b:&[u8])->&'static str{
+ if b.len()<476||b.len()>476+SF*LIMIT||(b.len()-476)%SF!=0||!verify(&b[..476]){return "HISTORY_INVALID_HOLD"}
+ let mut prev=unhex(HEAD);let mut seen=std::collections::BTreeSet::new();
+ for(i,f)in b[476..].chunks_exact(SF).enumerate(){
+ let seq=u64::from_be_bytes(f[..8].try_into().unwrap());
+ let id:[u8;32]=f[8..40].try_into().unwrap();let evidence:[u8;32]=f[40..72].try_into().unwrap();
+ if seq!=7+i as u64||id==[0;32]||evidence==[0;32]||!seen.insert(id){return "SUCCESSOR_INVALID_HOLD"}
+ prev=successor_step(prev,seq,id,evidence);if prev!=f[72..]{return "SUCCESSOR_INVALID_HOLD"}
+ }
+ if b.len()==476{"PINNED_HISTORY_HOLD"}else{"UNAUTHORIZED_SUCCESSOR_HOLD"}
+}
+
+const CD:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/CERTIFICATE/v1\0";
+const DENIED:[&str;6]=["34cee7697aa8f06067e3ed2c9e29dc7549f8f15cff9593e3b335af3bfafba8ad","eddbeb8580be968205af8b00db47f987b72ecc92c626d582aa1b666a1960e752","eec42e1bc9e114ef3dbaaf3a7116756d23e3745486ebb185a7434e5165ce8442","c58c668c977e949fed8ddb954b987b5404d24a52f9e91fe5ba16105be0774cb8","3fbb7eb4231ee872e1ed4ebb9d27390b5326e212944c8f6af5f645a2abbca7f2","6d78a1e4e63757c8ab75fb1e8221783e0e871d1644e3a9d5b36632b102546b39"];
+fn hex(b:&[u8])->String{b.iter().map(|x|format!("{x:02x}")).collect()}
+fn context(b:&[u8],roots:[[u8;32];3])->Vec<u8>{
+ let mut m=CD.to_vec();m.extend(unhex(HEAD));m.extend(Sha256::digest(b));m.extend(&b[b.len()-32..]);m.extend((6+((b.len()-476)/SF) as u64).to_be_bytes());for root in roots{m.extend(root);}m
+}
+fn certificate(b:&[u8],cert:&[u8],roots:[[u8;32];3],scratch:&Path)->R<&'static str>{
+ if succession(b)!="UNAUTHORIZED_SUCCESSOR_HOLD"||cert.len()!=324{return Ok("INVALID_EXTENSION_HOLD")}
+ if roots[0]==roots[1]||roots[0]==roots[2]||roots[1]==roots[2]||roots.contains(&[0;32]){return Ok("INVALID_REGISTRY_HOLD")}
+ if roots.iter().any(|r|DENIED.contains(&hex(r).as_str())){return Ok("SYNTHETIC_IDENTITY_HOLD")}
+ let common=context(b,roots);
+ let tmp=scratch.join(format!("r114-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()));std::fs::create_dir(&tmp)?;
+ let verified=(||->R<bool>{
+ for i in 0..3{let off=i*108;let key=&cert[off..off+44];let sig=&cert[off+44..off+108];
+ if key[..12]!=[0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x03,0x21,0x00]||Sha256::digest(key)[..]!=roots[i]{return Ok(false)}
+ let mut msg=common.clone();msg.push((i+1) as u8);
+ std::fs::write(tmp.join("key"),key)?;std::fs::write(tmp.join("sig"),sig)?;std::fs::write(tmp.join("msg"),msg)?;
+ if !std::process::Command::new("openssl").args(["pkeyutl","-verify","-pubin","-keyform","DER","-inkey"]).arg(tmp.join("key")).args(["-rawin","-in"]).arg(tmp.join("msg")).arg("-sigfile").arg(tmp.join("sig")).output()?.status.success(){return Ok(false)}
+ }Ok(true)})();std::fs::remove_dir_all(tmp)?;
+ Ok(if verified?{"CRYPTOGRAPHICALLY_VALID_CUSTODY_HOLD"}else{"SIGNATURE_INVALID_HOLD"})
+}
+const PD:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/PORTABLE/v1\0";
+fn digest(b:&[u8])->[u8;32]{let mut h=Sha256::new();h.update(PD);h.update(b);h.finalize().into()}
+fn pack(b:&[u8],cert:&[u8],roots:[[u8;32];3],scratch:&Path)->R<Vec<u8>>{
+ if certificate(b,cert,roots,scratch)?!="CRYPTOGRAPHICALLY_VALID_CUSTODY_HOLD"{return Err("invalid certificate".into())}
+ let mut out=b"R115CAP1".to_vec();out.extend((b.len() as u32).to_be_bytes());out.extend(b);out.extend(cert);for r in roots{out.extend(r);}let h=digest(&out);out.extend(h);Ok(out)
+}
+fn inspect(b:&[u8],roots:[[u8;32];3],scratch:&Path)->R<&'static str>{
+ if b.len()<1044||b.len()>7596||!b.starts_with(b"R115CAP1"){return Ok("CAPSULE_INVALID_HOLD")}
+ let n=u32::from_be_bytes(b[8..12].try_into()?) as usize;
+ if !(580..=7132).contains(&n)||b.len()!=n+464||digest(&b[..b.len()-32])!=b[b.len()-32..]{return Ok("CAPSULE_INVALID_HOLD")}
+ for i in 0..3{if b[12+n+324+32*i..12+n+356+32*i]!=roots[i]{return Ok("REGISTRY_MISMATCH_HOLD")}}
+ certificate(&b[12..12+n],&b[12+n..12+n+324],roots,scratch)
+}
+
+const ED:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH/v1\0";
+const ORIGIN_ARCHIVE:&str="9cdc4a53a261fc70be0b10ce35e46527e603d9b36142106308f66c6e2145aea2";
+fn epoch(capsule:&[u8],roots:[[u8;32];3],scratch:&Path,archive:[u8;32])->R<Vec<u8>>{
+ if archive!=unhex(ORIGIN_ARCHIVE)||capsule.len()!=7596||inspect(capsule,roots,scratch)?!="CRYPTOGRAPHICALLY_VALID_CUSTODY_HOLD"{return Err("epoch admission hold".into())}
+ let mut b=b"R117EPO1".to_vec();b.extend(1u64.to_be_bytes());b.extend(70u64.to_be_bytes());b.extend(archive);b.extend(Sha256::digest(capsule));b.extend(&capsule[12+7132-32..12+7132]);for r in roots{b.extend(r);}
+ let mut h=Sha256::new();h.update(ED);h.update(&b);b.extend(h.finalize());Ok(b)
+}
+fn verify_epoch(record:&[u8],capsule:&[u8],roots:[[u8;32];3],scratch:&Path,archive:[u8;32])->R<&'static str>{
+ if record.len()!=248{return Ok("EPOCH_INVALID_HOLD")}
+ Ok(match epoch(capsule,roots,scratch,archive){Ok(expected) if expected==record=>"EPOCH_CANDIDATE_HOLD",_=>"EPOCH_INVALID_HOLD"})
+}
+
+const ID_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH-IDENTITY/v1\0";
+fn identity_head(epoch_record:&[u8],ids:&std::collections::BTreeSet<[u8;32]>)->[u8;32]{
+ let mut h=Sha256::new();h.update(ID_DOMAIN);h.update(Sha256::digest(epoch_record));h.update((ids.len() as u64).to_be_bytes());for id in ids{h.update(id);}h.finalize().into()
+}
+fn inherited(record:&[u8],capsule:&[u8],roots:[[u8;32];3],scratch:&Path)->R<std::collections::BTreeSet<[u8;32]>>{
+ if verify_epoch(record,capsule,roots,scratch,unhex(ORIGIN_ARCHIVE))?!="EPOCH_CANDIDATE_HOLD"{return Err("invalid epoch ancestry".into())}
+ let mut ids=std::collections::BTreeSet::new();for f in capsule[12+476..12+7132].chunks_exact(104){let id:[u8;32]=f[8..40].try_into()?;if !ids.insert(id){return Err("duplicate ancestral identity".into())}}
+ if ids.len()!=64{return Err("invalid inherited capacity".into())}Ok(ids)
+}
+fn observe(ids:&mut std::collections::BTreeSet<[u8;32]>,id:[u8;32])->&'static str{
+ if id==[0;32]{return "INVALID_IDENTITY_HOLD"}if ids.contains(&id){return "DUPLICATE_IDENTITY_HOLD"}if ids.len()>=128{return "CAPACITY_HOLD"}ids.insert(id);"NEW_OBSERVATION_HOLD"
+}
+
+fn recover(record:&[u8],blob:&[u8],ancestral:&std::collections::BTreeSet<[u8;32]>,pinned:[u8;32])->R<&'static str>{
+ if ancestral.len()!=64||blob.len()!=4160{return Ok("REGISTRY_INVALID_HOLD")}
+ if blob[..32]!=identity_head(record,ancestral)||blob[32..64]!=pinned{return Ok("REGISTRY_HIGHWATER_HOLD")}
+ let mut ids=std::collections::BTreeSet::new();let mut prev=[0;32];
+ for f in blob[64..].chunks_exact(32){let id:[u8;32]=f.try_into()?;if id<=prev||!ids.insert(id){return Ok("REGISTRY_INVALID_HOLD")}prev=id;}
+ if !ancestral.is_subset(&ids)||ids.len()!=128||identity_head(record,&ids)!=pinned{return Ok("REGISTRY_HIGHWATER_HOLD")}
+ Ok("REGISTRY_RECOVERED_HOLD")
+}
+fn read_registry(p:&Path)->R<Vec<u8>>{if !std::fs::symlink_metadata(p)?.is_file(){return Err("nonregular registry".into())}let mut b=Vec::new();std::fs::File::open(p)?.take(4161).read_to_end(&mut b)?;Ok(b)}
+fn main(){println!("EXTERNAL_CUSTODY_UNPROVISIONED_HOLD");std::process::exit(1)}
+#[cfg(test)]mod recovery_tests{
+ use super::*;
+ #[test]fn recovery(){
+ let record=[7u8;248];let ancestral=(1..=64u8).map(|i|[i;32]).collect::<std::collections::BTreeSet<_>>();
+ let ids=(1..=128u8).map(|i|[i;32]).collect::<std::collections::BTreeSet<_>>();
+ let head=identity_head(&record,&ids);let mut b=Vec::new();b.extend(identity_head(&record,&ancestral));b.extend(head);for id in &ids{b.extend(id);}
+ assert_eq!(recover(&record,&b,&ancestral,head).unwrap(),"REGISTRY_RECOVERED_HOLD");
+ for n in 0..b.len(){assert_ne!(recover(&record,&b[..n],&ancestral,head).unwrap(),"REGISTRY_RECOVERED_HOLD");}
+ for i in 0..b.len(){let mut x=b.clone();x[i]^=1;assert_ne!(recover(&record,&x,&ancestral,head).unwrap(),"REGISTRY_RECOVERED_HOLD");}
+ let mut x=b.clone();x.push(0);assert_ne!(recover(&record,&x,&ancestral,head).unwrap(),"REGISTRY_RECOVERED_HOLD");
+ let mut x=b.clone();x[4128..].fill(129);let changed=(1..=127u8).chain([129]).map(|i|[i;32]).collect();x[32..64].copy_from_slice(&identity_head(&record,&changed));assert_ne!(recover(&record,&x,&ancestral,head).unwrap(),"REGISTRY_RECOVERED_HOLD");
+ assert_ne!(recover(&[8;248],&b,&ancestral,head).unwrap(),"REGISTRY_RECOVERED_HOLD");
+ let dir=std::env::temp_dir().join(format!("r120-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));std::fs::create_dir(&dir).unwrap();
+ let p=dir.join("registry");std::fs::write(&p,&b).unwrap();assert_eq!(recover(&record,&read_registry(&p).unwrap(),&ancestral,head).unwrap(),"REGISTRY_RECOVERED_HOLD");assert_eq!(std::fs::read(&p).unwrap(),b);std::fs::remove_dir_all(dir).unwrap();
+ }
+}
