@@ -1,0 +1,23 @@
+name: AETHER-362 Three-Witness Repinning Stress
+on:
+  push:
+    paths:
+      - 'aether/362/**'
+      - '.github/workflows/aether362-three-witness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-witness-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned-range cryptographic verifier
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Run AETHER-362 adversarial tests
+        run: python3 -m unittest discover -s aether/362 -p 'test_*.py' -v
+      - name: Preserve authority boundary
+        run: echo 'Synthetic signed quorum is not independent external custody. Operational authority HOLD.'
