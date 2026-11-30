@@ -1,0 +1,72 @@
+name: RESTITUTION-130 exclusion succession qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution130-succession.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  succession:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover original exclusion genesis and qualify terminal admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r130"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15391223994/zip" > "$d/export/original.zip"
+          echo "5fe0d117e52920dfca76db15622a2b68004ad8234f82ce0b7520427297f9f9ab  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp exclusion.bin python-exclusion.bin)
+          test "$(cat "$d/source.txt")" = "e0d435affb12f2a3b59c6d82384b740aeabe4a09"
+          export R129_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution129 -- --nocapture | tee "$d/export/succession.txt"
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution130 -- --nocapture | tee "$d/export/terminal.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R129_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          b=(d/"exclusion.bin").read_bytes()
+          roots=[b[i:i+32] for i in range(32,320,32)]
+          assert len(b)==320 and len(set(roots))==9 and roots==sorted(roots)
+          genesis=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/SYNTHETIC-EXCLUSION/v1\0"+(9).to_bytes(8,"big")+b"".join(roots))
+          assert genesis==b[:32]
+          domain=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-SUCCESSION/v1\0"
+          head=genesis
+          frames=b""
+          for i in range(64):
+              key=H(f"R129 synthetic fixture {i}".encode())
+              assert key not in roots
+              roots.append(key)
+              payload=(10+i).to_bytes(8,"big")+key
+              head=H(domain+head+payload)
+              frames+=payload+head
+          assert len(frames)==4608 and frames==(d/"succession.bin").read_bytes()
+          assert head==(d/"succession-head.bin").read_bytes()
+          fork=(d/"fork.bin").read_bytes()
+          assert len(fork)==4608 and fork[:-72]==frames[:-72]
+          prior=frames[-104:-72]
+          assert int.from_bytes(fork[-72:-64],"big")==73
+          assert fork[-64:-32]==H(b"R130 alternate synthetic fixture")
+          assert fork[-32:]==H(domain+prior+fork[-72:-32]) and fork[-32:]!=head
+          out=d/"export"
+          for name in ["exclusion.bin","succession.bin","succession-head.bin","fork.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"python-succession.bin").write_bytes(frames)
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic exclusion qualification only","genesis":genesis.hex(),"terminal":head.hex(),"alternate":fork[-32:].hex(),"identities":73,"successor_bytes":4608,"byte_parity":True,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution130-succession
+          path: ${{ runner.temp }}/r130/export/
