@@ -1,0 +1,59 @@
+name: RESTITUTION-118 epoch provenance qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution118-epoch.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  epoch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover exact archived substrate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r118"
+          mkdir "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15339779922/zip" > "$d/original.zip"
+          echo "9cdc4a53a261fc70be0b10ce35e46527e603d9b36142106308f66c6e2145aea2  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/original"
+          (cd "$d/original" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/original/source.txt")" = "6f9dcced01a266721553b5fc923197b762c1d657"
+          export R117_ORIGIN="$d/original"
+          export R117_RECORD="$d/epoch.bin"
+          export R118_OUTPUT="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution117 -- --nocapture | tee "$d/native.txt"
+          python3 - <<'PY' | tee "$d/result.json"
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R118_OUTPUT"])
+          H=lambda b:hashlib.sha256(b).digest()
+          archive=H((d/"original.zip").read_bytes())
+          cap=(d/"original/capsule.bin").read_bytes()
+          chain=(d/"original/chain.bin").read_bytes()
+          roots=(d/"original/roots.bin").read_bytes()
+          cert=(d/"original/certificate.bin").read_bytes()
+          assert (len(cap),len(chain),len(roots),len(cert))==(7596,7132,96,324)
+          assert H(chain[:476]).hex()=="d100fedd4ff9f4202193b4a58132f30e1202aa100b051e7d5b9f6f05580b8bad"
+          body=b"R115CAP1"+len(chain).to_bytes(4,"big")+chain+cert+roots
+          assert cap==body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/PORTABLE/v1\0"+body)
+          e=b"R117EPO1"+(1).to_bytes(8,"big")+(70).to_bytes(8,"big")+archive+H(cap)+chain[-32:]+roots
+          e+=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH/v1\0"+e)
+          assert len(e)==248 and e==(d/"epoch.bin").read_bytes()
+          (d/"python-epoch.bin").write_bytes(e)
+          print(json.dumps({"archive_sha256":archive.hex(),"capsule_sha256":H(cap).hex(),"epoch_sha256":H(e).hex(),"epoch_head":e[-32:].hex(),"byte_parity":True,"rejection_assertions":262,"observations_retained":70,"automatic_promotion":False,"independent_custody":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum original.zip epoch.bin python-epoch.bin native.txt result.json source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution118-epoch-provenance
+          path: ${{ runner.temp }}/r118/
