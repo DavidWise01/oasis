@@ -1,0 +1,61 @@
+name: RESTITUTION-120 inter-epoch identity qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution120-identity.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified epoch and verify identity conservation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r120"
+          mkdir "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15382551530/zip" > "$d/epoch.zip"
+          echo "665bf7a66f82bec1a1b90de180bf7127b49915c59406b6cac7935f89e1d61ca6  $d/epoch.zip" | sha256sum -c -
+          unzip -q "$d/epoch.zip" -d "$d/epoch"
+          (cd "$d/epoch" && sha256sum -c SHA256SUMS && cmp epoch.bin python-epoch.bin)
+          echo "9cdc4a53a261fc70be0b10ce35e46527e603d9b36142106308f66c6e2145aea2  $d/epoch/original.zip" | sha256sum -c -
+          unzip -q "$d/epoch/original.zip" -d "$d/original"
+          (cd "$d/original" && sha256sum -c SHA256SUMS)
+          export R119_ORIGIN="$d/original"
+          export R119_EPOCH="$d/epoch/epoch.bin"
+          export R119_OUTPUT="$d/identity.bin"
+          export R120_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution119 -- --nocapture | tee "$d/native.txt"
+          python3 - <<'PY' | tee "$d/result.json"
+          import hashlib,os,json
+          from pathlib import Path
+          d=Path(os.environ["R120_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          epoch=(d/"epoch/epoch.bin").read_bytes()
+          capsule=(d/"original/capsule.bin").read_bytes()
+          ancestral=sorted(capsule[12+476+i*104+8:12+476+i*104+40] for i in range(64))
+          assert len(set(ancestral))==64
+          ids=sorted(ancestral+[bytes([i])*32 for i in range(65,129)])
+          assert len(set(ids))==128
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH-IDENTITY/v1\0"
+          def head(items):
+              return H(D+H(epoch)+len(items).to_bytes(8,"big")+b"".join(items))
+          expected=head(ancestral)+head(ids)+b"".join(ids)
+          assert len(expected)==4160 and expected==(d/"identity.bin").read_bytes()
+          (d/"python-identity.bin").write_bytes(expected)
+          print(json.dumps({"genesis":head(ancestral).hex(),"terminal":head(ids).hex(),"identity_sha256":H(expected).hex(),"identities":128,"byte_parity":True,"settlement_enabled":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum epoch.zip identity.bin python-identity.bin native.txt result.json source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution120-identity
+          path: ${{ runner.temp }}/r120/
