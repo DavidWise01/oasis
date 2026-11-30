@@ -1,0 +1,23 @@
+name: AETHER-373 Historical Anchor Provenance
+on:
+  push:
+    paths:
+      - 'aether/373/**'
+      - '.github/workflows/aether373-historical-anchor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical-anchor-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 dependency
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Execute 21 offline adversarial checks
+        run: python3 -m unittest discover -s aether/373 -p 'test_*.py' -v
+      - name: Preserve historical custody HOLD
+        run: echo 'Caller-pinned historical root and two locally signed mirror claims do not prove external custody. HOLD.'
