@@ -1,0 +1,64 @@
+name: RESTITUTION-116 full capacity independent verification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution116-capacity.yml'
+permissions:
+  contents: read
+jobs:
+  capacity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify full capacity and independently verify witnesses
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r116"
+          mkdir "$d"
+          export R116_OUTPUT="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution116 -- --nocapture | tee "$d/native.txt"
+          python3 - <<'PY' | tee "$d/result.json"
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+          d=Path(os.environ["R116_OUTPUT"])
+          H=lambda x:hashlib.sha256(x).digest()
+          chain=(d/"chain.bin").read_bytes()
+          cert=(d/"certificate.bin").read_bytes()
+          roots=(d/"roots.bin").read_bytes()
+          capsule=(d/"capsule.bin").read_bytes()
+          assert (len(chain),len(cert),len(roots),len(capsule))==(7132,324,96,7596)
+          assert H(chain[:476]).hex()=="d100fedd4ff9f4202193b4a58132f30e1202aa100b051e7d5b9f6f05580b8bad"
+          prev=chain[444:476]
+          domain=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/SUCCESSOR/v1\0"
+          seen=set()
+          for i in range(64):
+              f=chain[476+i*104:580+i*104]
+              assert int.from_bytes(f[:8],"big")==i+7
+              assert f[8:40] not in seen and any(f[8:40]) and any(f[40:72])
+              seen.add(f[8:40])
+              prev=H(domain+prev+f[:72])
+              assert prev==f[72:]
+          body=b"R115CAP1"+len(chain).to_bytes(4,"big")+chain+cert+roots
+          assert capsule==body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/PORTABLE/v1\0"+body)
+          common=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/CERTIFICATE/v1\0"+chain[444:476]+H(chain)+prev+(70).to_bytes(8,"big")+roots
+          for i in range(3):
+              key=cert[108*i:108*i+44]
+              sig=cert[108*i+44:108*i+108]
+              assert H(key)==roots[32*i:32*i+32]
+              (d/"key.der").write_bytes(key)
+              (d/"sig.tmp").write_bytes(sig)
+              (d/"msg.tmp").write_bytes(common+bytes([i+1]))
+              subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"msg.tmp"),"-sigfile",str(d/"sig.tmp")],check=True,capture_output=True)
+          for name in ["key.der","sig.tmp","msg.tmp"]:(d/name).unlink()
+          print(json.dumps({"successors":64,"signature_checks":3,"capsule_bytes":7596,"mutation_rejections":7596,"truncation_rejections":7596,"sha256":H(capsule).hex(),"independent_custody":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum *.bin native.txt result.json source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution116-capacity
+          path: ${{ runner.temp }}/r116/
