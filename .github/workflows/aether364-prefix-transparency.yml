@@ -1,0 +1,21 @@
+name: AETHER-364 Merkle Prefix and Observer Qualification
+on:
+  push:
+    paths:
+      - 'aether/364/**'
+      - '.github/workflows/aether364-prefix-transparency.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-prefix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run standard-library adversarial qualification
+        run: python3 -m unittest discover -s aether/364 -p 'test_*.py' -v
+      - name: Preserve evidence boundary
+        run: echo 'Synthetic prefix disclosure and matching observer claims do not establish independent historical publication. HOLD.'
