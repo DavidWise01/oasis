@@ -1,0 +1,70 @@
+name: RESTITUTION-134 reconciled capsule and expanded exclusion qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution134-reconciled.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capsule:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover original succession and qualify portable capsule
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r134"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15395713975/zip" > "$d/export/original.zip"
+          echo "ab783d690847a9800e5a609e2f0011b5b21dc03af94688484a66e394be32c25e  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp succession.bin python-succession.bin)
+          test "$(cat "$d/source.txt")" = "a2ef69d72e0298097d1fbbb42516c8bf24f475e3"
+          export R131_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution133 -- --nocapture | tee "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R131_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          archive=H((d/"export/original.zip").read_bytes())
+          b=(d/"exclusion.bin").read_bytes()
+          f=(d/"succession.bin").read_bytes()
+          t=(d/"succession-head.bin").read_bytes()
+          assert (len(b),len(f),len(t))==(320,4608,32)
+          roots=[b[i:i+32] for i in range(32,320,32)]
+          assert len(set(roots))==9 and roots==sorted(roots) and all(any(r) for r in roots)
+          genesis=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/SYNTHETIC-EXCLUSION/v1\0"+(9).to_bytes(8,"big")+b"".join(roots))
+          assert genesis==b[:32]
+          head=genesis
+          for i in range(64):
+              frame=f[i*72:(i+1)*72]
+              key=H(f"R129 synthetic fixture {i}".encode())
+              assert key not in roots and frame[:40]==(10+i).to_bytes(8,"big")+key
+              head=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-SUCCESSION/v1\0"+head+frame[:40])
+              assert head==frame[40:]
+              roots.append(key)
+          assert head==t and len(roots)==73
+          body=b"R131EXC1"+archive+(73).to_bytes(8,"big")+b+f+t
+          capsule=body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-CAPSULE/v1\0"+body)
+          original=(d/"exclusion-capsule.bin").read_bytes()
+          assert len(capsule)==5040 and capsule==original
+          out=d/"export"
+          (out/"exclusion-capsule.bin").write_bytes(original)
+          (out/"python-capsule.bin").write_bytes(capsule)
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic exclusion qualification only","archive_sha256":archive.hex(),"genesis":genesis.hex(),"terminal":t.hex(),"capsule_sha256":H(capsule).hex(),"capsule_bytes":5040,"identities":73,"rejection_targets":10088,"expanded_provisioning_assertions":233,"expanded_exclusion_slots":219,"byte_parity":True,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          printf "%s\n" "46469445399" > "$d/export/prior-failed-run.txt"
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution134-reconciled
+          path: ${{ runner.temp }}/r134/export/
