@@ -1,0 +1,557 @@
+//! RESTITUTION-110: pinned synthetic interruption observations; no settlement. .dlw
+use sha2::{Digest,Sha256};
+use std::{io::Read,path::Path};
+type R<T>=Result<T,Box<dyn std::error::Error>>;
+const D:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/v1\0";
+const HEAD:&str="631f1d0196735f4afb6ea3e50c9a15a5c350070479a5d1846ddae655d4ed236f";
+const ARCHIVE:&str="6ad60031782168c4d0db7c12158711ef75629cc8040c1285c4f950931594556b";
+const ISSUED:&str="20fca31354d42422cebbabefaafc28c1ebddb4e12e3ed4009501405911dcee78";
+const EMPTY:&str="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+const PARTIAL:&str="e3e5b601e541c960cdf2207da9970606f90814e57ab96aac719dc515532be379";
+const COMPLETE:&str="363479fd4ce0ad34209a79a02de93ac129cf4e5b4953f88b79b1ee95f7df080b";
+fn unhex(s:&str)->[u8;32]{let mut b=[0;32];for i in 0..32{b[i]=u8::from_str_radix(&s[2*i..2*i+2],16).unwrap();}b}
+fn genesis()->[u8;32]{let mut h=Sha256::new();h.update(D);h.update(unhex(ARCHIVE));h.update(unhex(ISSUED));h.update([3u8;32]);h.finalize().into()}
+fn step(h:[u8;32],i:u64,r:&[u8])->[u8;32]{let mut x=Sha256::new();x.update(D);x.update(h);x.update(i.to_be_bytes());x.update(r);x.finalize().into()}
+fn row(i:u8)->Vec<u8>{let mut r=46302589960u64.to_be_bytes().to_vec();r.push(i);r.push(if i==0{0}else if i<3{1}else{2});r.extend([0u32,0,201,403,403,403][i as usize].to_be_bytes());r.extend(match i{0=>[0;32],1=>unhex(EMPTY),2=>unhex(PARTIAL),_=>unhex(COMPLETE)});r}
+fn build()->Vec<u8>{let mut b=b"R110CHN1".to_vec();let mut h=genesis();for i in 0..6{let r=row(i);h=step(h,i as u64+1,&r);b.extend(r);b.extend(h);}b}
+fn verify(b:&[u8])->bool{if b.len()!=476||!b.starts_with(b"R110CHN1"){return false}let mut h=genesis();for(i,f)in b[8..].chunks_exact(78).enumerate(){if f[..46]!=row(i as u8){return false}h=step(h,i as u64+1,&f[..46]);if h!=f[46..]{return false}}h==unhex(HEAD)}
+fn decision(b:&[u8],slot:u8)->&'static str{if !verify(b)||slot>=6{return "HISTORY_INVALID_HOLD"}match slot{0=>"NO_RECEIPT_OBSERVED_HOLD",1|2=>"QUARANTINE_HOLD",_=>"VALID_CONSUMPTION_HOLD"}}
+fn load(p:&Path)->R<Vec<u8>>{let mut b=Vec::new();std::fs::File::open(p)?.take(477).read_to_end(&mut b)?;Ok(b)}
+
+const SD:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/SUCCESSOR/v1\0";
+const SF:usize=104;
+const LIMIT:usize=64;
+fn successor_step(prev:[u8;32],seq:u64,id:[u8;32],evidence:[u8;32])->[u8;32]{
+ let mut h=Sha256::new();h.update(SD);h.update(prev);h.update(seq.to_be_bytes());h.update(id);h.update(evidence);h.finalize().into()
+}
+fn succession(b:&[u8])->&'static str{
+ if b.len()<476||b.len()>476+SF*LIMIT||(b.len()-476)%SF!=0||!verify(&b[..476]){return "HISTORY_INVALID_HOLD"}
+ let mut prev=unhex(HEAD);let mut seen=std::collections::BTreeSet::new();
+ for(i,f)in b[476..].chunks_exact(SF).enumerate(){
+ let seq=u64::from_be_bytes(f[..8].try_into().unwrap());
+ let id:[u8;32]=f[8..40].try_into().unwrap();let evidence:[u8;32]=f[40..72].try_into().unwrap();
+ if seq!=7+i as u64||id==[0;32]||evidence==[0;32]||!seen.insert(id){return "SUCCESSOR_INVALID_HOLD"}
+ prev=successor_step(prev,seq,id,evidence);if prev!=f[72..]{return "SUCCESSOR_INVALID_HOLD"}
+ }
+ if b.len()==476{"PINNED_HISTORY_HOLD"}else{"UNAUTHORIZED_SUCCESSOR_HOLD"}
+}
+
+const CD:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/CERTIFICATE/v1\0";
+const DENIED:[&str;6]=["34cee7697aa8f06067e3ed2c9e29dc7549f8f15cff9593e3b335af3bfafba8ad","eddbeb8580be968205af8b00db47f987b72ecc92c626d582aa1b666a1960e752","eec42e1bc9e114ef3dbaaf3a7116756d23e3745486ebb185a7434e5165ce8442","c58c668c977e949fed8ddb954b987b5404d24a52f9e91fe5ba16105be0774cb8","3fbb7eb4231ee872e1ed4ebb9d27390b5326e212944c8f6af5f645a2abbca7f2","6d78a1e4e63757c8ab75fb1e8221783e0e871d1644e3a9d5b36632b102546b39"];
+fn hex(b:&[u8])->String{b.iter().map(|x|format!("{x:02x}")).collect()}
+fn context(b:&[u8],roots:[[u8;32];3])->Vec<u8>{
+ let mut m=CD.to_vec();m.extend(unhex(HEAD));m.extend(Sha256::digest(b));m.extend(&b[b.len()-32..]);m.extend((6+((b.len()-476)/SF) as u64).to_be_bytes());for root in roots{m.extend(root);}m
+}
+fn certificate(b:&[u8],cert:&[u8],roots:[[u8;32];3],scratch:&Path)->R<&'static str>{
+ if succession(b)!="UNAUTHORIZED_SUCCESSOR_HOLD"||cert.len()!=324{return Ok("INVALID_EXTENSION_HOLD")}
+ if roots[0]==roots[1]||roots[0]==roots[2]||roots[1]==roots[2]||roots.contains(&[0;32]){return Ok("INVALID_REGISTRY_HOLD")}
+ if roots.iter().any(|r|DENIED.contains(&hex(r).as_str())){return Ok("SYNTHETIC_IDENTITY_HOLD")}
+ let common=context(b,roots);
+ let tmp=scratch.join(format!("r114-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()));std::fs::create_dir(&tmp)?;
+ let verified=(||->R<bool>{
+ for i in 0..3{let off=i*108;let key=&cert[off..off+44];let sig=&cert[off+44..off+108];
+ if key[..12]!=[0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x03,0x21,0x00]||Sha256::digest(key)[..]!=roots[i]{return Ok(false)}
+ let mut msg=common.clone();msg.push((i+1) as u8);
+ std::fs::write(tmp.join("key"),key)?;std::fs::write(tmp.join("sig"),sig)?;std::fs::write(tmp.join("msg"),msg)?;
+ if !std::process::Command::new("openssl").args(["pkeyutl","-verify","-pubin","-keyform","DER","-inkey"]).arg(tmp.join("key")).args(["-rawin","-in"]).arg(tmp.join("msg")).arg("-sigfile").arg(tmp.join("sig")).output()?.status.success(){return Ok(false)}
+ }Ok(true)})();std::fs::remove_dir_all(tmp)?;
+ Ok(if verified?{"CRYPTOGRAPHICALLY_VALID_CUSTODY_HOLD"}else{"SIGNATURE_INVALID_HOLD"})
+}
+const PD:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/PORTABLE/v1\0";
+fn digest(b:&[u8])->[u8;32]{let mut h=Sha256::new();h.update(PD);h.update(b);h.finalize().into()}
+fn pack(b:&[u8],cert:&[u8],roots:[[u8;32];3],scratch:&Path)->R<Vec<u8>>{
+ if certificate(b,cert,roots,scratch)?!="CRYPTOGRAPHICALLY_VALID_CUSTODY_HOLD"{return Err("invalid certificate".into())}
+ let mut out=b"R115CAP1".to_vec();out.extend((b.len() as u32).to_be_bytes());out.extend(b);out.extend(cert);for r in roots{out.extend(r);}let h=digest(&out);out.extend(h);Ok(out)
+}
+fn inspect(b:&[u8],roots:[[u8;32];3],scratch:&Path)->R<&'static str>{
+ if b.len()<1044||b.len()>7596||!b.starts_with(b"R115CAP1"){return Ok("CAPSULE_INVALID_HOLD")}
+ let n=u32::from_be_bytes(b[8..12].try_into()?) as usize;
+ if !(580..=7132).contains(&n)||b.len()!=n+464||digest(&b[..b.len()-32])!=b[b.len()-32..]{return Ok("CAPSULE_INVALID_HOLD")}
+ for i in 0..3{if b[12+n+324+32*i..12+n+356+32*i]!=roots[i]{return Ok("REGISTRY_MISMATCH_HOLD")}}
+ certificate(&b[12..12+n],&b[12+n..12+n+324],roots,scratch)
+}
+
+const ED:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH/v1\0";
+const ORIGIN_ARCHIVE:&str="9cdc4a53a261fc70be0b10ce35e46527e603d9b36142106308f66c6e2145aea2";
+fn epoch(capsule:&[u8],roots:[[u8;32];3],scratch:&Path,archive:[u8;32])->R<Vec<u8>>{
+ if archive!=unhex(ORIGIN_ARCHIVE)||capsule.len()!=7596||inspect(capsule,roots,scratch)?!="CRYPTOGRAPHICALLY_VALID_CUSTODY_HOLD"{return Err("epoch admission hold".into())}
+ let mut b=b"R117EPO1".to_vec();b.extend(1u64.to_be_bytes());b.extend(70u64.to_be_bytes());b.extend(archive);b.extend(Sha256::digest(capsule));b.extend(&capsule[12+7132-32..12+7132]);for r in roots{b.extend(r);}
+ let mut h=Sha256::new();h.update(ED);h.update(&b);b.extend(h.finalize());Ok(b)
+}
+fn verify_epoch(record:&[u8],capsule:&[u8],roots:[[u8;32];3],scratch:&Path,archive:[u8;32])->R<&'static str>{
+ if record.len()!=248{return Ok("EPOCH_INVALID_HOLD")}
+ Ok(match epoch(capsule,roots,scratch,archive){Ok(expected) if expected==record=>"EPOCH_CANDIDATE_HOLD",_=>"EPOCH_INVALID_HOLD"})
+}
+
+const ID_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH-IDENTITY/v1\0";
+fn identity_head(epoch_record:&[u8],ids:&std::collections::BTreeSet<[u8;32]>)->[u8;32]{
+ let mut h=Sha256::new();h.update(ID_DOMAIN);h.update(Sha256::digest(epoch_record));h.update((ids.len() as u64).to_be_bytes());for id in ids{h.update(id);}h.finalize().into()
+}
+fn inherited(record:&[u8],capsule:&[u8],roots:[[u8;32];3],scratch:&Path)->R<std::collections::BTreeSet<[u8;32]>>{
+ if verify_epoch(record,capsule,roots,scratch,unhex(ORIGIN_ARCHIVE))?!="EPOCH_CANDIDATE_HOLD"{return Err("invalid epoch ancestry".into())}
+ let mut ids=std::collections::BTreeSet::new();for f in capsule[12+476..12+7132].chunks_exact(104){let id:[u8;32]=f[8..40].try_into()?;if !ids.insert(id){return Err("duplicate ancestral identity".into())}}
+ if ids.len()!=64{return Err("invalid inherited capacity".into())}Ok(ids)
+}
+fn observe(ids:&mut std::collections::BTreeSet<[u8;32]>,id:[u8;32])->&'static str{
+ if id==[0;32]{return "INVALID_IDENTITY_HOLD"}if ids.contains(&id){return "DUPLICATE_IDENTITY_HOLD"}if ids.len()>=128{return "CAPACITY_HOLD"}ids.insert(id);"NEW_OBSERVATION_HOLD"
+}
+
+fn recover(record:&[u8],blob:&[u8],ancestral:&std::collections::BTreeSet<[u8;32]>,pinned:[u8;32])->R<&'static str>{
+ if ancestral.len()!=64||blob.len()!=4160{return Ok("REGISTRY_INVALID_HOLD")}
+ if blob[..32]!=identity_head(record,ancestral)||blob[32..64]!=pinned{return Ok("REGISTRY_HIGHWATER_HOLD")}
+ let mut ids=std::collections::BTreeSet::new();let mut prev=[0;32];
+ for f in blob[64..].chunks_exact(32){let id:[u8;32]=f.try_into()?;if id<=prev||!ids.insert(id){return Ok("REGISTRY_INVALID_HOLD")}prev=id;}
+ if !ancestral.is_subset(&ids)||ids.len()!=128||identity_head(record,&ids)!=pinned{return Ok("REGISTRY_HIGHWATER_HOLD")}
+ Ok("REGISTRY_RECOVERED_HOLD")
+}
+fn read_registry(p:&Path)->R<Vec<u8>>{if !std::fs::symlink_metadata(p)?.is_file(){return Err("nonregular registry".into())}let mut b=Vec::new();std::fs::File::open(p)?.take(4161).read_to_end(&mut b)?;Ok(b)}
+
+
+const AD:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXTERNAL-ANCHOR/v1\0";
+fn anchor_message(epoch:&[u8],registry:&[u8],archive:[u8;32],slot:u8,root:[u8;32])->R<Vec<u8>>{
+ if epoch.len()!=248||registry.len()!=4160||!(1..=3).contains(&slot)||root==[0;32]||archive==[0;32]{return Err("anchor framing hold".into())}
+ let mut m=AD.to_vec();m.extend(Sha256::digest(epoch));m.extend(Sha256::digest(registry));m.extend(&registry[32..64]);m.extend(128u64.to_be_bytes());m.extend(archive);m.push(slot);m.extend(root);Ok(m)
+}
+fn anchor_verify(epoch:&[u8],registry:&[u8],archive:[u8;32],roots:[[u8;32];3],receipts:&[u8],scratch:&Path)->R<&'static str>{
+ if receipts.len()!=324||roots.contains(&[0;32])||roots[0]==roots[1]||roots[0]==roots[2]||roots[1]==roots[2]{return Ok("ANCHOR_REGISTRY_INVALID_HOLD")}
+ if roots.iter().any(|r|DENIED.contains(&hex(r).as_str())){return Ok("SYNTHETIC_IDENTITY_HOLD")}
+ let tmp=scratch.join(format!("r123-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()));std::fs::create_dir(&tmp)?;
+ let valid=(||->R<bool>{for i in 0..3{
+ let key=&receipts[i*108..i*108+44];let sig=&receipts[i*108+44..i*108+108];
+ if key[..12]!=[0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x03,0x21,0x00]||Sha256::digest(key)[..]!=roots[i]{return Ok(false)}
+ let msg=anchor_message(epoch,registry,archive,(i+1) as u8,roots[i])?;
+ std::fs::write(tmp.join("key"),key)?;std::fs::write(tmp.join("sig"),sig)?;std::fs::write(tmp.join("msg"),msg)?;
+ if !std::process::Command::new("openssl").args(["pkeyutl","-verify","-pubin","-keyform","DER","-inkey"]).arg(tmp.join("key")).args(["-rawin","-in"]).arg(tmp.join("msg")).arg("-sigfile").arg(tmp.join("sig")).output()?.status.success(){return Ok(false)}
+ }Ok(true)})();std::fs::remove_dir_all(tmp)?;
+ Ok(if valid?{"SIGNED_ANCHORS_CUSTODY_UNVERIFIED_HOLD"}else{"ANCHOR_MISMATCH_HOLD"})
+}
+
+const BD:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/ANCHOR-BUNDLE/v1\0";
+fn bundle_digest(b:&[u8])->[u8;32]{let mut h=Sha256::new();h.update(BD);h.update(b);h.finalize().into()}
+fn admission(b:&[u8],expected_archive:[u8;32],expected_epoch:[u8;32],expected_registry:[u8;32],roots:[[u8;32];3],scratch:&Path)->R<&'static str>{
+ if b.len()!=4900||!b.starts_with(b"R124ANC1")||bundle_digest(&b[..4868])!=b[4868..]{return Ok("BUNDLE_INVALID_HOLD")}
+ if b[8..40]!=expected_archive||Sha256::digest(&b[40..288])[..]!=expected_epoch||Sha256::digest(&b[288..4448])[..]!=expected_registry{return Ok("HISTORICAL_ANCHOR_MISMATCH_HOLD")}
+ for i in 0..3{if b[4448+32*i..4480+32*i]!=roots[i]{return Ok("WITNESS_REGISTRY_MISMATCH_HOLD")}}
+ anchor_verify(&b[40..288],&b[288..4448],expected_archive,roots,&b[4544..4868],scratch)
+}
+fn read_bundle(p:&Path)->R<Vec<u8>>{if !std::fs::symlink_metadata(p)?.is_file(){return Err("nonregular bundle".into())}let mut b=Vec::new();std::fs::File::open(p)?.take(4901).read_to_end(&mut b)?;Ok(b)}
+
+const EXCLUSION_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/SYNTHETIC-EXCLUSION/v1\0";
+fn exclusion_head(roots:&[[u8;32]])->[u8;32]{let mut h=Sha256::new();h.update(EXCLUSION_DOMAIN);h.update((roots.len() as u64).to_be_bytes());for r in roots{h.update(r);}h.finalize().into()}
+fn exclusion_set(raw:&[u8])->R<Vec<[u8;32]>>{
+ if raw.len()!=96{return Err("missing synthetic evidence".into())}
+ let mut roots:Vec<[u8;32]>=DENIED.iter().map(|s|unhex(s)).collect();
+ for f in raw.chunks_exact(32){let r:[u8;32]=f.try_into()?;if r==[0;32]||roots.contains(&r){return Err("invalid synthetic evidence".into())}roots.push(r);}
+ roots.sort();roots.dedup();if roots.len()!=9{return Err("invalid exclusion count".into())}Ok(roots)
+}
+fn provisioning(candidates:[[u8;32];3],admins:[[u8;32];3],excluded:&[[u8;32]],pin:[u8;32])->&'static str{
+ if excluded.len()!=9||excluded.windows(2).any(|w|w[0]>=w[1])||exclusion_head(excluded)!=pin{return "EXCLUSION_EVIDENCE_HOLD"}
+ if candidates.contains(&[0;32]){return "UNPROVISIONED_HOLD"}
+ if candidates.iter().any(|k|excluded.contains(k)){return "SYNTHETIC_IDENTITY_HOLD"}
+ if candidates[0]==candidates[1]||candidates[0]==candidates[2]||candidates[1]==candidates[2]{return "DUPLICATE_KEY_HOLD"}
+ if admins.contains(&[0;32])||admins[0]==admins[1]||admins[0]==admins[2]||admins[1]==admins[2]{return "ADMINISTRATIVE_SEPARATION_HOLD"}
+ "INDEPENDENT_REVIEW_REQUIRED_HOLD"
+}
+
+const SUCCESSION_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-SUCCESSION/v1\0";
+fn genesis_exclusions(b:&[u8],pin:[u8;32])->R<Vec<[u8;32]>>{
+ if b.len()!=320||b[..32]!=pin{return Err("genesis framing hold".into())}
+ let roots:Vec<[u8;32]>=b[32..].chunks_exact(32).map(|f|f.try_into().unwrap()).collect();
+ if roots.contains(&[0;32])||roots.windows(2).any(|w|w[0]>=w[1])||exclusion_head(&roots)!=pin{return Err("genesis commitment hold".into())}Ok(roots)
+}
+fn succession_head(prior:[u8;32],seq:u64,key:[u8;32])->[u8;32]{let mut h=Sha256::new();h.update(SUCCESSION_DOMAIN);h.update(prior);h.update(seq.to_be_bytes());h.update(key);h.finalize().into()}
+fn append_exclusion(b:&[u8],pin:[u8;32],frames:&[u8])->R<(Vec<[u8;32]>,[u8;32])>{
+ let mut roots=genesis_exclusions(b,pin)?;if frames.len()%72!=0||frames.len()>72*64{return Err("succession capacity hold".into())}
+ let mut head=pin;
+ for (i,f) in frames.chunks_exact(72).enumerate(){let seq=u64::from_be_bytes(f[..8].try_into()?);let key:[u8;32]=f[8..40].try_into()?;let next=succession_head(head,seq,key);
+ if seq!=10+i as u64||key==[0;32]||roots.contains(&key)||f[40..]!=next{return Err("succession invalid hold".into())}
+ roots.push(key);head=next;}
+ Ok((roots,head))
+}
+
+fn terminal_admission(b:&[u8],genesis:[u8;32],frames:&[u8],expected_count:usize,expected_head:[u8;32])->R<&'static str>{
+ let (roots,head)=append_exclusion(b,genesis,frames)?;
+ Ok(if roots.len()==expected_count&&head==expected_head{"TERMINAL_MATCH_CUSTODY_HOLD"}else{"TERMINAL_ROLLBACK_OR_FORK_HOLD"})
+}
+
+const EXCLUSION_CAPSULE_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-CAPSULE/v1\0";
+fn capsule_digest(b:&[u8])->[u8;32]{let mut h=Sha256::new();h.update(EXCLUSION_CAPSULE_DOMAIN);h.update(b);h.finalize().into()}
+fn seal_exclusions(b:&[u8],frames:&[u8],genesis:[u8;32],terminal:[u8;32],archive:[u8;32])->R<Vec<u8>>{
+ if archive==[0;32]||terminal_admission(b,genesis,frames,73,terminal)?!="TERMINAL_MATCH_CUSTODY_HOLD"{return Err("terminal seal hold".into())}
+ let mut out=b"R131EXC1".to_vec();out.extend(archive);out.extend(73u64.to_be_bytes());out.extend(b);out.extend(frames);out.extend(terminal);let digest=capsule_digest(&out);out.extend(digest);Ok(out)
+}
+fn verify_capsule(b:&[u8],genesis:[u8;32],terminal:[u8;32],archive:[u8;32])->R<&'static str>{
+ if b.len()!=5040||!b.starts_with(b"R131EXC1")||b[8..40]!=archive||b[40..48]!=73u64.to_be_bytes()||b[4976..5008]!=terminal||capsule_digest(&b[..5008])!=b[5008..]{return Ok("CAPSULE_INVALID_HOLD")}
+ match terminal_admission(&b[48..368],genesis,&b[368..4976],73,terminal){Ok("TERMINAL_MATCH_CUSTODY_HOLD")=>Ok("CAPSULE_VALID_CUSTODY_UNVERIFIED_HOLD"),_=>Ok("CAPSULE_HISTORY_MISMATCH_HOLD")}
+}
+fn main(){println!("EXTERNAL_CUSTODY_UNPROVISIONED_HOLD");std::process::exit(1)}
+fn expanded_provisioning(cap:&[u8],genesis:[u8;32],terminal:[u8;32],archive:[u8;32],keys:[[u8;32];3],admins:[[u8;32];3])->R<&'static str>{
+ if verify_capsule(cap,genesis,terminal,archive)?!="CAPSULE_VALID_CUSTODY_UNVERIFIED_HOLD"{return Ok("EXCLUSION_EVIDENCE_HOLD")}
+ let (roots,_)=append_exclusion(&cap[48..368],genesis,&cap[368..4976])?;
+ if keys.contains(&[0;32]){return Ok("UNPROVISIONED_HOLD")}
+ if keys.iter().any(|k|roots.contains(k)){return Ok("SYNTHETIC_IDENTITY_HOLD")}
+ if keys[0]==keys[1]||keys[0]==keys[2]||keys[1]==keys[2]{return Ok("DUPLICATE_KEY_HOLD")}
+ if admins.contains(&[0;32])||admins[0]==admins[1]||admins[0]==admins[2]||admins[1]==admins[2]{return Ok("ADMINISTRATIVE_SEPARATION_HOLD")}
+ Ok("INDEPENDENT_REVIEW_REQUIRED_HOLD")
+}
+const CHALLENGE_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXTERNAL-CHALLENGE/v1\0";
+fn custody_challenge(cap:&[u8],genesis:[u8;32],terminal:[u8;32],archive:[u8;32],candidate:[u8;32],admin:[u8;32],slot:u8,nonce:[u8;32])->R<Vec<u8>>{
+ if verify_capsule(cap,genesis,terminal,archive)?!="CAPSULE_VALID_CUSTODY_UNVERIFIED_HOLD"||!(1..=3).contains(&slot)||nonce==[0;32]||candidate==[0;32]||admin==[0;32]{return Err("challenge input hold".into())}
+ let (roots,_)=append_exclusion(&cap[48..368],genesis,&cap[368..4976])?;if roots.contains(&candidate){return Err("synthetic identity hold".into())}
+ let mut out=b"R135CHL1".to_vec();out.extend(Sha256::digest(cap));out.extend(genesis);out.extend(terminal);out.extend(archive);out.extend(candidate);out.extend(admin);out.push(slot);out.extend(nonce);
+ let mut h=Sha256::new();h.update(CHALLENGE_DOMAIN);h.update(&out);out.extend(h.finalize());Ok(out)
+}
+#[cfg(test)]mod challenge_tests{
+ use super::*;
+ #[test]fn binding(){
+ let d=std::path::PathBuf::from(std::env::var("R135_DIR").unwrap());let cap=std::fs::read(d.join("exclusion-capsule.bin")).unwrap();
+ let g=cap[48..80].try_into().unwrap();let t=cap[4976..5008].try_into().unwrap();let a=unhex("ab783d690847a9800e5a609e2f0011b5b21dc03af94688484a66e394be32c25e");
+ let k=[201;32];let admin=[101;32];let n=[77;32];
+ let ch=custody_challenge(&cap,g,t,a,k,admin,1,n).unwrap();assert_eq!(ch.len(),265);
+ let mut all=Vec::new();for slot in 1..=3{let x=custody_challenge(&cap,g,t,a,k,admin,slot,n).unwrap();assert!(!all.contains(&x));all.push(x);}
+ for slot in [0,4,255]{assert!(custody_challenge(&cap,g,t,a,k,admin,slot,n).is_err());}
+ let (roots,_)=append_exclusion(&cap[48..368],g,&cap[368..4976]).unwrap();for root in roots{for slot in 1..=3{assert!(custody_challenge(&cap,g,t,a,root,admin,slot,n).is_err());}}
+ assert!(custody_challenge(&cap,g,t,a,[0;32],admin,1,n).is_err());assert!(custody_challenge(&cap,g,t,a,k,[0;32],1,n).is_err());assert!(custody_challenge(&cap,g,t,a,k,admin,1,[0;32]).is_err());
+ assert_ne!(ch,custody_challenge(&cap,g,t,a,k,admin,1,[78;32]).unwrap());assert_ne!(ch,custody_challenge(&cap,g,t,a,[202;32],admin,1,n).unwrap());assert_ne!(ch,custody_challenge(&cap,g,t,a,k,[102;32],1,n).unwrap());
+ let mut x=cap.clone();x[100]^=1;assert!(custody_challenge(&x,g,t,a,k,admin,1,n).is_err());
+ std::fs::write(d.join("challenge.bin"),ch).unwrap();
+ }
+}
+
+const RESPONSE_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXTERNAL-RESPONSE/v1\0";
+fn response_message(ch:&[u8])->Vec<u8>{let mut m=RESPONSE_DOMAIN.to_vec();m.extend(ch);m}
+fn consume_response(expected:&[u8],presented:&[u8],receipt:&[u8],used:&mut std::collections::BTreeSet<[u8;32]>,scratch:&Path)->R<&'static str>{
+ if expected.len()!=265||expected!=presented||!expected.starts_with(b"R135CHL1")||receipt.len()!=108{return Ok("RESPONSE_FRAMING_HOLD")}
+ let mut h=Sha256::new();h.update(CHALLENGE_DOMAIN);h.update(&expected[..233]);if h.finalize()[..]!=expected[233..]{return Ok("CHALLENGE_INVALID_HOLD")}
+ let nonce:[u8;32]=expected[201..233].try_into()?;if nonce==[0;32]{return Ok("CHALLENGE_INVALID_HOLD")}
+ if used.contains(&nonce){return Ok("REPLAY_HOLD")}if used.len()>=64{return Ok("REPLAY_CAPACITY_HOLD")}
+ let key=&receipt[..44];if key[..12]!=[0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x03,0x21,0x00]||Sha256::digest(key)[..]!=expected[136..168]{return Ok("RESPONSE_KEY_MISMATCH_HOLD")}
+ let tmp=scratch.join(format!("r136-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()));std::fs::create_dir(&tmp)?;
+ let valid=(||->R<bool>{std::fs::write(tmp.join("key"),key)?;std::fs::write(tmp.join("sig"),&receipt[44..])?;std::fs::write(tmp.join("msg"),response_message(expected))?;
+ Ok(std::process::Command::new("openssl").args(["pkeyutl","-verify","-pubin","-keyform","DER","-inkey"]).arg(tmp.join("key")).args(["-rawin","-in"]).arg(tmp.join("msg")).arg("-sigfile").arg(tmp.join("sig")).output()?.status.success())})();std::fs::remove_dir_all(tmp)?;
+ if !valid?{return Ok("RESPONSE_SIGNATURE_HOLD")}used.insert(nonce);Ok("RESPONSE_AUTHENTICATED_CUSTODY_UNVERIFIED_HOLD")
+}
+#[cfg(test)]mod response_tests{
+ use super::*;
+ #[test]fn response(){
+ let d=std::path::PathBuf::from(std::env::var("R135_DIR").unwrap());let cap=std::fs::read(d.join("exclusion-capsule.bin")).unwrap();let g=cap[48..80].try_into().unwrap();let t=cap[4976..5008].try_into().unwrap();let a=unhex("ab783d690847a9800e5a609e2f0011b5b21dc03af94688484a66e394be32c25e");
+ let tmp=d.join("response-fixture");std::fs::create_dir(&tmp).unwrap();let cmd=|args:&[&str]|assert!(std::process::Command::new("openssl").current_dir(&tmp).args(args).output().unwrap().status.success());
+ cmd(&["genpkey","-algorithm","ED25519","-out","private.pem"]);cmd(&["pkey","-in","private.pem","-pubout","-outform","DER","-out","key.der"]);
+ let key=std::fs::read(tmp.join("key.der")).unwrap();let fingerprint=Sha256::digest(&key).into();
+ let ch=custody_challenge(&cap,g,t,a,fingerprint,[101;32],1,[77;32]).unwrap();
+ std::fs::write(tmp.join("message"),response_message(&ch)).unwrap();cmd(&["pkeyutl","-sign","-inkey","private.pem","-rawin","-in","message","-out","sig"]);std::fs::remove_file(tmp.join("private.pem")).unwrap();
+ let mut receipt=key;receipt.extend(std::fs::read(tmp.join("sig")).unwrap());let mut used=std::collections::BTreeSet::new();
+ let mut bad=receipt.clone();bad[107]^=1;assert_eq!(consume_response(&ch,&ch,&bad,&mut used,&tmp).unwrap(),"RESPONSE_SIGNATURE_HOLD");assert!(used.is_empty());
+ let mut bad=receipt.clone();bad[43]^=1;assert_eq!(consume_response(&ch,&ch,&bad,&mut used,&tmp).unwrap(),"RESPONSE_KEY_MISMATCH_HOLD");
+ for n in 0..108{assert_eq!(consume_response(&ch,&ch,&receipt[..n],&mut used,&tmp).unwrap(),"RESPONSE_FRAMING_HOLD");}
+ let other=custody_challenge(&cap,g,t,a,fingerprint,[101;32],2,[77;32]).unwrap();assert_eq!(consume_response(&ch,&other,&receipt,&mut used,&tmp).unwrap(),"RESPONSE_FRAMING_HOLD");
+ assert_eq!(consume_response(&ch,&ch,&receipt,&mut used,&tmp).unwrap(),"RESPONSE_AUTHENTICATED_CUSTODY_UNVERIFIED_HOLD");
+ assert_eq!(consume_response(&ch,&ch,&receipt,&mut used,&tmp).unwrap(),"REPLAY_HOLD");assert_eq!(used.len(),1);
+ std::fs::write(d.join("response-challenge.bin"),ch).unwrap();std::fs::write(d.join("response-receipt.bin"),receipt).unwrap();std::fs::remove_dir_all(tmp).unwrap();
+ }
+}
+
+const NONCE_LEDGER_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/NONCE-LEDGER/v1\0";
+fn nonce_head(prior:[u8;32],seq:u64,nonce:[u8;32])->[u8;32]{let mut h=Sha256::new();h.update(NONCE_LEDGER_DOMAIN);h.update(prior);h.update(seq.to_be_bytes());h.update(nonce);h.finalize().into()}
+fn recover_nonces(bytes:&[u8],genesis:[u8;32],count:usize,pin:[u8;32])->R<std::collections::BTreeSet<[u8;32]>>{
+ if count>64||bytes.len()!=count*72{return Err("nonce ledger length hold".into())}
+ let mut used=std::collections::BTreeSet::new();let mut head=genesis;
+ for (i,f) in bytes.chunks_exact(72).enumerate(){let seq=u64::from_be_bytes(f[..8].try_into()?);let nonce:[u8;32]=f[8..40].try_into()?;head=nonce_head(head,seq,nonce);if seq!=i as u64+1||nonce==[0;32]||!used.insert(nonce)||f[40..]!=head{return Err("nonce ledger invalid hold".into())}}
+ if head!=pin{return Err("nonce ledger rollback hold".into())}Ok(used)
+}
+fn persist_response(path:&Path,genesis:[u8;32],count:usize,pin:[u8;32],expected:&[u8],presented:&[u8],receipt:&[u8],scratch:&Path)->R<(&'static str,[u8;32])>{
+ use std::io::Write;
+ if !std::fs::symlink_metadata(path)?.is_file(){return Err("nonregular nonce ledger".into())}
+ let mut b=Vec::new();std::fs::File::open(path)?.take(4609).read_to_end(&mut b)?;
+ let mut used=recover_nonces(&b,genesis,count,pin)?;
+ let decision=consume_response(expected,presented,receipt,&mut used,scratch)?;
+ if decision!="RESPONSE_AUTHENTICATED_CUSTODY_UNVERIFIED_HOLD"{return Ok((decision,pin))}
+ let nonce:[u8;32]=expected[201..233].try_into()?;let seq=count as u64+1;let head=nonce_head(pin,seq,nonce);
+ let mut f=std::fs::OpenOptions::new().append(true).open(path)?;f.write_all(&seq.to_be_bytes())?;f.write_all(&nonce)?;f.write_all(&head)?;f.sync_all()?;Ok((decision,head))
+}
+#[cfg(test)]mod nonce_ledger_tests{
+ use super::*;
+ #[test]fn restart(){
+ let d=std::path::PathBuf::from(std::env::var("R135_DIR").unwrap());
+ // Separate fixture: response test produces its own files before this test is invoked by CI.
+ let ch=std::fs::read(d.join("response-challenge.bin")).unwrap();let receipt=std::fs::read(d.join("response-receipt.bin")).unwrap();
+ let g:[u8;32]=Sha256::digest(b"R137 nonce genesis").into();let p=d.join("nonce-ledger.bin");std::fs::OpenOptions::new().write(true).create_new(true).open(&p).unwrap();
+ let (s,h)=persist_response(&p,g,0,g,&ch,&ch,&receipt,&d).unwrap();assert_eq!(s,"RESPONSE_AUTHENTICATED_CUSTODY_UNVERIFIED_HOLD");
+ let b=std::fs::read(&p).unwrap();assert_eq!(b.len(),72);assert_eq!(recover_nonces(&b,g,1,h).unwrap().len(),1);
+ assert_eq!(persist_response(&p,g,1,h,&ch,&ch,&receipt,&d).unwrap().0,"REPLAY_HOLD");assert_eq!(std::fs::read(&p).unwrap(),b);
+ assert!(recover_nonces(&[],g,1,h).is_err());for i in 0..72{let mut x=b.clone();x[i]^=1;assert!(recover_nonces(&x,g,1,h).is_err());}
+ for i in 0..72{assert!(recover_nonces(&b[..i],g,1,h).is_err());}
+ std::fs::write(d.join("nonce-head.bin"),h).unwrap();
+ }
+}
+
+struct NonceWriterGuard{path:std::path::PathBuf}
+impl Drop for NonceWriterGuard{fn drop(&mut self){let _=std::fs::remove_file(&self.path);}}
+fn acquire_nonce_writer(path:&Path)->R<NonceWriterGuard>{
+ let mut name=path.as_os_str().to_os_string();name.push(".writer-lock");let p=std::path::PathBuf::from(name);
+ std::fs::OpenOptions::new().write(true).create_new(true).open(&p)?.sync_all()?;
+ Ok(NonceWriterGuard{path:p})
+}
+fn exclusive_response(path:&Path,genesis:[u8;32],count:usize,pin:[u8;32],expected:&[u8],presented:&[u8],receipt:&[u8],scratch:&Path)->R<(&'static str,[u8;32])>{
+ let _guard=acquire_nonce_writer(path)?;
+ persist_response(path,genesis,count,pin,expected,presented,receipt,scratch)
+}
+#[cfg(test)]mod exclusive_tests{
+ use super::*;
+ #[test]fn contention(){
+ let d=std::path::PathBuf::from(std::env::var("R135_DIR").unwrap());
+ let ch=std::fs::read(d.join("response-challenge.bin")).unwrap();let receipt=std::fs::read(d.join("response-receipt.bin")).unwrap();
+ let g:[u8;32]=Sha256::digest(b"R138 exclusive nonce genesis").into();let p=d.join("exclusive-ledger.bin");std::fs::OpenOptions::new().write(true).create_new(true).open(&p).unwrap();
+ let guard=acquire_nonce_writer(&p).unwrap();assert!(exclusive_response(&p,g,0,g,&ch,&ch,&receipt,&d).is_err());assert_eq!(std::fs::metadata(&p).unwrap().len(),0);drop(guard);
+ let barrier=std::sync::Barrier::new(8);
+ let results=std::thread::scope(|s|{let mut handles=Vec::new();for _ in 0..8{let (p,ch,receipt,d,barrier)=(&p,&ch,&receipt,&d,&barrier);handles.push(s.spawn(move||{barrier.wait();exclusive_response(p,g,0,g,ch,ch,receipt,d).ok()}));}handles.into_iter().map(|h|h.join().unwrap()).collect::<Vec<_>>()});
+ assert_eq!(results.iter().filter(|r|matches!(r,Some(("RESPONSE_AUTHENTICATED_CUSTODY_UNVERIFIED_HOLD",_)))).count(),1);
+ assert_eq!(results.iter().filter(|r|r.is_none()).count(),7);
+ let bytes=std::fs::read(&p).unwrap();assert_eq!(bytes.len(),72);let h=bytes[40..72].try_into().unwrap();
+ assert_eq!(exclusive_response(&p,g,1,h,&ch,&ch,&receipt,&d).unwrap().0,"REPLAY_HOLD");
+ assert!(exclusive_response(&p,g,0,g,&ch,&ch,&receipt,&d).is_err());assert_eq!(std::fs::read(&p).unwrap(),bytes);
+ std::fs::write(d.join("exclusive-head.bin"),h).unwrap();
+ }
+}
+
+fn interrupted_nonce_state(bytes:&[u8],genesis:[u8;32],count:usize,pin:[u8;32],lock_present:bool)->&'static str{
+ if count>64||bytes.len()>4608{return "CAPACITY_OR_FRAMING_HOLD"}
+ let size=count*72;
+ if bytes.len()<size{return "ROLLBACK_OR_TRUNCATION_HOLD"}
+ if recover_nonces(&bytes[..size],genesis,count,pin).is_err(){return "PINNED_HISTORY_MISMATCH_HOLD"}
+ if bytes.len()==size{return if lock_present{"RETAINED_WRITER_LOCK_HOLD"}else{"PINNED_HISTORY_MATCH_HOLD"}}
+ let tail=&bytes[size..];
+ if tail.len()<72{return "PARTIAL_APPEND_QUARANTINE_HOLD"}
+ if tail.len()!=72{return "UNEXPECTED_SUCCESSION_QUARANTINE_HOLD"}
+ let n:[u8;32]=tail[8..40].try_into().unwrap();let h=nonce_head(pin,count as u64+1,n);
+ if recover_nonces(bytes,genesis,count+1,h).is_err(){return "INVALID_APPEND_QUARANTINE_HOLD"}
+ "COMPLETE_UNPINNED_APPEND_QUARANTINE_HOLD"
+}
+#[cfg(test)]mod interruption_tests{
+ use super::*;
+ #[test]fn boundaries(){
+ let g:[u8;32]=Sha256::digest(b"R139 interruption genesis").into();
+ let n=[19;32];let h=nonce_head(g,1,n);let mut f=1u64.to_be_bytes().to_vec();f.extend(n);f.extend(h);
+ for lock in [false,true]{
+ assert_eq!(interrupted_nonce_state(&[],g,0,g,lock),if lock{"RETAINED_WRITER_LOCK_HOLD"}else{"PINNED_HISTORY_MATCH_HOLD"});
+ for i in 1..72{assert_eq!(interrupted_nonce_state(&f[..i],g,0,g,lock),"PARTIAL_APPEND_QUARANTINE_HOLD");}
+ assert_eq!(interrupted_nonce_state(&f,g,0,g,lock),"COMPLETE_UNPINNED_APPEND_QUARANTINE_HOLD");
+ assert_eq!(interrupted_nonce_state(&f,g,1,h,lock),if lock{"RETAINED_WRITER_LOCK_HOLD"}else{"PINNED_HISTORY_MATCH_HOLD"});
+ for i in 0..72{assert_eq!(interrupted_nonce_state(&f[..i],g,1,h,lock),"ROLLBACK_OR_TRUNCATION_HOLD");let mut x=f.clone();x[i]^=1;assert_eq!(interrupted_nonce_state(&x,g,1,h,lock),"PINNED_HISTORY_MISMATCH_HOLD");assert_eq!(interrupted_nonce_state(&x,g,0,g,lock),"INVALID_APPEND_QUARANTINE_HOLD");}
+ let mut x=f.clone();x.extend(&f);assert_eq!(interrupted_nonce_state(&x,g,0,g,lock),"UNEXPECTED_SUCCESSION_QUARANTINE_HOLD");
+ assert_eq!(interrupted_nonce_state(&vec![0;4609],g,0,g,lock),"CAPACITY_OR_FRAMING_HOLD");
+ }
+ }
+}
+
+const INTENT_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/NONCE-INTENT/v1\0";
+fn intent_digest(b:&[u8])->[u8;32]{let mut h=Sha256::new();h.update(INTENT_DOMAIN);h.update(b);h.finalize().into()}
+fn prepare_nonce_intent(bytes:&[u8],genesis:[u8;32],count:usize,pin:[u8;32],expected:&[u8],receipt:&[u8],scratch:&Path)->R<Vec<u8>>{
+ let mut used=recover_nonces(bytes,genesis,count,pin)?;
+ if consume_response(expected,expected,receipt,&mut used,scratch)?!="RESPONSE_AUTHENTICATED_CUSTODY_UNVERIFIED_HOLD"{return Err("intent authentication hold".into())}
+ let nonce:[u8;32]=expected[201..233].try_into()?;let seq=count as u64+1;let head=nonce_head(pin,seq,nonce);
+ let mut out=b"R140INT1".to_vec();out.extend(genesis);out.extend(pin);out.extend(seq.to_be_bytes());out.extend(nonce);out.extend(head);out.extend(Sha256::digest(expected));out.extend(Sha256::digest(receipt));let h=intent_digest(&out);out.extend(h);Ok(out)
+}
+fn inspect_nonce_intent(intent:&[u8],trusted:&[u8],bytes:&[u8],genesis:[u8;32],count:usize,pin:[u8;32])->&'static str{
+ if count>=64||intent.len()!=240||intent!=trusted||!intent.starts_with(b"R140INT1")||intent[8..40]!=genesis||intent[40..72]!=pin||intent[72..80]!=(count as u64+1).to_be_bytes()||intent_digest(&intent[..208])!=intent[208..]{return "INTENT_MISMATCH_HOLD"}
+ let n:[u8;32]=intent[80..112].try_into().unwrap();let h=nonce_head(pin,count as u64+1,n);
+ if intent[112..144]!=h{return "INTENT_SUCCESSOR_MISMATCH_HOLD"}
+ let size=count*72;if bytes.len()<size||recover_nonces(&bytes[..size],genesis,count,pin).is_err(){return "INTENT_ANCESTRY_MISMATCH_HOLD"}
+ let mut frame=(count as u64+1).to_be_bytes().to_vec();frame.extend(n);frame.extend(h);
+ let tail=&bytes[size..];if tail.len()>72||!frame.starts_with(tail){return "INTENT_APPEND_MISMATCH_HOLD"}
+ if tail.is_empty(){return "INTENT_PREAPPEND_HOLD"}if tail.len()<72{return "INTENT_PARTIAL_APPEND_HOLD"}
+ if recover_nonces(bytes,genesis,count+1,h).is_err(){return "INTENT_APPEND_MISMATCH_HOLD"}
+ "INTENT_COMPLETE_UNANCHORED_HOLD"
+}
+#[cfg(test)]mod intent_tests{
+ use super::*;
+ #[test]fn intent(){
+ let d=std::path::PathBuf::from(std::env::var("R140_DIR").unwrap());let ch=std::fs::read(d.join("response-challenge.bin")).unwrap();let receipt=std::fs::read(d.join("response-receipt.bin")).unwrap();let g:[u8;32]=Sha256::digest(b"R140 intent genesis").into();
+ let i=prepare_nonce_intent(&[],g,0,g,&ch,&receipt,&d).unwrap();assert_eq!(i.len(),240);
+ let mut f=1u64.to_be_bytes().to_vec();f.extend(&i[80..144]);
+ let p=d.join("nonce-intent.bin");use std::io::Write;let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(&p).unwrap();file.write_all(&i).unwrap();file.sync_all().unwrap();drop(file);assert_eq!(std::fs::read(&p).unwrap(),i);
+ assert_eq!(inspect_nonce_intent(&i,&i,&[],g,0,g),"INTENT_PREAPPEND_HOLD");
+ for n in 1..72{assert_eq!(inspect_nonce_intent(&i,&i,&f[..n],g,0,g),"INTENT_PARTIAL_APPEND_HOLD");}
+ assert_eq!(inspect_nonce_intent(&i,&i,&f,g,0,g),"INTENT_COMPLETE_UNANCHORED_HOLD");
+ for n in 0..240{let mut x=i.clone();x[n]^=1;assert_eq!(inspect_nonce_intent(&x,&i,&f,g,0,g),"INTENT_MISMATCH_HOLD");}
+ for n in 0..72{let mut x=f.clone();x[n]^=1;assert_eq!(inspect_nonce_intent(&i,&i,&x,g,0,g),"INTENT_APPEND_MISMATCH_HOLD");}
+ let mut bad=receipt.clone();bad[107]^=1;assert!(prepare_nonce_intent(&[],g,0,g,&ch,&bad,&d).is_err());
+ std::fs::write(d.join("intended-frame.bin"),f).unwrap();
+ }
+}
+
+fn intent_transaction(path:&Path,intent_path:&Path,genesis:[u8;32],count:usize,pin:[u8;32],ch:&[u8],receipt:&[u8],scratch:&Path)->R<(&'static str,[u8;32])>{
+ use std::io::Write;
+ let _guard=acquire_nonce_writer(path)?;
+ if !std::fs::symlink_metadata(path)?.is_file(){return Err("nonregular ledger hold".into())}
+ let mut b=Vec::new();std::fs::File::open(path)?.take(4609).read_to_end(&mut b)?;
+ let i=prepare_nonce_intent(&b,genesis,count,pin,ch,receipt,scratch)?;
+ let mut f=std::fs::OpenOptions::new().write(true).create_new(true).open(intent_path)?;
+ f.write_all(&i)?;f.sync_all()?;drop(f);
+ let parent=intent_path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+ std::fs::File::open(parent)?.sync_all()?;
+ let mut observed=Vec::new();std::fs::File::open(intent_path)?.take(241).read_to_end(&mut observed)?;
+ if inspect_nonce_intent(&observed,&i,&b,genesis,count,pin)!="INTENT_PREAPPEND_HOLD"{return Err("intent readback hold".into())}
+ let mut frame=(count as u64+1).to_be_bytes().to_vec();frame.extend(&i[80..144]);
+ let mut file=std::fs::OpenOptions::new().append(true).open(path)?;file.write_all(&frame)?;file.sync_all()?;drop(file);
+ let mut after=Vec::new();std::fs::File::open(path)?.take(4609).read_to_end(&mut after)?;
+ if inspect_nonce_intent(&observed,&i,&after,genesis,count,pin)!="INTENT_COMPLETE_UNANCHORED_HOLD"{return Err("postappend quarantine hold".into())}
+ Ok(("INTENT_COMPLETE_UNANCHORED_HOLD",i[112..144].try_into()?))
+}
+#[cfg(test)]mod transaction_tests{
+ use super::*;
+ #[test]fn integrated(){
+ let d=std::path::PathBuf::from(std::env::var("R140_DIR").unwrap());let ch=std::fs::read(d.join("response-challenge.bin")).unwrap();let receipt=std::fs::read(d.join("response-receipt.bin")).unwrap();
+ let g:[u8;32]=Sha256::digest(b"R141 transaction genesis").into();let p=d.join("transaction-ledger.bin");let ip=d.join("transaction-intent.bin");std::fs::OpenOptions::new().write(true).create_new(true).open(&p).unwrap();
+ let mut bad=receipt.clone();bad[107]^=1;assert!(intent_transaction(&p,&ip,g,0,g,&ch,&bad,&d).is_err());assert!(!ip.exists());assert_eq!(std::fs::metadata(&p).unwrap().len(),0);
+ let guard=acquire_nonce_writer(&p).unwrap();assert!(intent_transaction(&p,&ip,g,0,g,&ch,&receipt,&d).is_err());assert!(!ip.exists());drop(guard);
+ let (s,h)=intent_transaction(&p,&ip,g,0,g,&ch,&receipt,&d).unwrap();assert_eq!(s,"INTENT_COMPLETE_UNANCHORED_HOLD");
+ let b=std::fs::read(&p).unwrap();let i=std::fs::read(&ip).unwrap();assert_eq!(b.len(),72);assert_eq!(i.len(),240);assert_eq!(recover_nonces(&b,g,1,h).unwrap().len(),1);
+ assert!(intent_transaction(&p,&ip,g,0,g,&ch,&receipt,&d).is_err());assert!(intent_transaction(&p,&ip,g,1,h,&ch,&receipt,&d).is_err());assert_eq!(std::fs::read(&p).unwrap(),b);assert_eq!(std::fs::read(&ip).unwrap(),i);
+ let p2=d.join("transaction-blocked.bin");std::fs::OpenOptions::new().write(true).create_new(true).open(&p2).unwrap();assert!(intent_transaction(&p2,&ip,g,0,g,&ch,&receipt,&d).is_err());assert_eq!(std::fs::metadata(&p2).unwrap().len(),0);
+ std::fs::write(d.join("transaction-head.bin"),h).unwrap();
+ }
+}
+
+const POSTAPPEND_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/POSTAPPEND-RECEIPT/v1\0";
+fn postappend_digest(b:&[u8])->[u8;32]{let mut h=Sha256::new();h.update(POSTAPPEND_DOMAIN);h.update(b);h.finalize().into()}
+fn postappend_receipt(intent:&[u8],trusted:&[u8],ledger:&[u8],genesis:[u8;32],count:usize,pin:[u8;32],archive:[u8;32])->R<Vec<u8>>{
+ if archive==[0;32]||inspect_nonce_intent(intent,trusted,ledger,genesis,count,pin)!="INTENT_COMPLETE_UNANCHORED_HOLD"{return Err("postappend evidence hold".into())}
+ let mut out=b"R142PST1".to_vec();out.extend(archive);out.extend(genesis);out.extend(pin);out.extend(((count+1) as u64).to_be_bytes());out.extend(Sha256::digest(intent));out.extend(Sha256::digest(&ledger[count*72..]));out.extend(&intent[112..144]);out.extend(Sha256::digest(ledger));let h=postappend_digest(&out);out.extend(h);Ok(out)
+}
+fn verify_postappend(receipt:&[u8],intent:&[u8],trusted:&[u8],ledger:&[u8],genesis:[u8;32],count:usize,pin:[u8;32],archive:[u8;32])->R<&'static str>{
+ if receipt.len()!=272{return Ok("POSTAPPEND_FRAMING_HOLD")}
+ match postappend_receipt(intent,trusted,ledger,genesis,count,pin,archive){Ok(x) if x==receipt=>Ok("POSTAPPEND_OBSERVED_UNANCHORED_HOLD"),_=>Ok("POSTAPPEND_EVIDENCE_MISMATCH_HOLD")}
+}
+#[cfg(test)]mod postappend_tests{
+ use super::*;
+ #[test]fn portable(){
+ let d=std::path::PathBuf::from(std::env::var("R142_DIR").unwrap());let i=std::fs::read(d.join("transaction-intent.bin")).unwrap();let b=std::fs::read(d.join("transaction-ledger.bin")).unwrap();
+ let g:[u8;32]=Sha256::digest(b"R141 transaction genesis").into();let a=unhex("5d2659d154a5782ba99ea248fddf9ef7d62efc475a300b9d33c9e810d1dd1e01");
+ let r=postappend_receipt(&i,&i,&b,g,0,g,a).unwrap();assert_eq!(r.len(),272);
+ let check=|x:&[u8]|verify_postappend(x,&i,&i,&b,g,0,g,a).unwrap();
+ assert_eq!(check(&r),"POSTAPPEND_OBSERVED_UNANCHORED_HOLD");
+ for n in 0..272{let mut x=r.clone();x[n]^=1;assert_eq!(check(&x),"POSTAPPEND_EVIDENCE_MISMATCH_HOLD");assert_eq!(check(&r[..n]),"POSTAPPEND_FRAMING_HOLD");}
+ for n in 0..240{let mut x=i.clone();x[n]^=1;assert!(postappend_receipt(&x,&i,&b,g,0,g,a).is_err());}
+ for n in 0..72{let mut x=b.clone();x[n]^=1;assert!(postappend_receipt(&i,&i,&x,g,0,g,a).is_err());assert!(postappend_receipt(&i,&i,&b[..n],g,0,g,a).is_err());}
+ let mut x=r.clone();x[8]^=1;let h=postappend_digest(&x[..240]);x[240..].copy_from_slice(&h);assert_eq!(check(&x),"POSTAPPEND_EVIDENCE_MISMATCH_HOLD");
+ assert!(postappend_receipt(&i,&i,&b,g,0,g,[0;32]).is_err());
+ std::fs::write(d.join("postappend-receipt.bin"),r).unwrap();
+ }
+}
+
+const WITNESS_POST_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/POSTAPPEND-WITNESS/v1\0";
+fn postappend_witness(receipt:&[u8],intent:&[u8],trusted:&[u8],ledger:&[u8],genesis:[u8;32],count:usize,pin:[u8;32],archive:[u8;32],slot:u8,key:[u8;32],admin:[u8;32])->R<Vec<u8>>{
+ if !(1..=3).contains(&slot)||key==[0;32]||admin==[0;32]||verify_postappend(receipt,intent,trusted,ledger,genesis,count,pin,archive)?!="POSTAPPEND_OBSERVED_UNANCHORED_HOLD"{return Err("witness message hold".into())}
+ let mut m=b"R143WIT1".to_vec();m.extend(Sha256::digest(receipt));m.extend(archive);m.extend(genesis);m.extend(pin);m.extend(((count+1)as u64).to_be_bytes());m.extend(&intent[112..144]);m.push(slot);m.extend(key);m.extend(admin);
+ let mut h=Sha256::new();h.update(WITNESS_POST_DOMAIN);h.update(&m);m.extend(h.finalize());Ok(m)
+}
+#[cfg(test)]mod post_witness_tests{
+ use super::*;
+ #[test]fn binding(){
+ let d=std::path::PathBuf::from(std::env::var("R142_DIR").unwrap());let i=std::fs::read(d.join("transaction-intent.bin")).unwrap();let b=std::fs::read(d.join("transaction-ledger.bin")).unwrap();
+ let g:[u8;32]=Sha256::digest(b"R141 transaction genesis").into();let a=unhex("5d2659d154a5782ba99ea248fddf9ef7d62efc475a300b9d33c9e810d1dd1e01");
+ let r=postappend_receipt(&i,&i,&b,g,0,g,a).unwrap();
+ let make=|r:&[u8],slot:u8,k:[u8;32],ad:[u8;32]|postappend_witness(r,&i,&i,&b,g,0,g,a,slot,k,ad);
+ let mut all=Vec::new();for slot in 1..=3{let m=make(&r,slot,[201;32],[101;32]).unwrap();assert_eq!(m.len(),273);assert!(!all.contains(&m));all.push(m);}
+ for slot in [0,4,255]{assert!(make(&r,slot,[201;32],[101;32]).is_err());}
+ assert!(make(&r,1,[0;32],[101;32]).is_err());assert!(make(&r,1,[201;32],[0;32]).is_err());
+ assert_ne!(all[0],make(&r,1,[202;32],[101;32]).unwrap());assert_ne!(all[0],make(&r,1,[201;32],[102;32]).unwrap());
+ for n in 0..272{let mut x=r.clone();x[n]^=1;assert!(make(&x,1,[201;32],[101;32]).is_err());}
+ std::fs::write(d.join("postappend-witness.bin"),all.concat()).unwrap();
+ }
+}
+
+fn verify_three_postappend(receipt:&[u8],intent:&[u8],ledger:&[u8],genesis:[u8;32],pin:[u8;32],archive:[u8;32],cap:&[u8],cg:[u8;32],ct:[u8;32],ca:[u8;32],keys:[[u8;32];3],admins:[[u8;32];3],signed:&[u8],scratch:&Path)->R<&'static str>{
+ if signed.len()!=324{return Ok("WITNESS_FRAMING_HOLD")}
+ if expanded_provisioning(cap,cg,ct,ca,keys,admins)?!="INDEPENDENT_REVIEW_REQUIRED_HOLD"{return Ok("WITNESS_PROVISIONING_HOLD")}
+ for idx in 0..3{
+ let m=postappend_witness(receipt,intent,intent,ledger,genesis,0,pin,archive,idx as u8+1,keys[idx],admins[idx])?;
+ let r=&signed[idx*108..(idx+1)*108];let key=&r[..44];
+ if key[..12]!=[0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x03,0x21,0x00]||Sha256::digest(key)[..]!=keys[idx]{return Ok("WITNESS_KEY_HOLD")}
+ let tmp=scratch.join(format!("r144-{}-{}-{}",std::process::id(),idx,std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()));std::fs::create_dir(&tmp)?;
+ let valid=(||->R<bool>{std::fs::write(tmp.join("key"),key)?;std::fs::write(tmp.join("sig"),&r[44..])?;std::fs::write(tmp.join("msg"),m)?;
+ Ok(std::process::Command::new("openssl").args(["pkeyutl","-verify","-pubin","-keyform","DER","-inkey"]).arg(tmp.join("key")).args(["-rawin","-in"]).arg(tmp.join("msg")).arg("-sigfile").arg(tmp.join("sig")).output()?.status.success())})();std::fs::remove_dir_all(tmp)?;
+ if !valid?{return Ok("WITNESS_SIGNATURE_HOLD")}
+ }
+ Ok("THREE_SIGNATURES_VALID_INDEPENDENT_CUSTODY_HOLD")
+}
+#[cfg(test)]mod three_post_tests{
+ use super::*;
+ #[test]fn constitution(){
+ let d=std::path::PathBuf::from(std::env::var("R144_DIR").unwrap());
+ let cap=std::fs::read(d.join("exclusion-capsule.bin")).unwrap();let cg=cap[48..80].try_into().unwrap();let ct=cap[4976..5008].try_into().unwrap();let ca=unhex("ab783d690847a9800e5a609e2f0011b5b21dc03af94688484a66e394be32c25e");
+ let i=std::fs::read(d.join("transaction-intent.bin")).unwrap();let b=std::fs::read(d.join("transaction-ledger.bin")).unwrap();let r=std::fs::read(d.join("postappend-receipt.bin")).unwrap();let g:[u8;32]=Sha256::digest(b"R141 transaction genesis").into();let a=unhex("5d2659d154a5782ba99ea248fddf9ef7d62efc475a300b9d33c9e810d1dd1e01");
+ let admins=[[101;32],[102;32],[103;32]];let mut keys=[[0;32];3];let mut signed=Vec::new();let mut messages=Vec::new();
+ for idx in 0..3{let tmp=d.join(format!("synthetic-witness-{idx}"));std::fs::create_dir(&tmp).unwrap();let cmd=|args:&[&str]|assert!(std::process::Command::new("openssl").current_dir(&tmp).args(args).output().unwrap().status.success());
+ cmd(&["genpkey","-algorithm","ED25519","-out","private.pem"]);cmd(&["pkey","-in","private.pem","-pubout","-outform","DER","-out","key.der"]);let key=std::fs::read(tmp.join("key.der")).unwrap();keys[idx]=Sha256::digest(&key).into();
+ let m=postappend_witness(&r,&i,&i,&b,g,0,g,a,idx as u8+1,keys[idx],admins[idx]).unwrap();std::fs::write(tmp.join("msg"),&m).unwrap();cmd(&["pkeyutl","-sign","-inkey","private.pem","-rawin","-in","msg","-out","sig"]);std::fs::remove_file(tmp.join("private.pem")).unwrap();signed.extend(key);signed.extend(std::fs::read(tmp.join("sig")).unwrap());messages.extend(m);std::fs::remove_dir_all(tmp).unwrap();}
+ let check=|s:&[u8],k,ad|verify_three_postappend(&r,&i,&b,g,g,a,&cap,cg,ct,ca,k,ad,s,&d).unwrap();
+ assert_eq!(check(&signed,keys,admins),"THREE_SIGNATURES_VALID_INDEPENDENT_CUSTODY_HOLD");
+ for n in 0..324{assert_eq!(check(&signed[..n],keys,admins),"WITNESS_FRAMING_HOLD");}
+ for idx in 0..3{let mut x=signed.clone();x[idx*108+107]^=1;assert_eq!(check(&x,keys,admins),"WITNESS_SIGNATURE_HOLD");let mut x=signed.clone();x[idx*108+43]^=1;assert_eq!(check(&x,keys,admins),"WITNESS_KEY_HOLD");}
+ for (x,y) in [(0,1),(0,2),(1,2)]{let mut k=keys;k[y]=k[x];assert_eq!(check(&signed,k,admins),"WITNESS_PROVISIONING_HOLD");let mut ad=admins;ad[y]=ad[x];assert_eq!(check(&signed,keys,ad),"WITNESS_PROVISIONING_HOLD");}
+ let (roots,_)=append_exclusion(&cap[48..368],cg,&cap[368..4976]).unwrap();for root in roots{for idx in 0..3{let mut k=keys;k[idx]=root;assert_eq!(check(&signed,k,admins),"WITNESS_PROVISIONING_HOLD");}}
+ let mut swapped=signed.clone();swapped[..108].copy_from_slice(&signed[108..216]);swapped[108..216].copy_from_slice(&signed[..108]);assert_eq!(check(&swapped,keys,admins),"WITNESS_KEY_HOLD");
+ std::fs::write(d.join("three-signatures.bin"),signed).unwrap();std::fs::write(d.join("three-messages.bin"),messages).unwrap();std::fs::write(d.join("three-fingerprints.bin"),keys.concat()).unwrap();
+ }
+}
+
+const EXCLUSION_EPOCH2_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-EPOCH2/v1\0";
+fn epoch2_digest(b:&[u8])->[u8;32]{let mut h=Sha256::new();h.update(EXCLUSION_EPOCH2_DOMAIN);h.update(b);h.finalize().into()}
+fn exclusion_epoch2(cap:&[u8],g:[u8;32],t:[u8;32],a:[u8;32],witness_archive:[u8;32],signed:&[u8],fingerprints:&[u8])->R<Vec<u8>>{
+ if witness_archive==[0;32]||signed.len()!=324||fingerprints.len()!=96||verify_capsule(cap,g,t,a)?!="CAPSULE_VALID_CUSTODY_UNVERIFIED_HOLD"{return Err("epoch ancestry hold".into())}
+ let (mut roots,_)=append_exclusion(&cap[48..368],g,&cap[368..4976])?;
+ for idx in 0..3{let key=&signed[idx*108..idx*108+44];let fp:[u8;32]=Sha256::digest(key).into();if key[..12]!=[0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x03,0x21,0x00]||fp!=fingerprints[idx*32..(idx+1)*32]||fp==[0;32]||roots.contains(&fp){return Err("epoch fingerprint hold".into())}roots.push(fp);}
+ let mut out=b"R146EP02".to_vec();out.extend(Sha256::digest(cap));out.extend(t);out.extend(witness_archive);out.extend(Sha256::digest(signed));out.extend(73u64.to_be_bytes());out.extend(76u64.to_be_bytes());out.extend(fingerprints);let h=epoch2_digest(&out);out.extend(h);Ok(out)
+}
+fn verify_epoch2(epoch:&[u8],cap:&[u8],g:[u8;32],t:[u8;32],a:[u8;32],wa:[u8;32],signed:&[u8],fingerprints:&[u8],pin:[u8;32])->R<&'static str>{
+ if epoch.len()!=280||epoch[248..]!=pin||epoch2_digest(&epoch[..248])!=pin{return Ok("EPOCH2_PIN_MISMATCH_HOLD")}
+ match exclusion_epoch2(cap,g,t,a,wa,signed,fingerprints){Ok(x)if x==epoch=>Ok("EPOCH2_VALID_CUSTODY_UNVERIFIED_HOLD"),_=>Ok("EPOCH2_ANCESTRY_MISMATCH_HOLD")}
+}
+#[cfg(test)]mod epoch2_tests{
+ use super::*;
+ #[test]fn succession(){
+ let d=std::path::PathBuf::from(std::env::var("R146_DIR").unwrap());let cap=std::fs::read(d.join("exclusion-capsule.bin")).unwrap();let g=cap[48..80].try_into().unwrap();let t=cap[4976..5008].try_into().unwrap();let a=unhex("ab783d690847a9800e5a609e2f0011b5b21dc03af94688484a66e394be32c25e");let wa=unhex("f373ead7b1b2e03885ba567c1e334a56135970ae8255b36384a205bcc7d91424");
+ let s=std::fs::read(d.join("three-signatures.bin")).unwrap();let fp=std::fs::read(d.join("three-fingerprints.bin")).unwrap();
+ let e=exclusion_epoch2(&cap,g,t,a,wa,&s,&fp).unwrap();assert_eq!(e.len(),280);let pin=e[248..].try_into().unwrap();
+ let check=|x:&[u8]|verify_epoch2(x,&cap,g,t,a,wa,&s,&fp,pin).unwrap();
+ assert_eq!(check(&e),"EPOCH2_VALID_CUSTODY_UNVERIFIED_HOLD");
+ for n in 0..280{let mut x=e.clone();x[n]^=1;assert_eq!(check(&x),"EPOCH2_PIN_MISMATCH_HOLD");assert_eq!(check(&e[..n]),"EPOCH2_PIN_MISMATCH_HOLD");}
+ for n in 0..96{let mut x=fp.clone();x[n]^=1;assert!(exclusion_epoch2(&cap,g,t,a,wa,&s,&x).is_err());}
+ let mut x=s.clone();x[108..216].copy_from_slice(&s[..108]);let mut f=fp.clone();f[32..64].copy_from_slice(&fp[..32]);assert!(exclusion_epoch2(&cap,g,t,a,wa,&x,&f).is_err());
+ let (mut roots,_)=append_exclusion(&cap[48..368],g,&cap[368..4976]).unwrap();let original=roots.clone();roots.extend(fp.chunks_exact(32).map(|f|<[u8;32]>::try_from(f).unwrap()));assert_eq!(roots.len(),76);assert_eq!(&roots[..73],&original);assert_eq!(roots.iter().collect::<std::collections::BTreeSet<_>>().len(),76);
+ std::fs::write(d.join("exclusion-epoch2.bin"),e).unwrap();std::fs::write(d.join("exclusion-epoch2-head.bin"),pin).unwrap();std::fs::write(d.join("exclusion-epoch2-roots.bin"),roots.concat()).unwrap();
+ }
+}
+
+const EPOCH2_ADMISSION_DOMAIN:&[u8]=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH2-ADMISSION/v1\0";
+fn epoch2_inventory(epoch:&[u8],cap:&[u8],g:[u8;32],t:[u8;32],a:[u8;32],wa:[u8;32],signed:&[u8],fp:&[u8],pin:[u8;32])->R<Vec<[u8;32]>>{
+ if verify_epoch2(epoch,cap,g,t,a,wa,signed,fp,pin)?!="EPOCH2_VALID_CUSTODY_UNVERIFIED_HOLD"{return Err("epoch2 inventory hold".into())}
+ let (mut roots,_)=append_exclusion(&cap[48..368],g,&cap[368..4976])?;
+ roots.extend(fp.chunks_exact(32).map(|f|<[u8;32]>::try_from(f).unwrap()));
+ if roots.len()!=76||roots.iter().collect::<std::collections::BTreeSet<_>>().len()!=76{return Err("inventory cardinality hold".into())}Ok(roots)
+}
+fn epoch2_candidate_challenge(epoch:&[u8],cap:&[u8],g:[u8;32],t:[u8;32],a:[u8;32],wa:[u8;32],signed:&[u8],fp:&[u8],pin:[u8;32],keys:[[u8;32];3],admins:[[u8;32];3],slot:u8,nonce:[u8;32])->R<Vec<u8>>{
+ let roots=epoch2_inventory(epoch,cap,g,t,a,wa,signed,fp,pin)?;
+ if !(1..=3).contains(&slot)||nonce==[0;32]||keys.iter().any(|k|*k==[0;32]||roots.contains(k))||admins.contains(&[0;32])||keys.iter().collect::<std::collections::BTreeSet<_>>().len()!=3||admins.iter().collect::<std::collections::BTreeSet<_>>().len()!=3{return Err("epoch2 candidate admission hold".into())}
+ let mut out=b"R148ADM1".to_vec();out.extend(pin);out.extend(Sha256::digest(epoch));out.extend(Sha256::digest(cap));out.extend(wa);out.extend(keys.concat());out.extend(admins.concat());out.push(slot);out.extend(nonce);let mut h=Sha256::new();h.update(EPOCH2_ADMISSION_DOMAIN);h.update(&out);out.extend(h.finalize());Ok(out)
+}
+#[cfg(test)]mod epoch2_admission_tests{
+ use super::*;
+ #[test]fn cross_slot(){
+ let d=std::path::PathBuf::from(std::env::var("R148_DIR").unwrap());
+ let cap=std::fs::read(d.join("exclusion-capsule.bin")).unwrap();let g=cap[48..80].try_into().unwrap();let t=cap[4976..5008].try_into().unwrap();let a=unhex("ab783d690847a9800e5a609e2f0011b5b21dc03af94688484a66e394be32c25e");let wa=unhex("f373ead7b1b2e03885ba567c1e334a56135970ae8255b36384a205bcc7d91424");
+ let s=std::fs::read(d.join("three-signatures.bin")).unwrap();let fp=std::fs::read(d.join("three-fingerprints.bin")).unwrap();let e=std::fs::read(d.join("exclusion-epoch2.bin")).unwrap();let pin=std::fs::read(d.join("exclusion-epoch2-head.bin")).unwrap().try_into().unwrap();
+ let roots=epoch2_inventory(&e,&cap,g,t,a,wa,&s,&fp,pin).unwrap();assert_eq!(roots.concat(),std::fs::read(d.join("exclusion-epoch2-roots.bin")).unwrap());
+ let keys=[[201;32],[202;32],[203;32]];let admins=[[101;32],[102;32],[103;32]];
+ let make=|k,ad,slot,nonce|epoch2_candidate_challenge(&e,&cap,g,t,a,wa,&s,&fp,pin,k,ad,slot,nonce);
+ let mut messages=Vec::new();for slot in 1..=3{let m=make(keys,admins,slot,[7;32]).unwrap();assert_eq!(m.len(),393);assert!(!messages.contains(&m));messages.push(m);}
+ for root in roots{for idx in 0..3{let mut k=keys;k[idx]=root;assert!(make(k,admins,idx as u8+1,[7;32]).is_err());}}
+ for idx in 0..3{let mut k=keys;k[idx]=[0;32];assert!(make(k,admins,idx as u8+1,[7;32]).is_err());let mut ad=admins;ad[idx]=[0;32];assert!(make(keys,ad,idx as u8+1,[7;32]).is_err());}
+ for (x,y) in [(0,1),(0,2),(1,2)]{let mut k=keys;k[y]=k[x];assert!(make(k,admins,1,[7;32]).is_err());let mut ad=admins;ad[y]=ad[x];assert!(make(keys,ad,1,[7;32]).is_err());}
+ for slot in [0,4,255]{assert!(make(keys,admins,slot,[7;32]).is_err());}assert!(make(keys,admins,1,[0;32]).is_err());assert_ne!(messages[0],make(keys,admins,1,[8;32]).unwrap());
+ let mut bad=pin;bad[0]^=1;assert!(epoch2_inventory(&e,&cap,g,t,a,wa,&s,&fp,bad).is_err());
+ std::fs::write(d.join("epoch2-admission-challenges.bin"),messages.concat()).unwrap();
+ }
+}
