@@ -1,0 +1,23 @@
+name: AETHER-368 Composite Checkpoint Qualification
+on:
+  push:
+    paths:
+      - 'aether/365/**'
+      - 'aether/366/**'
+      - 'aether/367/**'
+      - 'aether/368/**'
+      - '.github/workflows/aether368-composite.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  composite-custody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/368 -p 'test_*.py' -v
+      - run: echo 'Signed roots, inclusion and consistency do not prove independent custody. HOLD.'
