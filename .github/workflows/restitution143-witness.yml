@@ -1,0 +1,71 @@
+name: RESTITUTION-143 postappend receipt and witness qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution143-witness.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified intent and qualify postappend witness messages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r143"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15418331899/zip" > "$d/export/original.zip"
+          echo "5d2659d154a5782ba99ea248fddf9ef7d62efc475a300b9d33c9e810d1dd1e01  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "4dffb48a242c4e90ecd729842d7dc1596235682a"
+          export R142_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          for test in postappend_tests::portable post_witness_tests::binding; do
+            cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution143 "$test" -- --exact --nocapture | tee -a "$d/export/native.txt"
+          done
+          test "$(grep -c "1 passed; 0 failed" "$d/export/native.txt")" -eq 2
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R142_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          a=H((d/"export/original.zip").read_bytes())
+          i=(d/"transaction-intent.bin").read_bytes()
+          b=(d/"transaction-ledger.bin").read_bytes()
+          g=H(b"R141 transaction genesis")
+          seq=(1).to_bytes(8,"big")
+          assert len(i)==240 and len(b)==72
+          h=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/NONCE-LEDGER/v1\0"+g+b[:40])
+          assert b[:8]==seq and b[40:]==h and i[112:144]==h
+          body=b"R142PST1"+a+g+g+seq+H(i)+H(b)+h+H(b)
+          receipt=body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/POSTAPPEND-RECEIPT/v1\0"+body)
+          assert len(receipt)==272 and receipt==(d/"postappend-receipt.bin").read_bytes()
+          msgs=[]
+          for slot in range(1,4):
+              body=b"R143WIT1"+H(receipt)+a+g+g+seq+h+bytes([slot])+bytes([201])*32+bytes([101])*32
+              msg=body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/POSTAPPEND-WITNESS/v1\0"+body)
+              assert len(msg)==273
+              msgs.append(msg)
+          assert len(set(msgs))==3
+          bundle=b"".join(msgs)
+          assert bundle==(d/"postappend-witness.bin").read_bytes()
+          for name in ["transaction-intent.bin","transaction-ledger.bin","postappend-receipt.bin","postappend-witness.bin"]:
+              (d/"export"/name).write_bytes((d/name).read_bytes())
+          (d/"export/python-postappend.bin").write_bytes(receipt)
+          (d/"export/python-witness.bin").write_bytes(bundle)
+          (d/"export/result.json").write_text(json.dumps({"scope":"synthetic unsigned witness message qualification","receipt_bytes":272,"witness_message_bytes":273,"witness_slots":3,"reconstructed_bytes":1091,"byte_parity":True,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution143-witness
+          path: ${{ runner.temp }}/r143/export/
