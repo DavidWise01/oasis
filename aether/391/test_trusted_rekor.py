@@ -64,7 +64,11 @@ class TrustedRekor391(unittest.TestCase):
   self.receipt["target_sha256"]=sha(self.target)
   self.reject("KEY_OUTSIDE_CLAIMED_VALIDITY")
  def test_forged_signature(self):
-  self.note=self.note.replace(b"HINT",b"FAKE")
+  head,tail=self.note.decode().split("\n\n")
+  label,encoded=tail.strip().rsplit(" ",1)
+  packed=base64.b64decode(encoded)
+  mutated=packed[:4]+bytes([packed[4]^1])+packed[5:]
+  self.note=(head+"\n\n"+label+" "+b64(mutated)+"\n").encode()
   self.reject("SIGNED_NOTE_INVALID")
  def test_different_signing_key(self):
   old_note=self.note
