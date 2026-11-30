@@ -1,0 +1,21 @@
+name: AETHER-378 Reproducible External Evidence Packets
+on:
+  push:
+    paths:
+      - 'aether/378/**'
+      - '.github/workflows/aether378-evidence-packets.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence-packet-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 378 offline qualification
+        run: python3 -m unittest discover -s aether/378 -p 'test_*.py' -v
+      - name: Preserve historical HOLD
+        run: echo 'Supplied archive record identifiers and UTC claims are not authenticated external historical evidence. HOLD.'
