@@ -1,0 +1,24 @@
+name: AETHER-384 Signed Root Consistency
+on:
+  push:
+    paths:
+      - 'aether/367/**'
+      - 'aether/384/**'
+      - '.github/workflows/aether384-signed-consistency.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-consistency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 verifier
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Execute AETHER-384 regressions
+        run: python3 -m unittest discover -s aether/384 -p 'test_*.py' -v
+      - name: Preserve historical HOLD
+        run: echo 'Signed append-only succession is not independently authenticated historical root custody. HOLD.'
