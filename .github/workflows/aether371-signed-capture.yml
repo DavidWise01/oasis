@@ -1,0 +1,24 @@
+name: AETHER-371 Signed Capture Binding
+on:
+  push:
+    paths:
+      - 'aether/370/**'
+      - 'aether/371/**'
+      - '.github/workflows/aether371-signed-capture.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 verification dependency
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Run capture binding regressions
+        run: python3 -m unittest discover -s aether/371 -p 'test_*.py' -v
+      - name: Retain independent custody HOLD
+        run: echo 'Signature and captured byte matching do not establish historical provenance, trusted time, or independent control. HOLD.'
