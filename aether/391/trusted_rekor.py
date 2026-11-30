@@ -74,7 +74,18 @@ def verify_note(note_bytes,key,algorithm):
  except InvalidSignature as e:raise ValueError("SIGNED_NOTE_INVALID") from e
  return sha(note_bytes)
 def verify(target_bytes,receipt,note_bytes,claimed_observed_utc):
- need(type(receipt) is dict and set(receipt)=={"classification","tuf_client_executed","target_sha256","target_name"},"RECEIPT_SCHEMA")
+ receipt_keys={"classification","tuf_client_executed","target_sha256","target_name",
+               "bootstrap_root_sha256","target_bytes","reasons",
+               "operational_authority","physical_act_allowed","physical_qualification_percent",
+               "independent_custody_verified","trusted_timestamp_verified","historical_finality_verified",
+               "rekor_checkpoint_signature_verified"}
+ need(type(receipt) is dict and set(receipt)==receipt_keys,"RECEIPT_SCHEMA")
+ need(receipt["operational_authority"]=="HOLD" and receipt["physical_act_allowed"] is False
+      and receipt["independent_custody_verified"] is False,"RECEIPT_AUTHORITY_CHANGED")
+ need(type(receipt["target_bytes"]) is int and receipt["target_bytes"]==len(target_bytes)
+      and type(receipt["reasons"]) is list and
+      isinstance(receipt["bootstrap_root_sha256"],str) and
+      re.fullmatch("[0-9a-f]{64}",receipt["bootstrap_root_sha256"]),"RECEIPT_BINDING")
  need(receipt["classification"]=="TUF_CLIENT_VERIFIED_HOLD" and receipt["tuf_client_executed"] is True,"LIVE_TUF_REQUIRED")
  need(receipt["target_name"]=="trusted_root.json" and receipt["target_sha256"]==sha(target_bytes),"TARGET_RECEIPT_MISMATCH")
  key,key_id,algorithm=extract_key(target_bytes,"https://rekor.sigstore.dev",claimed_observed_utc)
