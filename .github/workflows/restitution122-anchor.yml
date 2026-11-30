@@ -1,0 +1,66 @@
+name: RESTITUTION-122 external anchor separation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution122-anchor.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  anchor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover original registry and qualify fixed-anchor boundary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r122"
+          mkdir "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15383147785/zip" > "$d/registry.zip"
+          echo "2cc4b64b4befd6d04754403fc799ef2a2c08c0b92d5c158e2420b4bd1a62c4a7  $d/registry.zip" | sha256sum -c -
+          unzip -q "$d/registry.zip" -d "$d/registry"
+          (cd "$d/registry" && sha256sum -c SHA256SUMS && cmp identity.bin python-identity.bin)
+          test "$(cat "$d/registry/source.txt")" = "bfa509e5b7a602cf69204f32a0e4a989d2a5b81c"
+          echo "665bf7a66f82bec1a1b90de180bf7127b49915c59406b6cac7935f89e1d61ca6  $d/registry/epoch.zip" | sha256sum -c -
+          unzip -q "$d/registry/epoch.zip" -d "$d/epoch"
+          (cd "$d/epoch" && sha256sum -c SHA256SUMS && cmp epoch.bin python-epoch.bin)
+          echo "9cdc4a53a261fc70be0b10ce35e46527e603d9b36142106308f66c6e2145aea2  $d/epoch/original.zip" | sha256sum -c -
+          unzip -q "$d/epoch/original.zip" -d "$d/original"
+          (cd "$d/original" && sha256sum -c SHA256SUMS)
+          export R121_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution120 --bin restitution121 -- --nocapture | tee "$d/native.txt"
+          python3 - <<'PY' | tee "$d/result.json"
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R121_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          old=(d/"registry/identity.bin").read_bytes()
+          new=(d/"repinned.bin").read_bytes()
+          epoch=(d/"epoch/epoch.bin").read_bytes()
+          assert len(old)==len(new)==4160
+          assert old[:32]==new[:32] and old[64:-32]==new[64:-32]
+          assert old[-32:]==bytes([128])*32 and new[-32:]==bytes([129])*32
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH-IDENTITY/v1\0"
+          for b in (old,new):
+              assert H(D+H(epoch)+(128).to_bytes(8,"big")+b[64:])==b[32:64]
+          assert old[32:64]!=new[32:64]
+          print(json.dumps({"original_highwater":old[32:64].hex(),"replacement_highwater":new[32:64].hex(),"registry_sha256":H(old).hex(),"replacement_sha256":H(new).hex(),"fixed_pin_rejects_rewrite":True,"coordinated_repin_matches_structure":True,"independent_custody":False,"settlement_enabled":False}))
+          PY
+          git rev-parse HEAD > "$d/source.txt"
+          (cd "$d" && sha256sum registry.zip repinned.bin native.txt result.json source.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution122-anchor-separation
+          path: |
+            ${{ runner.temp }}/r122/registry.zip
+            ${{ runner.temp }}/r122/repinned.bin
+            ${{ runner.temp }}/r122/native.txt
+            ${{ runner.temp }}/r122/result.json
+            ${{ runner.temp }}/r122/source.txt
+            ${{ runner.temp }}/r122/SHA256SUMS
