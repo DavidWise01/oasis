@@ -1,0 +1,87 @@
+name: RESTITUTION-145 three witness signature qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution145-three-witness.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  witnesses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover both qualified archives and verify three signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r145"
+          mkdir -p "$d/export" "$d/exclusion" "$d/witness" "$d/work"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15404246632/zip" > "$d/export/exclusion-original.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15420580896/zip" > "$d/export/witness-original.zip"
+          echo "cf42699a38ba3810d4e592e88c98f7d2e58071a279eefdafe7eef0197d888bb6  $d/export/exclusion-original.zip" | sha256sum -c -
+          echo "9f4790bb8969bfeb9f0716bc0268655b475408ce88b07679ff708247b5988eb2  $d/export/witness-original.zip" | sha256sum -c -
+          unzip -q "$d/export/exclusion-original.zip" -d "$d/exclusion"
+          unzip -q "$d/export/witness-original.zip" -d "$d/witness"
+          (cd "$d/exclusion" && sha256sum -c SHA256SUMS && cmp exclusion-capsule.bin python-capsule.bin)
+          (cd "$d/witness" && sha256sum -c SHA256SUMS && cmp postappend-receipt.bin python-postappend.bin && cmp postappend-witness.bin python-witness.bin)
+          test "$(cat "$d/exclusion/source.txt")" = "3d5aee69f3c11c59be398af9ecf6bacbfcc4b279"
+          test "$(cat "$d/witness/source.txt")" = "470488b59c89131a4309c13ca293d4bdfa2e3763"
+          cp "$d/exclusion/exclusion-capsule.bin" "$d/work/"
+          cp "$d/witness/"{transaction-intent,transaction-ledger,postappend-receipt}.bin "$d/work/"
+          export R144_DIR="$d/work"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution144 three_post_tests::constitution -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R144_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          cap=(d/"exclusion-capsule.bin").read_bytes()
+          r=(d/"postappend-receipt.bin").read_bytes()
+          i=(d/"transaction-intent.bin").read_bytes()
+          b=(d/"transaction-ledger.bin").read_bytes()
+          s=(d/"three-signatures.bin").read_bytes()
+          a=bytes.fromhex("5d2659d154a5782ba99ea248fddf9ef7d62efc475a300b9d33c9e810d1dd1e01")
+          g=H(b"R141 transaction genesis")
+          seq=(1).to_bytes(8,"big")
+          h=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/NONCE-LEDGER/v1\0"+g+b[:40])
+          assert len(b)==72 and b[:8]==seq and b[40:]==h and i[112:144]==h
+          body=b"R142PST1"+a+g+g+seq+H(i)+H(b)+h+H(b)
+          assert r==body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/POSTAPPEND-RECEIPT/v1\0"+body)
+          assert len(cap)==5040 and len(s)==324
+          excluded={cap[j:j+32] for j in range(80,368,32)}
+          excluded.update(cap[j+8:j+40] for j in range(368,4976,72))
+          assert len(excluded)==73
+          keys=[]; messages=[]
+          for idx in range(3):
+              rec=s[idx*108:(idx+1)*108]
+              key=rec[:44]; sig=rec[44:]; fp=H(key)
+              assert key[:12]==bytes.fromhex("302a300506032b6570032100")
+              assert fp not in excluded and fp not in keys
+              keys.append(fp)
+              body=b"R143WIT1"+H(r)+a+g+g+seq+h+bytes([idx+1])+fp+bytes([101+idx])*32
+              msg=body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/POSTAPPEND-WITNESS/v1\0"+body)
+              assert len(msg)==273
+              messages.append(msg)
+              (d/"key.der").write_bytes(key); (d/"sig").write_bytes(sig); (d/"msg").write_bytes(msg)
+              subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"msg"),"-sigfile",str(d/"sig")],check=True)
+          assert b"".join(keys)==(d/"three-fingerprints.bin").read_bytes()
+          assert b"".join(messages)==(d/"three-messages.bin").read_bytes()
+          out=d.parent/"export"
+          for name in ["exclusion-capsule.bin","transaction-intent.bin","transaction-ledger.bin","postappend-receipt.bin","three-signatures.bin","three-messages.bin","three-fingerprints.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"python-three-messages.bin").write_bytes(b"".join(messages))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic qualification only","signature_count":3,"message_bytes":819,"signature_bytes":324,"byte_parity":True,"synthetic_fingerprints":[k.hex() for k in keys],"historical_exclusions":73,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution145-three-witness
+          path: ${{ runner.temp }}/r145/export/
