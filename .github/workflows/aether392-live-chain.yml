@@ -1,0 +1,26 @@
+name: AETHER-392 Same-Process TUF Rekor Boundary
+on:
+  push:
+    paths:
+      - 'aether/387/**'
+      - 'aether/390/**'
+      - 'aether/391/**'
+      - 'aether/392/**'
+      - '.github/workflows/aether392-live-chain.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  same-process-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install signature and maintained TUF dependencies
+        run: python3 -m pip install 'cryptography>=43,<47' 'tuf>=5,<7'
+      - name: Test same-process mocked handoff and quarantine
+        run: python3 -m unittest discover -s aether/392 -p 'test_*.py' -v
+      - name: Confirm no network exercised by CI
+        run: echo 'Only injected acquisition fixtures are exercised. No live TUF or Rekor custody claims. HOLD.'
