@@ -1,0 +1,21 @@
+name: AETHER-379 Read-Only Retrieval Qualification
+on:
+  push:
+    paths:
+      - 'aether/379/**'
+      - '.github/workflows/aether379-retrieval.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retrieval-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify offline capture and trust-boundary tests
+        run: python3 -m unittest discover -s aether/379 -p 'test_*.py' -v
+      - name: Preserve historical HOLD
+        run: echo 'Verified bytes and HTTPS transport do not prove independently administered historical custody or time. HOLD.'
