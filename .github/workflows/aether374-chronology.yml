@@ -1,0 +1,21 @@
+name: AETHER-374 Historical Publication Ordering
+on:
+  push:
+    paths:
+      - 'aether/374/**'
+      - '.github/workflows/aether374-chronology.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chronological-custody-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run historical chronology regressions
+        run: python3 -m unittest discover -s aether/374 -p 'test_*.py' -v
+      - name: Preserve HOLD
+        run: echo 'Caller-supplied timestamps and source names do not establish independently published historical evidence. HOLD.'
