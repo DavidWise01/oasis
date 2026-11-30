@@ -1,0 +1,85 @@
+name: RESTITUTION-149 expanded admission qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution149-admission.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified epoch and verify bounded admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r149"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15436355500/zip" > "$d/export/original.zip"
+          echo "7a8cbe9edf3ad78200206496a54be7dccb1ef93ab05c7194c1671a263a78a408  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp exclusion-epoch2.bin python-epoch2.bin && cmp exclusion-epoch2-roots.bin python-roots.bin)
+          test "$(cat "$d/source.txt")" = "4f0a911a214d6fb3daeadd6f11bc4945f9de36de"
+          export R148_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution148 epoch2_admission_tests::cross_slot -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R148_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          cap=(d/"exclusion-capsule.bin").read_bytes()
+          epoch=(d/"exclusion-epoch2.bin").read_bytes()
+          pin=(d/"exclusion-epoch2-head.bin").read_bytes()
+          fp=(d/"three-fingerprints.bin").read_bytes()
+          sig=(d/"three-signatures.bin").read_bytes()
+          wa=bytes.fromhex("f373ead7b1b2e03885ba567c1e334a56135970ae8255b36384a205bcc7d91424")
+          assert len(cap)==5040 and len(epoch)==280 and len(fp)==96 and len(sig)==324
+          roots=[cap[j:j+32] for j in range(80,368,32)]
+          head=cap[48:80]
+          for idx,j in enumerate(range(368,4976,72),10):
+              f=cap[j:j+72]
+              assert int.from_bytes(f[:8],"big")==idx
+              head=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-SUCCESSION/v1\0"+head+f[:40])
+              assert head==f[40:]
+              roots.append(f[8:40])
+          assert head==cap[4976:5008] and len(set(roots))==73
+          for idx in range(3):
+              k=H(sig[idx*108:idx*108+44])
+              assert k==fp[idx*32:(idx+1)*32] and k not in roots
+              roots.append(k)
+          assert len(set(roots))==76 and bytes(32) not in roots
+          assert b"".join(roots)==(d/"exclusion-epoch2-roots.bin").read_bytes()
+          body=b"R146EP02"+H(cap)+head+wa+H(sig)+(73).to_bytes(8,"big")+(76).to_bytes(8,"big")+fp
+          assert pin==H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXCLUSION-EPOCH2/v1\0"+body)
+          assert epoch==body+pin
+          keys=[bytes([k])*32 for k in [201,202,203]]
+          admins=[bytes([k])*32 for k in [101,102,103]]
+          assert len(set(keys))==len(set(admins))==3 and not set(keys).intersection(roots)
+          msgs=[]
+          for slot in range(1,4):
+              body=b"R148ADM1"+pin+H(epoch)+H(cap)+wa+b"".join(keys)+b"".join(admins)+bytes([slot])+bytes([7])*32
+              msg=body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH2-ADMISSION/v1\0"+body)
+              assert len(msg)==393
+              msgs.append(msg)
+          assert len(set(msgs))==3
+          bundle=b"".join(msgs)
+          assert len(bundle)==1179 and bundle==(d/"epoch2-admission-challenges.bin").read_bytes()
+          for name in ["exclusion-capsule.bin","exclusion-epoch2.bin","exclusion-epoch2-head.bin","exclusion-epoch2-roots.bin","three-signatures.bin","three-fingerprints.bin","epoch2-admission-challenges.bin"]:
+              (d/"export"/name).write_bytes((d/name).read_bytes())
+          (d/"export/python-admission.bin").write_bytes(bundle)
+          (d/"export/result.json").write_text(json.dumps({"scope":"synthetic unsigned admission qualification","exclusions":76,"cross_slot_rejections":228,"challenge_bytes":393,"challenge_count":3,"byte_parity":True,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution149-admission
+          path: ${{ runner.temp }}/r149/export/
