@@ -1,0 +1,24 @@
+name: AETHER-388 Rekor Pinned Note Signatures
+on:
+  push:
+    paths:
+      - 'aether/387/**'
+      - 'aether/388/**'
+      - '.github/workflows/aether388-pinned-note.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pinned-signature-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install cryptography verification dependency
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Qualify signed-note verification against pinned keys
+        run: python3 -m unittest discover -s aether/388 -p 'test_*.py' -v
+      - name: Maintain historical and TUF HOLD
+        run: echo 'Pinned key signature validation is not TUF verified or independent historical custody. HOLD.'
