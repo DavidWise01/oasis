@@ -1,0 +1,23 @@
+name: AETHER-389 Bounded Offline TUF Chain
+on:
+  push:
+    paths:
+      - 'aether/389/**'
+      - '.github/workflows/aether389-tuf-chain.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-tuf-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install cryptography dependency
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Verify pinned top-level metadata and adversarial HOLD
+        run: python3 -m unittest discover -s aether/389 -p 'test_*.py' -v
+      - name: Maintain historic custody HOLD
+        run: echo 'Valid top-level signatures under supplied bootstrap root do not prove independent pin custody or trusted time. HOLD.'
