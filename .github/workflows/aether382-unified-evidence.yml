@@ -1,0 +1,25 @@
+name: AETHER-382 Signed Capture Composition
+on:
+  push:
+    paths:
+      - 'aether/380/**'
+      - 'aether/381/**'
+      - 'aether/382/**'
+      - '.github/workflows/aether382-unified-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-capture-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 verification
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Execute phase 382 integration regressions
+        run: python3 -m unittest discover -s aether/382 -p 'test_*.py' -v
+      - name: Preserve historical authority HOLD
+        run: echo 'Verified capture bytes + signed inclusion + caller-provided publication pin are NOT independent historical custody. HOLD.'
