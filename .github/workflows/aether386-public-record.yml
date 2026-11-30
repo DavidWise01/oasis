@@ -1,0 +1,21 @@
+name: AETHER-386 Public Record Reproducibility
+on:
+  push:
+    paths:
+      - 'aether/386/**'
+      - '.github/workflows/aether386-public-record.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-record-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run offline exact-byte acquisition regressions
+        run: python3 -m unittest discover -s aether/386 -p 'test_*.py' -v
+      - name: Preserve independent custody HOLD
+        run: echo 'Public source labels, caller-supplied pins and timestamps do not establish historical custody. HOLD.'
