@@ -1,0 +1,25 @@
+name: AETHER-385 External Historical Anchor Admission
+on:
+  push:
+    paths:
+      - 'aether/367/**'
+      - 'aether/384/**'
+      - 'aether/385/**'
+      - '.github/workflows/aether385-external-anchor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  external-anchor-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install signature verification dependency
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Execute AETHER-385 adversarial regressions
+        run: python3 -m unittest discover -s aether/385 -p 'test_*.py' -v
+      - name: Retain independent custody HOLD
+        run: echo 'The supplied external pin, capture metadata and timestamps do not independently authenticate a historical root. HOLD.'
