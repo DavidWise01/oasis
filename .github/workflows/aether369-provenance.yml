@@ -1,0 +1,21 @@
+name: AETHER-369 Provenance Evidence Qualification
+on:
+  push:
+    paths:
+      - 'aether/369/**'
+      - '.github/workflows/aether369-provenance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provenance-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute bounded provenance regressions
+        run: python3 -m unittest discover -s aether/369 -p 'test_*.py' -v
+      - name: Require permanent hold
+        run: echo 'Caller supplied exports and timestamps do not establish independent historical custody. HOLD.'
