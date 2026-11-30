@@ -1,0 +1,21 @@
+name: AETHER-381 Public Checkpoint Acquisition Boundary
+on:
+  push:
+    paths:
+      - 'aether/381/**'
+      - '.github/workflows/aether381-public-checkpoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-checkpoint-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute isolated, offline verification suite
+        run: python3 -m unittest discover -s aether/381 -p 'test_*.py' -v
+      - name: Maintain independent custody HOLD
+        run: echo 'HTTPS capture and matching caller-provided publication claims are not historical root custody or trusted time. HOLD.'
