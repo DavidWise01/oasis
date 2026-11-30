@@ -1,0 +1,21 @@
+name: AETHER-387 Rekor Public Checkpoint Qualification
+on:
+  push:
+    paths:
+      - 'aether/387/**'
+      - '.github/workflows/aether387-rekor-public-checkpoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checkpoint-structural-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run adversarial Rekor v1 parser qualification offline
+        run: python3 -m unittest discover -s aether/387 -p 'test_*.py' -v
+      - name: Preserve historical trust HOLD
+        run: echo 'Signed note structure is NOT verification under an independently distributed trust key. HOLD.'
