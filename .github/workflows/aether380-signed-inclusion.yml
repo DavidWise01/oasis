@@ -1,0 +1,23 @@
+name: AETHER-380 Signed Transparency Inclusion
+on:
+  push:
+    paths:
+      - 'aether/380/**'
+      - '.github/workflows/aether380-signed-inclusion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-inclusion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 dependency
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Verify signed inclusion and fail-closed HOLD
+        run: python3 -m unittest discover -s aether/380 -p 'test_*.py' -v
+      - name: Preserve historical root boundary
+        run: echo 'A signed Merkle inclusion root is not an independently time-stamped external historical anchor. HOLD.'
