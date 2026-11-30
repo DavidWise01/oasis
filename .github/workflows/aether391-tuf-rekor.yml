@@ -1,0 +1,25 @@
+name: AETHER-391 TUF-to-Rekor Checkpoint Binding
+on:
+  push:
+    paths:
+      - 'aether/387/**'
+      - 'aether/390/**'
+      - 'aether/391/**'
+      - '.github/workflows/aether391-tuf-rekor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tuf-rekor-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install signature verification
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Run TUF receipt and Rekor checkpoint binding tests
+        run: python3 -m unittest discover -s aether/391 -p 'test_*.py' -v
+      - name: Preserve custody and historic time HOLD
+        run: echo 'A claimed TUF execution receipt plus valid Rekor signature does not authenticate historical custody. HOLD.'
