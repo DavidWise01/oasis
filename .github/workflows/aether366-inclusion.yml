@@ -1,0 +1,20 @@
+name: AETHER-366 Pinned Inclusion Qualification
+on:
+  push:
+    paths:
+      - 'aether/366/**'
+      - '.github/workflows/aether366-inclusion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-inclusion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/366 -p 'test_*.py' -v
+      - run: echo 'Caller-controlled checkpoint, pins, and observer exports are not historical external custody. HOLD.'
