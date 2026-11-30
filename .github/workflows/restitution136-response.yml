@@ -1,0 +1,63 @@
+name: RESTITUTION-136 custody challenge and response qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution136-response.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  response:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified exclusion capsule and verify signed response
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r136"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15404246632/zip" > "$d/export/original.zip"
+          echo "cf42699a38ba3810d4e592e88c98f7d2e58071a279eefdafe7eef0197d888bb6  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp exclusion-capsule.bin python-capsule.bin)
+          test "$(cat "$d/source.txt")" = "3d5aee69f3c11c59be398af9ecf6bacbfcc4b279"
+          export R135_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution136 -- --nocapture | tee "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,os,json,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R135_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          cap=(d/"exclusion-capsule.bin").read_bytes()
+          archive=H((d/"original.zip").read_bytes())
+          assert archive.hex()=="ab783d690847a9800e5a609e2f0011b5b21dc03af94688484a66e394be32c25e"
+          domain=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXTERNAL-CHALLENGE/v1\0"
+          def challenge(key):
+              body=b"R135CHL1"+H(cap)+cap[48:80]+cap[4976:5008]+archive+key+bytes([101])*32+bytes([1])+bytes([77])*32
+              return body+H(domain+body)
+          c=challenge(bytes([201])*32)
+          assert len(c)==265 and c==(d/"challenge.bin").read_bytes()
+          receipt=(d/"response-receipt.bin").read_bytes()
+          assert len(receipt)==108
+          ch=challenge(H(receipt[:44]))
+          assert ch==(d/"response-challenge.bin").read_bytes()
+          (d/"key.der").write_bytes(receipt[:44])
+          (d/"sig").write_bytes(receipt[44:])
+          (d/"msg").write_bytes(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXTERNAL-RESPONSE/v1\0"+ch)
+          subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"msg"),"-sigfile",str(d/"sig")],check=True)
+          for name in ["challenge.bin","response-challenge.bin","response-receipt.bin"]:
+              (d/"export"/name).write_bytes((d/name).read_bytes())
+          (d/"export/result.json").write_text(json.dumps({"scope":"synthetic qualification only","challenge_bytes":265,"receipt_bytes":108,"challenge_parity":True,"signature_verified":True,"synthetic_response_fingerprint":H(receipt[:44]).hex(),"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution136-response
+          path: ${{ runner.temp }}/r136/export/
