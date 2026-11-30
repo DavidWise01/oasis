@@ -1,0 +1,57 @@
+{
+  "schema": "restitution122-anchor-separation/v1",
+  "watermark": ".dlw",
+  "scope": "synthetic identity recovery qualification; no economic authority",
+  "historical_archive": {
+    "run": 46429633610,
+    "artifact": 15383147785,
+    "sha256": "2cc4b64b4befd6d04754403fc799ef2a2c08c0b92d5c158e2420b4bd1a62c4a7"
+  },
+  "anchor_domain": "OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXTERNAL-ANCHOR/v1",
+  "required_bindings": [
+    "epoch_record_sha256",
+    "canonical_registry_sha256",
+    "registry_terminal_highwater",
+    "identity_count",
+    "historical_archive_sha256",
+    "witness_slot"
+  ],
+  "witness_slots": [
+    {
+      "slot": 1,
+      "public_key_fingerprint": null,
+      "independent_anchor_receipt": null,
+      "custody_verified": false,
+      "status": "UNPROVISIONED_HOLD"
+    },
+    {
+      "slot": 2,
+      "public_key_fingerprint": null,
+      "independent_anchor_receipt": null,
+      "custody_verified": false,
+      "status": "UNPROVISIONED_HOLD"
+    },
+    {
+      "slot": 3,
+      "public_key_fingerprint": null,
+      "independent_anchor_receipt": null,
+      "custody_verified": false,
+      "status": "UNPROVISIONED_HOLD"
+    }
+  ],
+  "policy": {
+    "required_witnesses": 3,
+    "distinct_keys_required": true,
+    "distinct_administrative_custody_required": true,
+    "external_receipt_required": true,
+    "local_repository_not_independent": true,
+    "repinning_requires_independent_review": true,
+    "automatic_promotion": false,
+    "settlement_enabled": false
+  },
+  "qualification": {
+    "workflow_commit": "608c2fc699ade91b95a45dcfe8a852758a9c2cb3",
+    "execution_verified": false
+  },
+  "phase_vii": "HOLD"
+}
