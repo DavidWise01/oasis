@@ -1,0 +1,69 @@
+name: RESTITUTION-141 persistent intent qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution141-intent.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  intent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified response and qualify intent transaction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r141"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15414624577/zip" > "$d/export/original.zip"
+          echo "dc9e781087bac1c7c394d2b9886b55dc9d91e0944a09cac2e461ebf111cbcde5  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "6598e2ca1cc2457808f28d9bcaa0ef5ed49d8bc1"
+          export R140_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          for test in intent_tests::intent transaction_tests::integrated; do
+            cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution141 "$test" -- --exact --nocapture | tee -a "$d/export/native.txt"
+          done
+          test "$(grep -c "1 passed; 0 failed" "$d/export/native.txt")" -eq 2
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R140_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          ch=(d/"response-challenge.bin").read_bytes()
+          receipt=(d/"response-receipt.bin").read_bytes()
+          assert len(ch)==265 and len(receipt)==108 and H(receipt[:44])==ch[136:168]
+          (d/"verify-key.der").write_bytes(receipt[:44])
+          (d/"verify-sig").write_bytes(receipt[44:])
+          (d/"verify-msg").write_bytes(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXTERNAL-RESPONSE/v1\0"+ch)
+          subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"verify-key.der"),"-rawin","-in",str(d/"verify-msg"),"-sigfile",str(d/"verify-sig")],check=True)
+          for label,ip,fp in [(b"R140 intent genesis","nonce-intent.bin","intended-frame.bin"),(b"R141 transaction genesis","transaction-intent.bin","transaction-ledger.bin")]:
+              g=H(label)
+              seq=(1).to_bytes(8,"big")
+              nonce=ch[201:233]
+              head=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/NONCE-LEDGER/v1\0"+g+seq+nonce)
+              frame=seq+nonce+head
+              body=b"R140INT1"+g+g+seq+nonce+head+H(ch)+H(receipt)
+              intent=body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/NONCE-INTENT/v1\0"+body)
+              assert len(intent)==240 and intent==(d/ip).read_bytes()
+              assert len(frame)==72 and frame==(d/fp).read_bytes()
+              (d/"export"/ip).write_bytes(intent)
+              (d/"export"/fp).write_bytes(frame)
+          assert (d/"transaction-head.bin").read_bytes()==head
+          for name in ["response-challenge.bin","response-receipt.bin","transaction-head.bin"]:
+              (d/"export"/name).write_bytes((d/name).read_bytes())
+          (d/"export/result.json").write_text(json.dumps({"scope":"synthetic qualification only","intent_bytes":240,"frame_bytes":72,"byte_parity":True,"decision":"INTENT_COMPLETE_UNANCHORED_HOLD","independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution141-intent
+          path: ${{ runner.temp }}/r141/export/
