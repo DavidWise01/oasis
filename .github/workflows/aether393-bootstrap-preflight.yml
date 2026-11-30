@@ -1,0 +1,23 @@
+name: AETHER-393 Historical Sigstore Root Preflight
+on:
+  push:
+    paths:
+      - 'aether/393/**'
+      - '.github/workflows/aether393-bootstrap-preflight.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observed-root-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise root provenance and fail-closed tests
+        run: python3 -m unittest discover -s aether/393 -p 'test_*.py' -v
+      - name: Preflight exact observed Sigstore source
+        run: python3 aether/393/bootstrap_preflight.py
+      - name: Preserve historical trust boundary
+        run: echo 'A GitHub root-history object is a real candidate, not authenticated independent bootstrap custody. HOLD.'
