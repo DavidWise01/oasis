@@ -1,0 +1,78 @@
+name: RESTITUTION-124 portable historical anchor receipts
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution124-anchor-receipts.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  receipts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify signed anchors against original and repinned registries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r124"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15384719713/zip" > "$d/anchor.zip"
+          echo "11dde5d2eef7a02e8b9fff951d2374dfa97f9aa008c8da5f1b828e67a979d99f  $d/anchor.zip" | sha256sum -c -
+          unzip -q "$d/anchor.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          echo "2cc4b64b4befd6d04754403fc799ef2a2c08c0b92d5c158e2420b4bd1a62c4a7  $d/registry.zip" | sha256sum -c -
+          unzip -q "$d/registry.zip" -d "$d/registry"
+          (cd "$d/registry" && sha256sum -c SHA256SUMS && cmp identity.bin python-identity.bin)
+          echo "665bf7a66f82bec1a1b90de180bf7127b49915c59406b6cac7935f89e1d61ca6  $d/registry/epoch.zip" | sha256sum -c -
+          unzip -q "$d/registry/epoch.zip" -d "$d/epoch"
+          (cd "$d/epoch" && sha256sum -c SHA256SUMS && cmp epoch.bin python-epoch.bin)
+          export R123_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution123 -- --nocapture | tee "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R123_DIR"])
+          out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          epoch=(d/"epoch/epoch.bin").read_bytes()
+          registry=(d/"registry/identity.bin").read_bytes()
+          changed=(d/"repinned.bin").read_bytes()
+          roots=(d/"anchor-roots.bin").read_bytes()
+          receipts=(d/"anchor-receipts.bin").read_bytes()
+          archive=H((d/"registry.zip").read_bytes())
+          assert (len(epoch),len(registry),len(roots),len(receipts))==(248,4160,96,324)
+          assert len({roots[i:i+32] for i in range(0,96,32)})==3
+          domain=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EXTERNAL-ANCHOR/v1\0"
+          for i in range(3):
+              key=receipts[i*108:i*108+44]
+              sig=receipts[i*108+44:i*108+108]
+              root=roots[i*32:i*32+32]
+              assert H(key)==root
+              (d/"key.der").write_bytes(key)
+              (d/"signature").write_bytes(sig)
+              for reg,expected in [(registry,True),(changed,False)]:
+                  msg=domain+H(epoch)+H(reg)+reg[32:64]+(128).to_bytes(8,"big")+archive+bytes([i+1])+root
+                  assert len(msg)==len(domain)+169
+                  (d/"message").write_bytes(msg)
+                  p=subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"message"),"-sigfile",str(d/"signature")],capture_output=True)
+                  assert (p.returncode==0)==expected
+          body=b"R124ANC1"+archive+epoch+registry+roots+receipts
+          bundle=body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/ANCHOR-BUNDLE/v1\0"+body)
+          assert len(bundle)==4900
+          (out/"synthetic-anchor-bundle.bin").write_bytes(bundle)
+          (out/"result.json").write_text(json.dumps({"schema":"restitution124/v1","scope":"synthetic test only","bundle_bytes":len(bundle),"bundle_sha256":H(bundle).hex(),"original_signature_checks":3,"repinned_signature_rejections":3,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          for name in ["anchor-roots.bin","anchor-receipts.bin","anchor.zip"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution124-synthetic-anchor-evidence
+          path: ${{ runner.temp }}/r124/export/
