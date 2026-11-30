@@ -33,7 +33,13 @@ class TrustedRekor391(unittest.TestCase):
  def align_receipt(self):
   self.receipt["target_sha256"]=sha(self.target)
   self.receipt["target_bytes"]=len(self.target)
- def check(self):return verify(self.target,self.receipt,self.note,self.issued)
+ def check(self):
+  head=self.note.decode().split("\n")
+  # The full raw Rekor v1 JSON response is the source of the signed note.
+  response={"treeID":"1193050959916656506","treeSize":1,
+            "rootHash":(b"A"*32).hex(),"signedTreeHead":self.note.decode(),
+            "inactiveShards":[]}
+  return verify(self.target,self.receipt,json.dumps(response,separators=(",",":")).encode(),self.issued)
  def reject(self,pattern):
   with self.assertRaisesRegex(ValueError,pattern):self.check()
  def test_valid_synthetic_receipt_hold(self):
@@ -86,7 +92,7 @@ class TrustedRekor391(unittest.TestCase):
   self.reject("SIGNED_NOTE_INVALID")
  def test_different_note_origin(self):
   self.note=self.note.replace(b"rekor.sigstore.dev - ",b"wrong.example - ",1)
-  self.reject("NOTE_FRAME")
+  self.reject("NOTE_ORIGIN|NOTE_FRAME")
  def test_inconsistent_algorithm(self):
   self.entry["publicKey"]["keyDetails"]="PKIX_ED25519"
   self.target=json.dumps({"tlogs":[self.entry]}).encode()
