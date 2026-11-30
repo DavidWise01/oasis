@@ -1,0 +1,21 @@
+name: AETHER-367 Compact Merkle Consistency
+on:
+  push:
+    paths:
+      - 'aether/367/**'
+      - '.github/workflows/aether367-consistency.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compact-consistency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run bounded consistency regressions
+        run: python3 -m unittest discover -s aether/367 -p 'test_*.py' -v
+      - name: Retain evidence boundary
+        run: echo 'Compact consistency passes do not prove independent pin custody. HOLD.'
