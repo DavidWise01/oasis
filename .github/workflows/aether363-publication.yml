@@ -1,0 +1,20 @@
+name: AETHER-363 Publication Export Qualification
+on:
+  push:
+    paths:
+      - 'aether/363/**'
+      - '.github/workflows/aether363-publication.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-publication:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'cryptography>=43,<47'
+      - run: python3 -m unittest discover -s aether/363 -p 'test_*.py' -v
+      - run: echo 'Offline capture agreement does not establish authenticated external custody or trusted publication time. HOLD.'
