@@ -1,0 +1,76 @@
+name: RESTITUTION-151 epoch bound persistent response qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution151-persistent-epoch2.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  persistence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified admission and verify persistent response
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r151"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15436162685/zip" > "$d/export/original.zip"
+          echo "91609d652b8492c29bbf7ca6fb3cffc78ff9662db7fbb6a854d502497f9384aa  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp epoch2-admission-challenges.bin python-admission.bin)
+          test "$(cat "$d/source.txt")" = "6437e2a3296bbbf3566ebd05b5b3422c27e9da2a"
+          export R150_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          for test in epoch2_response_tests::signed_response epoch2_persistence_tests::integrate; do
+            cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution151 "$test" -- --exact --nocapture | tee -a "$d/export/native.txt"
+          done
+          test "$(grep -c "1 passed; 0 failed" "$d/export/native.txt")" -eq 2
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R150_DIR"])
+          H=lambda b:hashlib.sha256(b).digest()
+          ch=(d/"epoch2-response-challenge.bin").read_bytes()
+          r=(d/"epoch2-response-receipt.bin").read_bytes()
+          epoch=(d/"exclusion-epoch2.bin").read_bytes()
+          cap=(d/"exclusion-capsule.bin").read_bytes()
+          pin=(d/"exclusion-epoch2-head.bin").read_bytes()
+          roots=(d/"exclusion-epoch2-roots.bin").read_bytes()
+          assert len(ch)==393 and len(r)==108 and len(roots)==2432
+          fp=H(r[:44])
+          assert r[:12]==bytes.fromhex("302a300506032b6570032100")
+          assert fp not in [roots[j:j+32] for j in range(0,len(roots),32)]
+          nonce=bytes([17])*32
+          wa=bytes.fromhex("f373ead7b1b2e03885ba567c1e334a56135970ae8255b36384a205bcc7d91424")
+          body=b"R148ADM1"+pin+H(epoch)+H(cap)+wa+fp+bytes([202])*32+bytes([203])*32+b"".join(bytes([j])*32 for j in [101,102,103])+bytes([1])+nonce
+          assert ch==body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH2-ADMISSION/v1\0"+body)
+          msg=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/EPOCH2-RESPONSE/v1\0"+ch
+          (d/"key.der").write_bytes(r[:44]);(d/"sig").write_bytes(r[44:]);(d/"msg").write_bytes(msg)
+          subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"msg"),"-sigfile",str(d/"sig")],check=True)
+          g=H(b"R151 epoch2 nonce genesis")
+          seq=(1).to_bytes(8,"big")
+          h=H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/NONCE-LEDGER/v1\0"+g+seq+nonce)
+          frame=seq+nonce+h
+          body=b"R140INT1"+g+g+seq+nonce+h+H(ch)+H(r)
+          intent=body+H(b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/NONCE-INTENT/v1\0"+body)
+          assert len(intent)==240 and intent==(d/"epoch2-nonce-intent.bin").read_bytes()
+          assert len(frame)==72 and frame==(d/"epoch2-nonce-ledger.bin").read_bytes()
+          assert h==(d/"epoch2-nonce-head.bin").read_bytes()
+          for name in ["epoch2-response-challenge.bin","epoch2-response-receipt.bin","epoch2-nonce-intent.bin","epoch2-nonce-ledger.bin","epoch2-nonce-head.bin"]:
+              (d/"export"/name).write_bytes((d/name).read_bytes())
+          (d/"export/response-signing-message.bin").write_bytes(msg)
+          (d/"export/result.json").write_text(json.dumps({"scope":"synthetic epoch2 response qualification","challenge_bytes":393,"receipt_bytes":108,"intent_bytes":240,"frame_bytes":72,"byte_parity":True,"synthetic_fingerprint":fp.hex(),"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution151-persistent-epoch2
+          path: ${{ runner.temp }}/r151/export/
