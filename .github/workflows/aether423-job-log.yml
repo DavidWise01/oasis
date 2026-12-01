@@ -1,0 +1,61 @@
+name: AETHER-423 Original Failed Job Log Acquisition
+on:
+  push:
+    paths:
+      - 'aether/423/**'
+      - '.github/workflows/aether423-job-log.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Optional exact AETHER-420 matrix run ID'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify-job-log:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 16 tested bounded-log regressions
+        run: python3 -m unittest discover -s aether/423 -p 'test_*.py' -v
+      - name: Acquire real AETHER-420 evidence and AETHER-422 first-failure receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          mkdir -p aether423-results
+          python3 - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/421')
+          sys.path.insert(0,'aether/422')
+          import matrix_evidence,first_failure
+          run_id=os.environ.get('SOURCE_RUN_ID') or None
+          if run_id is not None and (not run_id.isascii() or not run_id.isdecimal()):
+              raise SystemExit('Invalid run ID')
+          matrix=matrix_evidence.assess(int(run_id) if run_id else None)
+          triage=first_failure.assess(matrix)
+          for name,record in [('matrix',matrix),('triage',triage)]:
+              Path('aether423-results/'+name+'.json').write_text(
+                  json.dumps(record,sort_keys=True,separators=(',',':'))+'\n')
+              print(name,record['classification'])
+          PY
+      - name: Acquire bounded exact job log and bind to failed step
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/423/job_log.py --triage aether423-results/triage.json --out aether423-results/job-log.json
+      - name: Always preserve all available HOLD receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether423-failed-job-log-hold
+          path: aether423-results/
+          if-no-files-found: warn
+      - name: Preserve historical custody and physical HOLD
+        if: always()
+        run: echo 'A bounded GitHub job log does not reproduce a cryptographic failure or certify historical root custody. HOLD.'
