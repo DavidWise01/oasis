@@ -1,0 +1,49 @@
+name: AETHER-414 Upstream Run and Artifact Admission
+on:
+  push:
+    paths:
+      - 'aether/414/**'
+      - '.github/workflows/aether414-upstream-admission.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run upstream run and artifact adversarial tests
+        run: python3 -m unittest discover -s aether/414 -p 'test_*.py' -v
+      - name: Acquire actual AETHER-413 boundary report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether414-output
+          python3 - <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,"aether/413")
+          from http_artifact_triage import assess
+          result=assess()
+          Path("aether414-output/boundary.json").write_text(
+            json.dumps(result,sort_keys=True,separators=(",",":"))+"\n")
+          print("AETHER-413 boundary:",result["classification"])
+          PY
+      - name: Recheck independently against AETHER-411 run and artifact
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/414/upstream_run_admission.py --boundary aether414-output/boundary.json --out aether414-output/upstream.json
+      - name: Always retain unknown, quarantined and admitted HOLD receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether414-upstream-hold
+          path: aether414-output/
+          if-no-files-found: warn
+      - name: Preserve independent historical HOLD
+        if: always()
+        run: echo 'Run and artifact metadata are still GitHub-controlled; no historical custody or trusted time. HOLD.'
