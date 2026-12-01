@@ -1,0 +1,54 @@
+name: AETHER-439 Bounded Step Reproduction and Pinned Replay
+on:
+  push:
+    paths:
+      - 'aether/439/**'
+      - '.github/workflows/aether439-step-reproduction.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pinned-step-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 16 exact committed adversarial tests
+        run: python3 -m unittest discover -s aether/439 -p 'test_*.py' -v
+      - name: Replay immutable AETHER-434 test source with exact blob checks
+        run: |
+          mkdir -p aether439-output
+          python3 - <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/439')
+          import step_reproduction as q
+          evidence=q.replay('.')
+          outcome={**q.HOLD,'schema':'AETHER-439/pinned-local-replay-v1',
+                   'local':evidence,
+                   'hosted_step_log_classification':'ORIGINAL_STEP_MARKERS_UNOBSERVED_HOLD',
+                   'original_434_step_isolation_verified':False,
+                   'algorithmic_cause_verified':False}
+          if evidence.get('classification')=='FROZEN_434_LOCAL_REPLAY_OBSERVED_HOLD':
+              outcome['local_suite_exit_code']=evidence['exit_code']
+              outcome['local_suite_failure_identifiers']=evidence['failure_identifiers']
+          Path('aether439-output/replay.json').write_text(
+              json.dumps(outcome,sort_keys=True,separators=(',',':'))+'\n')
+          print(evidence['classification'])
+          print(outcome['hosted_step_log_classification'])
+          if evidence.get('classification')!='FROZEN_434_LOCAL_REPLAY_OBSERVED_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Retain bounded replay and unobserved original-step boundary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether439-pinned-step-reproduction-hold
+          path: aether439-output/
+          if-no-files-found: warn
+      - name: Preserve immutable root authority
+        if: always()
+        run: echo 'Uninstrumented historical logs cannot establish exact step-isolated bytes. HOLD.'
