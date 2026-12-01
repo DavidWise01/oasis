@@ -1,0 +1,110 @@
+name: RESTITUTION-180 terminal checkpoint qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution180-terminal-checkpoint.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  terminal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned succession history and qualify terminal checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r180"
+          mkdir "$d" "$d/export" "$d/r176"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15502782473/zip" > "$d/export/original.zip"
+          echo "a782dc0f20e466bd506829f77cb10628cf9f070df14e3fa0a7c8bb754d7eec61  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp anchor-succession.bin python-succession.bin && cmp anchor-succession-head.bin python-succession-head.bin)
+          test "$(cat "$d/source.txt")" = "0e4c0e23da9f7ffa9bb6a0fe4471a5001b25e541"
+          echo "10505d06d84255af7619960aa3797d4e6c3b543dc5b92a4c606fe83cedbdf8bc  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r176"
+          (cd "$d/r176" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r176/source.txt")" = "7721b7444f599917d041cdb8ad077467009d525b"
+          cmp "$d/recon-original-anchor.bin" "$d/r176/recon-original-anchor.bin"
+          cmp "$d/recon-original-anchor-pin.bin" "$d/r176/recon-original-anchor-pin.bin"
+          export R179_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution179 terminal_checkpoint_tests::terminal -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R179_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          qualified=H((out/"original.zip").read_bytes())
+          artifact=H((d/"original.zip").read_bytes())
+          anchor=(d/"recon-original-anchor.bin").read_bytes()
+          trusted=(d/"recon-original-anchor-pin.bin").read_bytes()
+          assert len(anchor)==288 and H(anchor)==trusted
+          assert anchor[:8]==b"R175ANC1" and anchor[256:]==H(D+b"RECONCILIATION-ANCHOR/v1\0"+anchor[:256])
+          assert anchor[232:256]==U(73)+U(66)+U(144)
+          prior=trusted;history=b"";seen={trusted}
+          for n in range(1,65):
+              obs=H(U(n));assert obs not in seen and obs!=bytes(32)
+              body=b"R177SUC1"+prior+artifact+U(66+n)+obs
+              frame=body+H(D+b"ANCHOR-SUCCESSION/v1\0"+body)
+              history+=frame;prior=H(frame);seen.add(obs)
+          assert len(history)==9216 and history==(d/"anchor-succession.bin").read_bytes()
+          assert prior==(d/"anchor-succession-head.bin").read_bytes()
+          def checkpoint(hist,head,qualification):
+              if len(hist)!=9216 or head==bytes(32) or qualification==bytes(32):return None
+              parent=trusted;last=66;used={trusted}
+              for offset in range(0,len(hist),144):
+                  f=hist[offset:offset+144];tick=int.from_bytes(f[72:80],"big");obs=f[80:112]
+                  if f[:8]!=b"R177SUC1" or f[8:40]!=parent or f[40:72]!=artifact or tick<=last or obs==bytes(32) or obs in used or f[112:]!=H(D+b"ANCHOR-SUCCESSION/v1\0"+f[:112]):return None
+                  parent=H(f);last=tick;used.add(obs)
+              if parent!=head:return None
+              body=b"R179CHK1"+trusted+artifact+qualification+H(hist)+head+U(64)+U(last)+U(len(hist))
+              return body+H(D+b"ANCHOR-TERMINAL/v1\0"+body)
+          c=checkpoint(history,prior,qualified)
+          assert c is not None and len(c)==224 and c[176:184]==U(130)
+          pin=H(c)
+          assert c==(d/"terminal-anchor-checkpoint.bin").read_bytes()
+          assert pin==(d/"terminal-anchor-checkpoint-pin.bin").read_bytes()
+          def verify(candidate,external):
+              return len(candidate)==224 and external!=bytes(32) and H(candidate)==external and candidate==c
+          assert verify(c,pin)
+          rejects=0
+          for n in range(224):
+              x=c[:n]+bytes([c[n]^1])+c[n+1:]
+              assert not verify(x,pin);assert not verify(c[:n],pin);rejects+=2
+          for n in range(32):
+              x=pin[:n]+bytes([pin[n]^1])+pin[n+1:]
+              assert not verify(c,x);rejects+=1
+          for n in range(len(history)):
+              x=history[:n]+bytes([history[n]^1])+history[n+1:]
+              assert checkpoint(x,prior,qualified) is None;rejects+=1
+          assert checkpoint(history[:9072],prior,qualified) is None
+          assert checkpoint(history,bytes(32),qualified) is None
+          assert checkpoint(history,prior,bytes(32)) is None
+          assert not verify(c,bytes(32))
+          forged=bytes([c[0]^1])+c[1:]
+          assert not verify(forged,H(forged))
+          rejects+=5
+          assert rejects==9701
+          rebuilt=history+c+pin
+          assert len(rebuilt)==9472
+          (out/"python-terminal-evidence.bin").write_bytes(rebuilt)
+          for name in ["recon-original-anchor.bin","recon-original-anchor-pin.bin","anchor-succession.bin","anchor-succession-head.bin","terminal-anchor-checkpoint.bin","terminal-anchor-checkpoint-pin.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic exhausted anchor succession terminal checkpoint","frames":64,"history_bytes":9216,"checkpoint_bytes":224,"external_pin_bytes":32,"reconstructed_bytes":9472,"terminal_logical_tick":130,"native_rejection_targets":9701,"independent_rejections":rejects,"byte_parity":True,"independent_custody":False,"persistent_writes_qualified":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution180-terminal-checkpoint
+          path: ${{ runner.temp }}/r180/export/
