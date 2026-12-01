@@ -1,0 +1,102 @@
+name: RESTITUTION-166 read only interruption qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution166-interruption.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  interruption:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned evidence and qualify read only classification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r166"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15489983070/zip" > "$d/export/original.zip"
+          echo "2825fe82f1d83a87e81dd1ea42a2da75100e786a563755be684a6bcbf3c67428  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp bound-successor-ledger.bin python-ledger.bin)
+          test "$(cat "$d/source.txt")" = "25e31ac399f5ca2dd295114cb57cfdf339329d8c"
+          export R165_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution165 successor_interruption_tests::classify -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          python3 - <<'PY'
+          import hashlib,json,os,collections
+          from pathlib import Path
+          d=Path(os.environ["R165_DIR"]);out=d/"export"
+          H=lambda x:hashlib.sha256(x).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          old=(d/"capacity-ledger.bin").read_bytes()
+          ledger=(d/"bound-successor-ledger.bin").read_bytes()
+          intent=(d/"rebound-successor-intent.bin").read_bytes()
+          before=ledger[:72];frame=ledger[72:]
+          g=H(b"R154 shared capacity genesis");head=g;used=set()
+          assert len(old)==4608 and len(ledger)==144 and len(intent)==272
+          for n in range(1,65):
+              f=old[(n-1)*72:n*72];seq=n.to_bytes(8,"big");nonce=f[8:40]
+              assert f[:8]==seq and nonce!=bytes(32) and nonce not in used
+              head=H(D+b"NONCE-LEDGER/v1\0"+head+seq+nonce)
+              assert f[40:]==head
+              used.add(nonce)
+          assert head==(d/"capacity-head.bin").read_bytes()
+          archive=bytes.fromhex("4cd2978384015b2aebc2d2ed3ed0a58b115a4591ef24d551580fe20a9d237421")
+          genesis=H(D+b"NONCE-EPOCH2/v1\0"+archive+g+head+H(old)+(64).to_bytes(8,"big")+(128).to_bytes(8,"big"))
+          head=genesis
+          for n,f in [(65,before),(66,frame)]:
+              seq=n.to_bytes(8,"big");nonce=f[8:40]
+              assert f[:8]==seq and nonce!=bytes(32) and nonce not in used
+              head=H(D+b"NONCE-LEDGER/v1\0"+head+seq+nonce)
+              assert f[40:]==head
+              used.add(nonce)
+          pin=before[40:]
+          assert pin==(d/"bound-successor-head.bin").read_bytes() and head==(d/"rebound-head.bin").read_bytes()
+          ch=(d/"rebound-challenge.bin").read_bytes();r=(d/"rebound-response.bin").read_bytes();sig=(d/"rebound-signature.bin").read_bytes()
+          body=b"R161INT1"+genesis+pin+frame+H(ch)+H(r)+H(sig)
+          assert intent==body+H(D+b"SUCCESSOR-INTENT/v1\0"+body)
+          assert (d/"python-intents.bin").read_bytes()==(d/"bound-successor-intent.bin").read_bytes()+intent
+          def classify(b,i):
+              if len(i)!=272 or i!=intent:return "INTENT_UNTRUSTED_HOLD"
+              if not b.startswith(before):return "SUCCESSOR_ANCESTRY_HOLD"
+              tail=b[len(before):]
+              if not tail:return "SUCCESSOR_PREAPPEND_HOLD"
+              if tail==frame:return "SUCCESSOR_COMPLETE_UNANCHORED_HOLD"
+              if len(tail)<72 and frame.startswith(tail):return "SUCCESSOR_PARTIAL_APPEND_HOLD"
+              return "SUCCESSOR_INCONSISTENT_APPEND_HOLD"
+          rows=[]
+          def check(name,b,i,want):
+              actual=classify(b,i);assert actual==want
+              rows.append({"case":name,"observed_sha256":H(b).hex(),"intent_sha256":H(i).hex(),"classification":actual})
+          def flip(b,n):return b[:n]+bytes([b[n]^1])+b[n+1:]
+          check("preappend",before,intent,"SUCCESSOR_PREAPPEND_HOLD")
+          for n in range(1,72):check(f"partial-{n}",ledger[:72+n],intent,"SUCCESSOR_PARTIAL_APPEND_HOLD")
+          check("complete",ledger,intent,"SUCCESSOR_COMPLETE_UNANCHORED_HOLD")
+          for n in range(272):check(f"intent-mutation-{n}",ledger,flip(intent,n),"INTENT_UNTRUSTED_HOLD")
+          for n in range(272):check(f"intent-truncation-{n}",ledger,intent[:n],"INTENT_UNTRUSTED_HOLD")
+          for n in range(144):check(f"ledger-mutation-{n}",flip(ledger,n),intent,"SUCCESSOR_ANCESTRY_HOLD" if n<72 else "SUCCESSOR_INCONSISTENT_APPEND_HOLD")
+          for n in range(72):check(f"ancestry-truncation-{n}",ledger[:n],intent,"SUCCESSOR_ANCESTRY_HOLD")
+          check("excess",ledger+b"\0",intent,"SUCCESSOR_INCONSISTENT_APPEND_HOLD")
+          assert len(rows)==834
+          assert old==(d/"capacity-ledger.bin").read_bytes() and ledger==(d/"bound-successor-ledger.bin").read_bytes() and intent==(d/"rebound-successor-intent.bin").read_bytes()
+          for name in ["capacity-ledger.bin","capacity-head.bin","bound-successor-ledger.bin","bound-successor-head.bin","rebound-successor-intent.bin","rebound-head.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"classification.jsonl").write_text("".join(json.dumps(x,sort_keys=True)+"\n" for x in rows))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic read-only interruption qualification","classification_cases":834,"adverse_states":832,"partial_positions":71,"counts":dict(collections.Counter(x["classification"] for x in rows)),"evidence_mutation_bytes":0,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt *.json *.jsonl > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution166-interruption
+          path: ${{ runner.temp }}/r166/export/
