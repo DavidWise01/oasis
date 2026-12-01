@@ -1,0 +1,74 @@
+name: RESTITUTION-160 authenticated successor temporal binding
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution160-temporal-binding.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  binding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified archive and qualify bound successor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r160"
+          mkdir "$d" "$d/export" "$d/admission"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15440526866/zip" > "$d/export/original.zip"
+          echo "4cd2978384015b2aebc2d2ed3ed0a58b115a4591ef24d551580fe20a9d237421  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "240aa346680aeb96956c29af7ee266078f039eea"
+          echo "91609d652b8492c29bbf7ca6fb3cffc78ff9662db7fbb6a854d502497f9384aa  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/admission"
+          (cd "$d/admission" && sha256sum -c SHA256SUMS)
+          cp "$d/admission/exclusion-capsule.bin" "$d/"
+          export R159_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          for test in authenticated_successor_tests::admission successor_binding_tests::binding; do
+            cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution160 "$test" -- --exact --nocapture | tee -a "$d/export/native.txt"
+          done
+          test "$(grep -c "1 passed; 0 failed" "$d/export/native.txt")" -eq 2
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R159_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          old=(d/"capacity-ledger.bin").read_bytes()
+          op=(d/"capacity-head.bin").read_bytes()
+          archive=H((out/"original.zip").read_bytes())
+          g=H(b"R154 shared capacity genesis")
+          genesis=H(D+b"NONCE-EPOCH2/v1\0"+archive+g+op+H(old)+(64).to_bytes(8,"big")+(128).to_bytes(8,"big"))
+          seq=(65).to_bytes(8,"big")
+          f=seq+bytes([65])*32+H(D+b"NONCE-LEDGER/v1\0"+genesis+seq+bytes([65])*32)
+          assert f==(d/"authenticated-successor-proposal.bin").read_bytes()
+          ch=(d/"bound-challenge.bin").read_bytes()
+          r=(d/"bound-response.bin").read_bytes()
+          sig=(d/"bound-signature.bin").read_bytes()
+          assert len(ch)==265 and len(r)==108 and len(sig)==64
+          assert ch[136:168]==H(r[:44]) and ch[201:233]==bytes([66])*32
+          msg=D+b"SUCCESSOR-SIGN/v1\0"+genesis+genesis+seq+bytes([1])+H(ch)+bytes([66])*32
+          assert msg==(d/"bound-message.bin").read_bytes()
+          for message,signature in [(D+b"EXTERNAL-RESPONSE/v1\0"+ch,r[44:]),(msg,sig)]:
+              (d/"key.der").write_bytes(r[:44]);(d/"sig").write_bytes(signature);(d/"msg").write_bytes(message)
+              subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"msg"),"-sigfile",str(d/"sig")],check=True)
+          frame=seq+bytes([66])*32+H(D+b"NONCE-LEDGER/v1\0"+genesis+seq+bytes([66])*32)
+          assert frame==(d/"bound-frame.bin").read_bytes()
+          for name in ["authenticated-successor-proposal.bin","bound-challenge.bin","bound-response.bin","bound-message.bin","bound-signature.bin","bound-frame.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic observation-only temporal binding","native_suites":2,"binding_signature_mutation_targets":64,"stale_binding_rejection_targets":1,"independent_signature_checks":2,"frame_parity":True,"persistent_successor_consumptions":0,"independent_custody":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution160-temporal-binding
+          path: ${{ runner.temp }}/r160/export/
