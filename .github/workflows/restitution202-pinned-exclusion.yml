@@ -1,0 +1,132 @@
+name: RESTITUTION-202 authenticated exclusion qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution202-pinned-exclusion.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exclusion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned admission evidence and reconstruct identity commitments
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r202"
+          mkdir "$d" "$d/export" "$d/r198"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15544924516/zip" > "$d/export/original.zip"
+          echo "ef40da1314fe151756b87328904ca024e257132fc2a3882cb6a3d6c453721211  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "e0c16fee7758b451786454c0f9fd6dc12029546d"
+          echo "f427a64469d59475928ec137a68bdc3aaed6aa3076d6ccd390b473c365afa6a0  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r198"
+          (cd "$d/r198" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r198/source.txt")" = "60ada5824c03f7ef2ebfcb064e8e983909b2b5ee"
+          for n in dual-corpus-anchor.bin dual-corpus-anchor-pin.bin dual-witness-keys.bin dual-witness-admins.bin dual-witness-nonces.bin dual-reconciliation-receipts.bin; do cmp "$d/$n" "$d/r198/$n"; done
+          export R201_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution201 pinned_corpus_admission_tests::replacement -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R201_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          q=H((out/"original.zip").read_bytes())
+          anchor=read("dual-corpus-anchor.bin");ap=read("dual-corpus-anchor-pin.bin")
+          assert len(anchor)==352 and H(anchor)==ap and anchor[:8]==b"R197ANC1"
+          assert anchor[320:]==H(D+b"DUAL-CORPUS-ANCHOR/v1\0"+anchor[:320])
+          assert anchor[296:320]==b"".join(x.to_bytes(8,"big") for x in (243,101331,194))
+          corpus=read("dual-reconciliation-receipts.bin")
+          assert len(corpus)==101331 and H(corpus)==anchor[72:104]
+          def family(name):
+              b=read(name);assert len(b)==96
+              f=[b[i:i+32] for i in range(0,96,32)]
+              assert len(set(f))==3 and bytes(32) not in f
+              return f
+          ok,oa,on=[family("dual-witness-"+n+".bin") for n in ("keys","admins","nonces")]
+          k,a,n=[family("dual-candidate-"+x+".bin") for x in ("keys","admins","nonces")]
+          signed=read("dual-candidate-signed.bin");old_signed=read("dual-witness-signed.bin")
+          assert len(signed)==len(old_signed)==324
+          assert [H(old_signed[i*108:i*108+44]) for i in range(3)]==ok
+          assert [H(signed[i*108:i*108+44]) for i in range(3)]==k
+          def exclusion(q,ok,oa,on):
+              return H(D+b"AUTHENTICATED-EXCLUSION/v1\0"+ap+q+b"".join(ok+oa+on))
+          def candidate(q,e,k,a,n,s):
+              return H(D+b"PINNED-CANDIDATE/v1\0"+ap+q+e+b"".join(k+a+n)+H(s))
+          ep=exclusion(q,ok,oa,on);cp=candidate(q,ep,k,a,n,signed)
+          replacement=[bytes([i])*32 for i in (231,232,233)]
+          rep=exclusion(q,replacement,oa,on);rcp=candidate(q,rep,k,a,n,signed)
+          for name,value in [("dual-exclusion-pin.bin",ep),("dual-candidate-identity-pin.bin",cp),("dual-replacement-exclusion-pin.bin",rep),("dual-replacement-candidate-pin.bin",rcp)]:
+              assert read(name)==value
+          msgs=[D+b"DUAL-CORPUS-ADMISSION/v1\0"+ap+anchor+b"".join(k+a+n)+bytes([i+1]) for i in range(3)]
+          assert b"".join(msgs)==read("dual-candidate-messages.bin")
+          assert b"".join(msgs)+signed==read("python-signed-admission-evidence.bin")
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              t=Path(tmp)
+              def verify_signature(key,msg,sig):
+                  if len(key)!=44 or key[:12]!=bytes.fromhex("302a300506032b6570032100") or len(sig)!=64:return False
+                  (t/"key").write_bytes(key);(t/"msg").write_bytes(msg);(t/"sig").write_bytes(sig)
+                  return subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(t/"key"),"-rawin","-in",str(t/"msg"),"-sigfile",str(t/"sig")],capture_output=True).returncode==0
+              c=read("dual-terminal-checkpoint.bin");pin=read("dual-terminal-checkpoint-pin.bin")
+              assert H(c)==pin
+              original_q=bytes.fromhex("b6a146c8f96878757500d4a40c9eef4bc178a6fb9233d8da19bcd77cd85a09a5")
+              for i in range(3):
+                  m=D+b"DUAL-TERMINAL-WITNESS/v1\0"+pin+original_q+c+b"".join(ok+oa+on)+bytes([i+1])
+                  assert verify_signature(old_signed[i*108:i*108+44],m,old_signed[i*108+44:(i+1)*108])
+              def verify(q,e,p,ok,oa,on,k,a,n,s):
+                  if bytes(32) in (q,e,p) or exclusion(q,ok,oa,on)!=e or candidate(q,e,k,a,n,s)!=p or len(s)!=324:return False
+                  for old,new in ((ok,k),(oa,a),(on,n)):
+                      if len(set(old))!=3 or len(set(new))!=3 or bytes(32) in old or bytes(32) in new or set(old)&set(new):return False
+                  for i in range(3):
+                      key=s[i*108:i*108+44];sig=s[i*108+44:(i+1)*108]
+                      m=D+b"DUAL-CORPUS-ADMISSION/v1\0"+ap+anchor+b"".join(k+a+n)+bytes([i+1])
+                      if H(key)!=k[i] or not verify_signature(key,m,sig):return False
+                  return True
+              base=[q,ep,cp,ok,oa,on,k,a,n,signed]
+              assert verify(*base)
+              rejects=0
+              def flip(b,i):return b[:i]+bytes([b[i]^1])+b[i+1:]
+              for field in range(3):
+                  for i in range(32):
+                      x=base.copy();x[field]=flip(x[field],i)
+                      assert not verify(*x);rejects+=1
+              for field in range(3,9):
+                  for i in range(3):
+                      for j in range(32):
+                          x=base.copy();f=x[field].copy();f[i]=flip(f[i],j);x[field]=f
+                          assert not verify(*x);rejects+=1
+              for i in range(324):
+                  x=base.copy();x[-1]=flip(signed,i);assert not verify(*x)
+                  x[-1]=signed[:i];assert not verify(*x);rejects+=2
+              assert not verify(q,ep,cp,replacement,oa,on,k,a,n,signed)
+              assert not verify(q,rep,cp,replacement,oa,on,k,a,n,signed)
+              assert not verify(q,ep,rcp,replacement,oa,on,k,a,n,signed)
+              assert not verify(bytes(32),ep,cp,ok,oa,on,k,a,n,signed)
+              rejects+=4
+              assert verify(q,rep,rcp,replacement,oa,on,k,a,n,signed)
+          assert rejects==1324
+          evidence=ep+cp+rep+rcp
+          assert len(evidence)==128
+          (out/"python-pinned-exclusion-evidence.bin").write_bytes(evidence)
+          for name in ["dual-corpus-anchor.bin","dual-corpus-anchor-pin.bin","dual-witness-keys.bin","dual-witness-admins.bin","dual-witness-nonces.bin","dual-witness-signed.bin","dual-terminal-checkpoint.bin","dual-terminal-checkpoint-pin.bin","dual-candidate-keys.bin","dual-candidate-admins.bin","dual-candidate-nonces.bin","dual-candidate-signed.bin","dual-candidate-messages.bin","dual-reconciliation-receipts.bin","dual-exclusion-pin.bin","dual-candidate-identity-pin.bin","dual-replacement-exclusion-pin.bin","dual-replacement-candidate-pin.bin"]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic pinned exclusion and coordinated repinning qualification","native_rejection_targets":1324,"independent_rejections":rejects,"combined_rejection_targets":2648,"commitment_parity_bytes":128,"original_signatures_verified":3,"candidate_signatures_verified":3,"original_consistency":True,"single_pin_replacement_rejected":True,"both_pins_replaced_consistency":True,"independent_custody":False,"settlement_enabled":False,"authority":"HOLD"},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution202-pinned-exclusion
+          path: ${{ runner.temp }}/r202/export/
