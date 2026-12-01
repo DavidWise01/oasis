@@ -1,0 +1,140 @@
+name: RESTITUTION-200 signed corpus admission qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution200-signed-admission.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned corpus anchor and qualify signed candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r200"
+          mkdir "$d" "$d/export" "$d/r196"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15542029173/zip" > "$d/export/original.zip"
+          echo "f427a64469d59475928ec137a68bdc3aaed6aa3076d6ccd390b473c365afa6a0  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "60ada5824c03f7ef2ebfcb064e8e983909b2b5ee"
+          echo "464ff8d0923d0826349e0f0849eca66d87b9c0c41546cbaf2ca30f0bb98d37ef  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r196"
+          (cd "$d/r196" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r196/source.txt")" = "8a01f82dd3a09d3d1dc18ec4666b9c7725f858b7"
+          for n in dual-reconciliation-receipts.bin dual-witness-keys.bin dual-witness-admins.bin dual-witness-nonces.bin dual-witness-signed.bin; do cmp "$d/$n" "$d/r196/$n"; done
+          export R199_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution199 signed_corpus_admission_tests::candidates -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R199_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          corpus=read("dual-reconciliation-receipts.bin")
+          assert len(corpus)==101331
+          source=H((d/"r196/original.zip").read_bytes())
+          assert source==read("dual-reconciliation-source.bin")
+          qualified=H(read("original.zip"))
+          pin=read("dual-terminal-checkpoint-pin.bin")
+          c=read("dual-terminal-checkpoint.bin")
+          assert H(c)==pin and len(c)==344
+          q=bytes.fromhex("b6a146c8f96878757500d4a40c9eef4bc178a6fb9233d8da19bcd77cd85a09a5")
+          old_signed=read("dual-witness-signed.bin")
+          assert len(old_signed)==324
+          old_keys=[H(old_signed[i*108:i*108+44]) for i in range(3)]
+          old_admins=[bytes([i])*32 for i in (101,102,103)]
+          old_nonces=[bytes([i])*32 for i in (195,196,197)]
+          for family,name in [(old_keys,"dual-witness-keys.bin"),(old_admins,"dual-witness-admins.bin"),(old_nonces,"dual-witness-nonces.bin")]:
+              assert len(set(family))==3 and bytes(32) not in family
+              assert b"".join(family)==read(name)
+          identity=H(D+b"DUAL-WITNESS-IDENTITY/v1\0"+pin+q+b"".join(old_keys+old_admins))
+          assert identity==read("dual-witness-identity-pin.bin")
+          fb=b"R189CON1"+identity+identity+U(1)+b"".join(old_nonces)+H(old_signed)
+          frame=fb+H(D+b"DUAL-WITNESS-CONSUME/v1\0"+fb)
+          ib=b"R191INT1"+identity+identity+H(b"")+U(0)+frame+H(old_signed)
+          intent=ib+H(D+b"DUAL-WITNESS-INTENT/v1\0"+ib);trusted=H(intent)
+          assert frame==read("dual-transaction-registry.bin") and intent==read("dual-transaction-intent.bin")
+          assert trusted==read("dual-interruption-intent-pin.bin")
+          cp=H(corpus);assert cp==read("dual-reconciliation-corpus-pin.bin")
+          corrupt=bytes([frame[0]^1])+frame[1:];forged=bytes([intent[0]^1])+intent[1:]
+          observations=[(frame[:n],intent,4 if n==0 else 6 if n==240 else 5) for n in range(241)]+[(corrupt,intent,3),(frame,forged,1)]
+          rebuilt=[]
+          for o,i,code in observations:
+              b=b"R195REC1"+source+pin+q+identity+identity+trusted+H(b"")+H(o)+H(i)+H(old_signed)+H(frame)+U(0)+U(len(o))+U(len(i))+bytes([code])
+              rebuilt.append(b+H(D+b"DUAL-RECONCILIATION/v1\0"+b))
+          assert b"".join(rebuilt)==corpus and len(set(rebuilt))==243
+          body=b"R197ANC1"+source+qualified+cp+pin+q+identity+trusted+H(frame)+H(old_signed)+U(243)+U(101331)+U(194)
+          anchor=body+H(D+b"DUAL-CORPUS-ANCHOR/v1\0"+body);ap=H(anchor)
+          assert len(anchor)==352 and anchor==read("dual-corpus-anchor.bin") and ap==read("dual-corpus-anchor-pin.bin")
+          signed=read("dual-candidate-signed.bin");assert len(signed)==324
+          keys=[H(signed[i*108:i*108+44]) for i in range(3)]
+          admins=[bytes([i])*32 for i in (111,112,113)]
+          nonces=[bytes([i])*32 for i in (211,212,213)]
+          for family,name in [(keys,"dual-candidate-keys.bin"),(admins,"dual-candidate-admins.bin"),(nonces,"dual-candidate-nonces.bin")]:
+              assert len(set(family))==3 and bytes(32) not in family
+              assert b"".join(family)==read(name)
+          def message(k,a,n,i,p=ap):
+              return D+b"DUAL-CORPUS-ADMISSION/v1\0"+p+anchor+b"".join(k+a+n)+bytes([i+1])
+          msgs=[message(keys,admins,nonces,i) for i in range(3)]
+          assert all(len(m)==735 for m in msgs)
+          assert b"".join(msgs)==read("dual-candidate-messages.bin")
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              t=Path(tmp)
+              def verify_signature(key,sig,msg):
+                  if len(key)!=44 or key[:12]!=bytes.fromhex("302a300506032b6570032100") or len(sig)!=64:return False
+                  (t/"key").write_bytes(key);(t/"msg").write_bytes(msg);(t/"sig").write_bytes(sig)
+                  return subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(t/"key"),"-rawin","-in",str(t/"msg"),"-sigfile",str(t/"sig")],capture_output=True).returncode==0
+              for i in range(3):
+                  m=D+b"DUAL-TERMINAL-WITNESS/v1\0"+pin+q+c+b"".join(old_keys+old_admins+old_nonces)+bytes([i+1])
+                  assert verify_signature(old_signed[i*108:i*108+44],old_signed[i*108+44:(i+1)*108],m)
+              def verify(k,a,n,s,p=ap):
+                  if p!=ap or len(s)!=324:return False
+                  if any(len(set(new))!=3 or bytes(32) in new or set(old)&set(new) for old,new in [(old_keys,k),(old_admins,a),(old_nonces,n)]):return False
+                  for i in range(3):
+                      key=s[i*108:i*108+44];sig=s[i*108+44:(i+1)*108]
+                      if H(key)!=k[i] or not verify_signature(key,sig,message(k,a,n,i,p)):return False
+                  return True
+              assert verify(keys,admins,nonces,signed)
+              rejects=0
+              for i in range(324):
+                  x=signed[:i]+bytes([signed[i]^1])+signed[i+1:]
+                  assert not verify(keys,admins,nonces,x)
+                  assert not verify(keys,admins,nonces,signed[:i]);rejects+=2
+              for i in range(3):
+                  for j in range(3):
+                      if i!=j:
+                          x=signed[:i*108]+signed[j*108:(j+1)*108]+signed[(i+1)*108:]
+                          y=signed[:i*108+44]+signed[j*108+44:(j+1)*108]+signed[(i+1)*108:]
+                          assert not verify(keys,admins,nonces,x) and not verify(keys,admins,nonces,y);rejects+=2
+                      k=keys.copy();k[i]=old_keys[j];assert not verify(k,admins,nonces,signed)
+                      a=admins.copy();a[i]=old_admins[j];assert not verify(keys,a,nonces,signed)
+                      n=nonces.copy();n[i]=old_nonces[j];assert not verify(keys,admins,n,signed);rejects+=3
+              assert not verify(keys,admins,nonces,signed,bytes([ap[0]^1])+ap[1:]);rejects+=1
+          assert rejects==688
+          evidence=b"".join(msgs)+signed
+          assert len(evidence)==2529
+          (out/"python-signed-admission-evidence.bin").write_bytes(evidence)
+          for name in ["dual-terminal-checkpoint.bin","dual-terminal-checkpoint-pin.bin","dual-witness-signed.bin","dual-witness-keys.bin","dual-witness-admins.bin","dual-witness-nonces.bin","dual-witness-identity-pin.bin","dual-transaction-intent.bin","dual-transaction-registry.bin","dual-interruption-intent-pin.bin","dual-reconciliation-receipts.bin","dual-reconciliation-corpus-pin.bin","dual-reconciliation-source.bin","dual-corpus-anchor.bin","dual-corpus-anchor-pin.bin","dual-candidate-signed.bin","dual-candidate-messages.bin","dual-candidate-keys.bin","dual-candidate-admins.bin","dual-candidate-nonces.bin"]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic signed corpus candidate admission","receipts":243,"corpus_bytes":101331,"candidate_signatures_verified":3,"original_signatures_verified":3,"admission_message_bytes":735,"reconstructed_candidate_evidence_bytes":2529,"native_rejection_targets":688,"independent_rejections":rejects,"combined_rejection_targets":1376,"inherited_exclusions":9,"message_parity":True,"independent_custody":False,"repair_authorized":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution200-signed-admission
+          path: ${{ runner.temp }}/r200/export/
