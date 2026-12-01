@@ -1,0 +1,26 @@
+name: AETHER-397 Sigstore Published TUF Signature Chain
+on:
+  push:
+    paths:
+      - 'aether/393/evidence/sigstore-root-history-10.json'
+      - 'aether/397/**'
+      - '.github/workflows/aether397-published-tuf.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-metadata-signatures-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install verification primitives
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Verify captured real published TUF metadata
+        run: python3 aether/397/verify_published_tuf.py
+      - name: Execute real-metadata adversarial tests
+        run: python3 -m unittest discover -s aether/397 -p 'test_*.py' -v
+      - name: Assert initial root custody is not independently established
+        run: echo 'Crypto-valid published chain is conditional on independently held v10 bootstrap; historical time remains HOLD.'
