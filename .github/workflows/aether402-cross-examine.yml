@@ -1,0 +1,46 @@
+name: AETHER-402 Cross-Examine Original Actions Execution
+on:
+  push:
+    paths:
+      - 'aether/402/**'
+      - '.github/workflows/aether402-cross-examine.yml'
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: 'AETHER-400 workflow run ID; leave blank for unknown/HOLD'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  cross-examine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run artifact-original-run adversarial regression suite
+        run: python3 -m unittest discover -s aether/402 -p 'test_*.py' -v
+      - name: Fetch source artifact and independently check exact original run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          if [ -n "$SOURCE_RUN_ID" ]; then
+            case "$SOURCE_RUN_ID" in *[!0-9]*) echo 'Invalid source run ID'; exit 2 ;; esac
+            python3 aether/402/cross_examine.py --source-run-id "$SOURCE_RUN_ID" --output aether402-output/crosscheck.json
+          else
+            python3 aether/402/cross_examine.py --output aether402-output/crosscheck.json
+          fi
+      - name: Preserve report even if qualification did not establish a run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether402-cross-examination-hold
+          path: aether402-output/crosscheck.json
+          if-no-files-found: warn
+      - name: Preserve unqualified historical custody
+        if: always()
+        run: echo 'GitHub artifact and job cross-consistency are not independent historic custody or trusted timestamps. HOLD.'
