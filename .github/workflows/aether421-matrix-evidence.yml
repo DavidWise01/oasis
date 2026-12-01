@@ -1,0 +1,46 @@
+name: AETHER-421 Matrix Job and Artifact Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/421/**'
+      - '.github/workflows/aether421-matrix-evidence.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Known AETHER-420 Actions run ID (blank means exact-commit discovery)'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 18 locally qualified adversarial tests
+        run: python3 -m unittest discover -s aether/421 -p 'test_*.py' -v
+      - name: Read real AETHER-420 job and artifact evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [ -n "$SOURCE_RUN_ID" ]; then
+            case "$SOURCE_RUN_ID" in *[!0-9]*) echo 'Invalid run ID'; exit 2 ;; esac
+            python3 aether/421/matrix_evidence.py --run-id "$SOURCE_RUN_ID" --out aether421-output/matrix.json
+          else
+            python3 aether/421/matrix_evidence.py --out aether421-output/matrix.json
+          fi
+      - name: Preserve all thirteen per-phase classifications even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether421-matrix-reconciliation-hold
+          path: aether421-output/matrix.json
+          if-no-files-found: warn
+      - name: Preserve historical and physical HOLD
+        if: always()
+        run: echo 'GitHub hosted tests are not independent historical root custody or trusted time. HOLD.'
