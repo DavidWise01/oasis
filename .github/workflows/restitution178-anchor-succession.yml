@@ -1,0 +1,102 @@
+name: RESTITUTION-178 monotonic anchor succession qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution178-anchor-succession.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  succession:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified anchors and reconstruct successor history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r178"
+          mkdir "$d" "$d/export" "$d/r174"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15499938379/zip" > "$d/export/original.zip"
+          echo "10505d06d84255af7619960aa3797d4e6c3b543dc5b92a4c606fe83cedbdf8bc  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "7721b7444f599917d041cdb8ad077467009d525b"
+          echo "b322c8f7867d47ad2c6ab0c65ff249c3bd736a358334fdb17258509e60243f3d  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r174"
+          (cd "$d/r174" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r174/source.txt")" = "ad27a1ce2447cb18cafbbd36f1e4459fd9fdfb65"
+          cmp "$d/reconciliation-receipts.bin" "$d/r174/reconciliation-receipts.bin"
+          export R177_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution177 anchor_succession_tests::monotonic -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R177_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          artifact=H((out/"original.zip").read_bytes())
+          anchor=(d/"recon-original-anchor.bin").read_bytes()
+          trusted=(d/"recon-original-anchor-pin.bin").read_bytes()
+          replacement=(d/"recon-replacement-anchor.bin").read_bytes()
+          rp=(d/"recon-replacement-anchor-pin.bin").read_bytes()
+          assert len(anchor)==len(replacement)==288 and H(anchor)==trusted and H(replacement)==rp and trusted!=rp
+          assert (d/"python-anchors.bin").read_bytes()==anchor+trusted+replacement+rp
+          assert anchor[:8]==b"R175ANC1" and anchor[256:]==H(D+b"RECONCILIATION-ANCHOR/v1\0"+anchor[:256])
+          assert anchor[8:40]==H((d/"original.zip").read_bytes())
+          assert anchor[232:256]==U(73)+U(66)+U(144)
+          prior=trusted;history=b"";seen={trusted};rows=[]
+          for n in range(1,65):
+              tick=66+n;obs=H(U(n))
+              assert obs not in seen and obs!=bytes(32)
+              body=b"R177SUC1"+prior+artifact+U(tick)+obs
+              frame=body+H(D+b"ANCHOR-SUCCESSION/v1\0"+body)
+              assert len(frame)==144
+              prior=H(frame);history+=frame;seen.add(obs)
+              rows.append({"sequence":n,"logical_tick":tick,"observation":obs.hex(),"head":prior.hex()})
+          assert len(history)==9216 and history==(d/"anchor-succession.bin").read_bytes()
+          assert prior==(d/"anchor-succession-head.bin").read_bytes()
+          assert len(seen)==65 and rows[-1]["logical_tick"]==130
+          def propose(hist,expected_head,expected_count,obs,tick):
+              if expected_count>64 or len(hist)!=144*expected_count:return False
+              head=trusted if not hist else H(hist[-144:])
+              if head!=expected_head:return False
+              parent=trusted;last=66;used={trusted}
+              for n in range(expected_count):
+                  f=hist[n*144:(n+1)*144];t=int.from_bytes(f[72:80],"big");o=f[80:112]
+                  if f[:8]!=b"R177SUC1" or f[8:40]!=parent or f[40:72]!=artifact or t<=last or o==bytes(32) or o in used or f[112:]!=H(D+b"ANCHOR-SUCCESSION/v1\0"+f[:112]):return False
+                  parent=H(f);last=t;used.add(o)
+              return expected_count<64 and tick>last and obs!=bytes(32) and obs not in used
+          partial=history[:63*144];ph=H(partial[-144:]);fresh=H(b"fresh")
+          assert propose(partial,ph,63,fresh,130)
+          assert not propose(history,prior,64,fresh,131)
+          assert not propose(partial,prior,64,fresh,131)
+          assert not propose(partial,prior,63,fresh,131)
+          for t in [0,65,66,129]:assert not propose(partial,ph,63,fresh,t)
+          for n in range(1,64):assert not propose(partial,ph,63,H(U(n)),130)
+          for n in range(len(partial)):
+              mutated=partial[:n]+bytes([partial[n]^1])+partial[n+1:]
+              assert not propose(mutated,ph,63,fresh,130)
+          assert H(replacement)!=trusted
+          assert not propose(b"",trusted,0,bytes(32),67)
+          for name in ["recon-original-anchor.bin","recon-original-anchor-pin.bin","recon-replacement-anchor.bin","recon-replacement-anchor-pin.bin","anchor-succession.bin","anchor-succession-head.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"python-succession.bin").write_bytes(history)
+          (out/"python-succession-head.bin").write_bytes(prior)
+          (out/"succession-index.jsonl").write_text("".join(json.dumps(x,sort_keys=True)+"\n" for x in rows))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic observation-only monotonic anchor succession","frames":64,"frame_bytes":144,"history_bytes":9216,"terminal_head_bytes":32,"initial_logical_tick":66,"terminal_logical_tick":130,"native_rejection_targets":9144,"independent_rejection_targets":9144,"byte_parity":True,"persistent_writes_qualified":False,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt *.json *.jsonl > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution178-anchor-succession
+          path: ${{ runner.temp }}/r178/export/
