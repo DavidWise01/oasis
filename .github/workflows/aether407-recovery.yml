@@ -1,0 +1,34 @@
+name: AETHER-407 Registration-to-Log Recovery
+on:
+  push:
+    paths:
+      - 'aether/407/**'
+      - '.github/workflows/aether407-recovery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test fail-closed registration to log handoff
+        run: python3 -m unittest discover -s aether/407 -p 'test_*.py' -v
+      - name: Probe registered workflow and exact hosted diagnostic job
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/407/recover_execution.py --output aether407-results/recovery.json
+      - name: Archive HOLD and unknown classification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether407-recovery-hold
+          path: aether407-results/recovery.json
+          if-no-files-found: warn
+      - name: Preserve independent historical HOLD
+        if: always()
+        run: echo 'GitHub workflow registration and full job logs are not independent historical provenance. HOLD.'
