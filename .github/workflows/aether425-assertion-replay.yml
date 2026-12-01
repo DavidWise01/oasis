@@ -1,0 +1,75 @@
+name: AETHER-425 Dual Assertion Replay Qualification
+on:
+  push:
+    paths:
+      - 'aether/425/**'
+      - '.github/workflows/aether425-assertion-replay.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Optional exact AETHER-420 matrix run ID'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-assertion-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run eighteen locally qualified assertion regression tests
+        run: python3 -m unittest discover -s aether/425 -p 'test_*.py' -v
+      - name: Acquire original evidence and execute pinned test replay
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          mkdir -p aether425-results
+          python3 - <<'PY'
+          import importlib.util,json,os,sys
+          from pathlib import Path
+          for number in ('421','422','423','425'):
+              sys.path.insert(0,'aether/'+number)
+          import matrix_evidence,first_failure,job_log,assertion_match
+          proposed=os.getenv('SOURCE_RUN_ID') or None
+          if proposed is not None and (not proposed.isascii() or not proposed.isdecimal()):
+              raise SystemExit('Invalid source run ID')
+          matrix=matrix_evidence.assess(int(proposed) if proposed else None)
+          triage=first_failure.assess(matrix)
+          log_receipt=job_log.assess(triage)
+          if log_receipt.get('classification')=='COMPLETE_BOUNDED_FAILED_JOB_LOG_OBSERVED_HOLD':
+              spec=importlib.util.spec_from_file_location('frozen_418','aether/418/historical_regression.py')
+              frozen=importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(frozen)
+              phase=log_receipt['phase']
+              # Re-fetch original complete log and require exact SHA and length.
+              original=job_log.fetch(job_log.API+'/jobs/'+str(log_receipt['source_job_id'])+'/logs')
+              result=assertion_match.assess(log_receipt,original,Path('.'),frozen.PINS[phase])
+          else:
+              result={**assertion_match.HOLD,
+                      'classification':'HOSTED_LOG_NOT_AVAILABLE_HOLD',
+                      'failure_reproduced':False,
+                      'source_classification':log_receipt.get('classification')}
+          for name,entry in (('matrix',matrix),('triage',triage),
+                             ('job-receipt',log_receipt),('assertion-replay',result)):
+              Path('aether425-results/'+name+'.json').write_text(
+                  json.dumps(entry,sort_keys=True,separators=(',',':'))+'\n')
+              print(name,entry.get('classification'))
+          # The hosted log and local test stdout are not written to the artifact.
+          if result['classification']!='SAME_UNITTEST_CASE_FAILURES_REPRODUCED_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Preserve per-stage HOLD receipts without raw logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether425-assertion-match-hold
+          path: aether425-results/
+          if-no-files-found: warn
+      - name: Preserve historical and physical HOLD
+        if: always()
+        run: echo 'Matching unittest case IDs does not prove cryptographic root cause, independent custody, or trusted historical time. HOLD.'
