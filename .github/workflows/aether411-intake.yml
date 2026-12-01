@@ -1,0 +1,46 @@
+name: AETHER-411 Real Hosted Receipt Intake and Triage
+on:
+  push:
+    paths:
+      - 'aether/411/**'
+      - '.github/workflows/aether411-intake.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Known AETHER-409 run ID; blank discovers exact-commit run'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test exact run, artifact and simulated-origin constraints
+        run: python3 -m unittest discover -s aether/411 -p 'test_*.py' -v
+      - name: Fetch AETHER-409 artifact and classify exact reported blocker
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [ -n "$RUN_ID" ]; then
+            case "$RUN_ID" in *[!0-9]*) echo 'Invalid run ID'; exit 2 ;; esac
+            python3 aether/411/intake_and_triage.py --run-id "$RUN_ID" --output aether411-output/intake.json
+          else
+            python3 aether/411/intake_and_triage.py --output aether411-output/intake.json
+          fi
+      - name: Preserve unknown, failing, or admitted HOLD receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether411-evidence-triage-hold
+          path: aether411-output/intake.json
+          if-no-files-found: warn
+      - name: Preserve independent historical HOLD
+        if: always()
+        run: echo 'GitHub-hosted evidence does not authenticate independent historic root custody. HOLD.'
