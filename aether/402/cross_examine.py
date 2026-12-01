@@ -2,8 +2,10 @@
 """AETHER-402: cross-examine hosted artifact claim against original GitHub run/jobs.
 No self-reported artifact classification is independently authoritative.
 """
-import argparse,hashlib,json,os,urllib.error,urllib.request
+import argparse,hashlib,json,os,sys,urllib.error,urllib.request
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'401'))
+import artifact_intake
 
 API="https://api.github.com/repos/DavidWise01/oasis"
 TARGET_SHA="28adaca19493d5dfa189dd8be4869228a106bce9"
@@ -133,13 +135,26 @@ def reconcile(intake,transport=None):
  except (ValueError,TypeError,KeyError,AttributeError,OSError,urllib.error.URLError) as e:
   return {**HOLD,"classification":"CROSS_EXAMINATION_QUARANTINE_HOLD",
    "reason":str(e)[:180]}
+def combined_query(source_run_id,artifact_fetch=None,transport=None):
+ """Fetch actual AETHER-400 artifact, then independently query original run."""
+ if source_run_id is None:
+  return {**HOLD,"classification":"RUN_NOT_OBSERVED_HOLD"}
+ try:
+  intake=(artifact_fetch or artifact_intake.fetch)(source_run_id)
+  return reconcile(intake,transport)
+ except (ValueError,TypeError,KeyError,AttributeError,OSError,urllib.error.URLError) as e:
+  return {**HOLD,"classification":"ARTIFACT_FETCH_QUARANTINE_HOLD",
+          "reason":str(e)[:140]}
+
 def main():
  p=argparse.ArgumentParser()
  p.add_argument("--intake",type=Path)
+ p.add_argument("--source-run-id",type=int)
  p.add_argument("--output",type=Path)
  args=p.parse_args()
- result=reconcile(json.loads(args.intake.read_bytes())) if args.intake else {
-  **HOLD,"classification":"RUN_NOT_OBSERVED_HOLD"}
+ require(not (args.intake and args.source_run_id),"CONFLICTING_INPUTS")
+ result=(reconcile(json.loads(args.intake.read_bytes())) if args.intake
+  else combined_query(args.source_run_id))
  raw=canonical(result)+b"\n"
  if args.output:
   args.output.parent.mkdir(parents=True,exist_ok=True)
