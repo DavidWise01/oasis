@@ -1,0 +1,46 @@
+name: AETHER-417 Executed Original Claim Consistency
+on:
+  push:
+    paths:
+      - 'aether/417/**'
+      - '.github/workflows/aether417-executed-claims.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 17 original claim consistency regression tests
+        run: python3 -m unittest discover -s aether/417 -p 'test_*.py' -v
+      - name: Record bounded read-only suite outcome
+        if: always()
+        run: |
+          mkdir -p aether417-output
+          python3 - <<'PY'
+          import hashlib,json,pathlib,platform
+          root=pathlib.Path("aether/417")
+          files=["qualify_original_claim.py","test_qualify_original_claim.py"]
+          report={"phase":"AETHER-417-RS","authority":"HOLD",
+                  "source_sha256":{p:hashlib.sha256((root/p).read_bytes()).hexdigest()
+                                   for p in files},
+                  "runtime":platform.python_version(),
+                  "hosted_test_result":"SEE_JOB_STEP_CONCLUSION",
+                  "historical_finality_verified":False}
+          pathlib.Path("aether417-output/source-readback.json").write_text(
+             json.dumps(report,sort_keys=True,separators=(",",":"))+"\n")
+          PY
+      - name: Preserve local-source and hosted-step evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether417-original-claim-hold
+          path: aether417-output/
+          if-no-files-found: warn
+      - name: Preserve historical custody HOLD
+        if: always()
+        run: echo 'Local and GitHub tests validate code paths, not independent historical custody. HOLD.'
