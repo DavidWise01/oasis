@@ -1,0 +1,45 @@
+name: AETHER-419 Historical Regression Audit and Replay
+on:
+  push:
+    paths:
+      - 'aether/419/**'
+      - '.github/workflows/aether419-historical-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Qualify AETHER-419 with 14 local-parity regression tests
+        run: python3 -m unittest discover -s aether/419 -p 'test_*.py' -v
+      - name: Execute source-pinned frozen AETHER-405 through 417 tests
+        run: |
+          python3 aether/418/historical_regression.py \
+            --root . --output aether419-results/historical.json
+      - name: Independently recount historical outcomes and replay phase 417
+        if: always()
+        run: |
+          if [ -f aether419-results/historical.json ]; then
+            python3 aether/419/audit_historical.py \
+              --report aether419-results/historical.json \
+              --replay-root . \
+              --out aether419-results/audit.json
+          else
+            echo "AETHER-418 report was not produced; no success inferred"
+            exit 1
+          fi
+      - name: Preserve both actual reports on failure and success
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether419-executed-historical-audit-hold
+          path: aether419-results/
+          if-no-files-found: warn
+      - name: Preserve independent custody and historical authority HOLD
+        if: always()
+        run: echo 'Regression output is execution evidence, not independent historical custody or trusted time. HOLD.'
