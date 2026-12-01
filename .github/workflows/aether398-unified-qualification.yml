@@ -1,0 +1,45 @@
+name: AETHER-398 Unified Published TUF and Rekor Qualification
+on:
+  push:
+    paths:
+      - 'aether/393/**'
+      - 'aether/395/**'
+      - 'aether/396/**'
+      - 'aether/397/**'
+      - 'aether/398/**'
+      - '.github/workflows/aether398-unified-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unified-qualification-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install cryptographic verifier
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Execute published Sigstore TUF root rotation and metadata checks
+        run: python3 aether/397/verify_published_tuf.py
+      - name: Execute Rekor signed checkpoint verification under observed public key
+        run: python3 aether/396/verify_real_rekor.py
+      - name: Test TUF signature and checkpoint regressions
+        run: |
+          python3 -m unittest discover -s aether/397 -p 'test_*.py' -v
+          python3 -m unittest discover -s aether/396 -p 'test_*.py' -v
+      - name: Qualify unified evidence boundary
+        run: python3 -m unittest discover -s aether/398 -p 'test_*.py' -v
+      - name: Write non-authoritative unified report
+        run: python3 aether/398/unified_qualification.py --out aether398-results/unified-report.json
+      - name: Upload read-only qualification output
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether398-unified-hold-report
+          path: aether398-results/unified-report.json
+          if-no-files-found: error
+      - name: Preserve historical HOLD
+        if: always()
+        run: echo 'Even all cryptographic checks PASS do not establish independently held v10 bootstrap or trusted historical checkpoint time. HOLD.'
