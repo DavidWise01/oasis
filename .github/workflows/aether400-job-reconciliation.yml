@@ -1,0 +1,48 @@
+name: AETHER-400 Hosted Job-Log Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/400/**'
+      - '.github/workflows/aether400-job-reconciliation.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Optional AETHER-398 run ID (auto-discover if omitted)'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify fail-closed job and run API cases
+        run: python3 -m unittest discover -s aether/400 -p 'test_*.py' -v
+      - name: Discover and reconcile actual AETHER-398 push run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REQUESTED_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [ -n "$REQUESTED_RUN_ID" ]; then
+            case "$REQUESTED_RUN_ID" in
+              *[!0-9]*) echo 'Invalid run id'; exit 2 ;;
+            esac
+            python3 aether/400/job_reconciliation.py --run-id "$REQUESTED_RUN_ID" --output aether400-output/job-report.json
+          else
+            python3 aether/400/job_reconciliation.py --output aether400-output/job-report.json
+          fi
+      - name: Upload HOLD evidence irrespective of qualification result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether400-job-reconciliation-hold
+          path: aether400-output/job-report.json
+          if-no-files-found: warn
+      - name: Maintain authority boundary
+        if: always()
+        run: echo 'GitHub-hosted job logs are not an independently held bootstrap root or trusted historical timestamp. HOLD.'
