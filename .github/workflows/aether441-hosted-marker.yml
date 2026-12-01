@@ -1,0 +1,61 @@
+name: AETHER-441 Hosted AETHER-440 Marker Log and Receipt
+on:
+  push:
+    paths:
+      - 'aether/441/**'
+      - '.github/workflows/aether441-hosted-marker.yml'
+  workflow_dispatch:
+    inputs:
+      original_run_id:
+        description: 'Exact AETHER-440 original run ID (optional)'
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  marker-acquisition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 18 exact committed original-marker regression tests
+        run: python3 -m unittest discover -s aether/441 -p 'test_*.py' -v
+      - name: Acquire genuine original AETHER-440 marker log and ZIP
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ORIGINAL_RUN_ID: ${{ inputs.original_run_id }}
+        run: |
+          mkdir -p aether441-output
+          python3 - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/441')
+          import hosted_marker as q
+          given=os.environ.get('ORIGINAL_RUN_ID') or ''
+          if given and not (given.isascii() and given.isdecimal() and int(given)>0):
+              result={**q.HOLD,'classification':'INVALID_ORIGINAL_RUN_ID_HOLD'}
+          else:
+              try:
+                  result=q.live(int(given) if given else q.discover())
+              except Exception as error:
+                  result={**q.HOLD,'classification':'LIVE_440_ACQUISITION_UNAVAILABLE_HOLD',
+                          'error_type':type(error).__name__}
+          output=Path('aether441-output/hosted-marker.json')
+          output.write_text(json.dumps(result,sort_keys=True,separators=(',',':'))+'\n')
+          print(result['classification'])
+          if result['classification']!='HOSTED_440_MARKER_JOB_ARTIFACT_CORRELATED_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Preserve bounded HOLD receipt without raw original log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether441-original-marked-job-hold
+          path: aether441-output/hosted-marker.json
+          if-no-files-found: warn
+      - name: Preserve original and independent custody HOLD
+        if: always()
+        run: echo 'A matched prospective marker still does not attest historical 434 logs or independent custody. HOLD.'
