@@ -1,0 +1,72 @@
+name: AETHER-436 Source Diagnostic ZIP and Run Identity
+on:
+  push:
+    paths:
+      - 'aether/436/**'
+      - '.github/workflows/aether436-diagnostic-zip.yml'
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: 'Exact original AETHER-435 run ID or blank for discovery'
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute exact committed eighteen regression tests
+        run: python3 -m unittest discover -s aether/436 -p 'test_*.py' -v
+      - name: Acquire original AETHER-435 ZIP or preserve HOLD
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          mkdir -p aether436-output
+          python3 - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/436')
+          import diagnostic_zip as d
+          given=os.getenv('SOURCE_RUN_ID') or None
+          try:
+              if given is not None:
+                  if not given.isascii() or not given.isdecimal() or int(given)<=0:
+                      raise ValueError('RUN_INPUT_INVALID')
+                  run_id=int(given)
+              else:
+                  path='/workflows/aether435-hosted-diagnostic.yml/runs?head_sha='+d.SOURCE_SHA+'&per_page=100'
+                  record=json.loads(d.request_bytes(path))
+                  runs=record.get('workflow_runs',[])
+                  if record.get('total_count')!=len(runs):
+                      raise ValueError('SOURCE_RUN_PAGE_INCOMPLETE')
+                  matches=[r for r in runs if r.get('head_sha')==d.SOURCE_SHA]
+                  if len(matches)!=1:
+                      raise ValueError('NO_UNIQUE_EXACT_COMMIT_RUN')
+                  run_id=matches[0]['id']
+              result=d.live(run_id)
+          except Exception as error:
+              result={**d.HOLD,'classification':'LIVE_435_ACQUISITION_UNAVAILABLE_HOLD',
+                      'error_type':type(error).__name__}
+          output=Path('aether436-output/diagnostic-reconciliation.json')
+          output.write_text(json.dumps(result,sort_keys=True,separators=(',',':'))+'\n')
+          print(result['classification'])
+          if result['classification']!='ORIGINAL_435_DIAGNOSTIC_ZIP_OBSERVED_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Preserve evidence without raw ZIP or job logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether436-original-diagnostic-zip-hold
+          path: aether436-output/diagnostic-reconciliation.json
+          if-no-files-found: warn
+      - name: Preserve historical and physical HOLD
+        if: always()
+        run: echo 'Diagnostic ZIP byte parity does not independently verify the AETHER-434 inner claim. HOLD.'
