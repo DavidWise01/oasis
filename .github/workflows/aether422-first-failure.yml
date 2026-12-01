@@ -1,0 +1,57 @@
+name: AETHER-422 Observed First-Failure Qualification
+on:
+  push:
+    paths:
+      - 'aether/422/**'
+      - '.github/workflows/aether422-first-failure.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Optional exact AETHER-420 run ID'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  first-unresolved:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 16 locally qualified first-failure tests
+        run: python3 -m unittest discover -s aether/422 -p 'test_*.py' -v
+      - name: Acquire exact AETHER-421 matrix receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          mkdir -p aether422-output
+          if [ -n "$SOURCE_RUN_ID" ]; then
+            case "$SOURCE_RUN_ID" in *[!0-9]*) echo 'Invalid run ID'; exit 2 ;; esac
+            python3 aether/421/matrix_evidence.py --run-id "$SOURCE_RUN_ID" --out aether422-output/matrix.json
+          else
+            python3 aether/421/matrix_evidence.py --out aether422-output/matrix.json
+          fi
+      - name: Classify first unresolved matrix phase and job steps
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f aether422-output/matrix.json ]; then
+            python3 aether/422/first_failure.py --matrix aether422-output/matrix.json --output aether422-output/triage.json
+          else
+            python3 aether/422/first_failure.py --output aether422-output/triage.json
+          fi
+      - name: Preserve both receipts regardless of result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether422-first-unresolved-hold
+          path: aether422-output/
+          if-no-files-found: warn
+      - name: Preserve historical and physical HOLD
+        if: always()
+        run: echo 'A missing or failed hosted job is not independent historical root custody. HOLD.'
