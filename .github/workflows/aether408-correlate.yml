@@ -1,0 +1,32 @@
+name: AETHER-408 Three-Way Evidence Correlation
+on:
+  push:
+    paths:
+      - 'aether/408/**'
+      - '.github/workflows/aether408-correlate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-correlation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test three-way evidence contradictions
+        run: python3 -m unittest discover -s aether/408 -p 'test_*.py' -v
+      - name: Record unobserved receipt status unless three actual receipts supplied
+        run: python3 aether/408/correlate_receipts.py --output aether408-results/correlation.json
+      - name: Archive HOLD classification even on nonzero evidence gate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether408-three-way-correlation-hold
+          path: aether408-results/correlation.json
+          if-no-files-found: warn
+      - name: Preserve independent historical HOLD
+        if: always()
+        run: echo 'Three GitHub-controlled receipts are not independent historical custody or trusted time. HOLD.'
