@@ -146,7 +146,7 @@ def main():
   args.output.parent.mkdir(parents=True,exist_ok=True)
   with args.output.open("xb") as f:f.write(raw)
  print(raw.decode().strip())
- return 0 if result["classification"] in
-  ("HOSTED_FAILURE_REPORTED_NOT_INDEPENDENTLY_REPLAYED_HOLD",
-   "HOSTED_SUCCESS_REPORTED_NOT_INDEPENDENTLY_REPLAYED_HOLD") else 1
+ return 0 if result["classification"] in (
+  "HOSTED_FAILURE_REPORTED_NOT_INDEPENDENTLY_REPLAYED_HOLD",
+  "HOSTED_SUCCESS_REPORTED_NOT_INDEPENDENTLY_REPLAYED_HOLD") else 1
 if __name__=="__main__":raise SystemExit(main())
