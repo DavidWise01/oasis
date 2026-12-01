@@ -1,0 +1,110 @@
+name: RESTITUTION-206 three-channel custody export qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution206-custody-export.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  custody-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned historical evidence and reconstruct custody capsules
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r206"
+          mkdir "$d" "$d/export" "$d/r202"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15550557819/zip" > "$d/export/original.zip"
+          echo "b83c6481c84b91c23c9b372a6f416c320a1170c6e879f16ca0067da81c23d44e  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "cc1a2aab54bb59b944ba234ebc015d97b0278235"
+          echo "a2d7140653bf00b166497da5e664373173188cfac40bb1806f7056eec49af287  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r202"
+          (cd "$d/r202" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r202/source.txt")" = "43562f821f5fffbec82b03b20a824ff77ecdbd31"
+          for n in dual-corpus-anchor-pin.bin dual-exclusion-pin.bin dual-candidate-identity-pin.bin dual-replacement-exclusion-pin.bin dual-replacement-candidate-pin.bin; do cmp "$d/$n" "$d/r202/$n"; done
+          export R205_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution205 custody_export_tests::three_channels -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R205_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          q=H((out/"original.zip").read_bytes())
+          prev=H(read("original.zip"))
+          admission=H((d/"r202/original.zip").read_bytes())
+          ap=read("dual-corpus-anchor-pin.bin")
+          assert H(read("dual-corpus-anchor.bin"))==ap
+          assert H(read("dual-reconciliation-receipts.bin"))==read("dual-corpus-anchor.bin")[72:104]
+          def historical(e,c):
+              body=b"R203EXT1"+ap+admission+prev+e+c
+              return body+H(D+b"EXTERNAL-TRUST-RECEIPT/v1\0"+body)
+          receipt=historical(read("dual-exclusion-pin.bin"),read("dual-candidate-identity-pin.bin"))
+          replaced=historical(read("dual-replacement-exclusion-pin.bin"),read("dual-replacement-candidate-pin.bin"))
+          trusted=H(receipt)
+          assert receipt==read("dual-external-trust-receipt.bin") and trusted==read("dual-external-trust-pin.bin")
+          assert replaced==read("dual-replacement-trust-receipt.bin") and H(replaced)==read("dual-replacement-trust-pin.bin")
+          assert receipt+trusted+replaced+H(replaced)==read("python-external-history-evidence.bin")
+          k=[bytes([i])*32 for i in (181,182,183)]
+          a=[bytes([i])*32 for i in (184,185,186)]
+          n=[bytes([i])*32 for i in (187,188,189)]
+          for f,name in [(k,"recipients"),(a,"admins"),(n,"challenges")]:
+              assert b"".join(f)==read("custody-export-"+name+".bin")
+          def build(r,p,q,k,a,n,s):
+              if len(r)!=200 or r[:8]!=b"R203EXT1" or p==bytes(32) or q==bytes(32) or H(r)!=p or not 0<=s<3:return None
+              if r[168:]!=H(D+b"EXTERNAL-TRUST-RECEIPT/v1\0"+r[:168]):return None
+              if any(len(set(f))!=3 or bytes(32) in f for f in (k,a,n)):return None
+              b=b"R205EXP1"+p+q+r+b"".join(k+a+n)+bytes([s+1])
+              return b+H(D+b"CUSTODY-EXPORT/v1\0"+b)
+          capsules=[build(receipt,trusted,q,k,a,n,s) for s in range(3)]
+          assert len(set(capsules))==3
+          def verify(c,s):return len(c)==593 and c==build(receipt,trusted,q,k,a,n,s)
+          rejects=0
+          for i,c in enumerate(capsules):
+              assert verify(c,i) and c==read(f"custody-export-{i+1}.bin")
+              for j in range(3):
+                  if i!=j:assert not verify(c,j);rejects+=1
+          def flip(b,i):return b[:i]+bytes([b[i]^1])+b[i+1:]
+          for i in range(593):
+              assert not verify(flip(capsules[0],i),0)
+              assert not verify(capsules[0][:i],0);rejects+=2
+          for i in range(200):
+              assert build(flip(receipt,i),trusted,q,k,a,n,0) is None;rejects+=1
+          for i in range(32):
+              assert build(receipt,flip(trusted,i),q,k,a,n,0) is None;rejects+=1
+          assert build(receipt,trusted,bytes(32),k,a,n,0) is None
+          assert build(receipt,trusted,q,[k[0]]*3,a,n,0) is None
+          assert build(receipt,trusted,q,k,[a[0]]*3,n,0) is None
+          assert build(receipt,trusted,q,k,a,[n[0]]*3,0) is None
+          assert build(receipt,trusted,q,k,a,n,3) is None
+          assert build(replaced,trusted,q,k,a,n,0) is None
+          rejects+=6
+          assert rejects==1430
+          evidence=b"".join(capsules);assert len(evidence)==1779
+          (out/"python-custody-export.bin").write_bytes(evidence)
+          for i,c in enumerate(capsules,1):
+              (out/f"custody-export-{i}.bin").write_bytes(c)
+              (out/f"custody-export-{i}-pin.bin").write_bytes(H(c))
+          for name in ["dual-external-trust-receipt.bin","dual-external-trust-pin.bin","custody-export-recipients.bin","custody-export-admins.bin","custody-export-challenges.bin"]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic three-channel custody export","capsules":3,"capsule_bytes":593,"reconstructed_bytes":1779,"native_rejection_targets":1430,"independent_rejections":rejects,"combined_rejection_targets":2860,"external_transmissions":0,"external_acknowledgments":0,"independent_custody":False,"settlement_enabled":False,"authority":"HOLD"},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution206-custody-export
+          path: ${{ runner.temp }}/r206/export/
