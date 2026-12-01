@@ -1,0 +1,27 @@
+name: AETHER-396 Real Rekor Signature Qualification
+on:
+  push:
+    paths:
+      - 'aether/387/**'
+      - 'aether/395/**'
+      - 'aether/396/**'
+      - '.github/workflows/aether396-real-rekor-signature.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observed-key-signature-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install cryptographic verifier
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Verify frozen real checkpoint under frozen public-key target
+        run: python3 aether/396/verify_real_rekor.py
+      - name: Execute adversarial real-data regression tests
+        run: python3 -m unittest discover -s aether/396 -p 'test_*.py' -v
+      - name: Preserve independent custody HOLD
+        run: echo 'Cryptographically valid public Rekor signature; target TUF chain and historical time remain unverified. HOLD.'
