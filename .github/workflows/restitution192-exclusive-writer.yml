@@ -1,0 +1,115 @@
+name: RESTITUTION-192 exclusive writer qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution192-exclusive-writer.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transaction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned registry evidence and qualify exclusive transaction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r192"
+          mkdir "$d" "$d/export" "$d/r188"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15528215526/zip" > "$d/export/original.zip"
+          echo "7ceb2790993682aa0bf121d8960973e4cb3a64ce7f815ec0da6c2e2e0a60a873  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "815f7e6b19e03d8bd49c6c8368230ef190b407b1"
+          echo "1660bac32698cbf011199a4b3bb62edace1a8800efeae817d63882fc264bb65d  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r188"
+          (cd "$d/r188" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r188/source.txt")" = "c6b110277112aa662360444b37a3e0c9146f9e8a"
+          cmp "$d/dual-witness-signed.bin" "$d/r188/dual-witness-signed.bin"
+          cmp "$d/dual-terminal-checkpoint.bin" "$d/r188/dual-terminal-checkpoint.bin"
+          export R191_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution191 dual_transaction_tests::contenders -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R191_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          qualification=H((d/"r188/original.zip").read_bytes())
+          assert qualification.hex()=="b6a146c8f96878757500d4a40c9eef4bc178a6fb9233d8da19bcd77cd85a09a5"
+          c=read("dual-terminal-checkpoint.bin");pin=read("dual-terminal-checkpoint-pin.bin")
+          assert len(c)==344 and c[:8]==b"R185DUAL" and H(c)==pin
+          assert c[312:]==H(D+b"DUAL-TERMINAL/v1\0"+c[:312])
+          assert c[264:312]==U(64)+U(64)+U(128)+U(130)+U(194)+U(18432)
+          signed=read("dual-witness-signed.bin");assert len(signed)==324
+          keys=[H(signed[i*108:i*108+44]) for i in range(3)]
+          admins=[bytes([i])*32 for i in (101,102,103)]
+          nonces=[bytes([i])*32 for i in (195,196,197)]
+          for family,name in [(keys,"dual-witness-keys.bin"),(admins,"dual-witness-admins.bin"),(nonces,"dual-witness-nonces.bin")]:
+              assert len(set(family))==3 and bytes(32) not in family
+              assert b"".join(family)==read(name)
+          msgs=[D+b"DUAL-TERMINAL-WITNESS/v1\0"+pin+qualification+c+b"".join(keys+admins+nonces)+bytes([i+1]) for i in range(3)]
+          assert b"".join(msgs)==read("dual-witness-messages.bin")
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              t=Path(tmp)
+              for i,msg in enumerate(msgs):
+                  key=signed[i*108:i*108+44];sig=signed[i*108+44:(i+1)*108]
+                  assert key[:12]==bytes.fromhex("302a300506032b6570032100")
+                  (t/"key").write_bytes(key);(t/"msg").write_bytes(msg);(t/"sig").write_bytes(sig)
+                  subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(t/"key"),"-rawin","-in",str(t/"msg"),"-sigfile",str(t/"sig")],check=True,capture_output=True)
+          identity=H(D+b"DUAL-WITNESS-IDENTITY/v1\0"+pin+qualification+b"".join(keys+admins))
+          assert identity==read("dual-witness-identity-pin.bin")
+          before=b""
+          fb=b"R189CON1"+identity+identity+U(1)+b"".join(nonces)+H(signed)
+          frame=fb+H(D+b"DUAL-WITNESS-CONSUME/v1\0"+fb)
+          head=H(frame)
+          ib=b"R191INT1"+identity+identity+H(before)+U(len(before))+frame+H(signed)
+          intent=ib+H(D+b"DUAL-WITNESS-INTENT/v1\0"+ib)
+          assert len(frame)==240 and len(intent)==416
+          assert frame==read("dual-consumption-registry.bin")==read("dual-transaction-registry.bin")
+          assert head==read("dual-consumption-registry-head.bin")==read("dual-transaction-head.bin")
+          assert intent==read("dual-transaction-intent.bin")
+          tx=d/"r191-transaction"
+          assert (tx/"registry.bin").read_bytes()==frame
+          assert (tx/"intent-001.bin").read_bytes()==intent
+          assert (tx/"writer.lock").exists()
+          assert sorted(p.name for p in tx.glob("intent-*.bin"))==["intent-001.bin"]
+          def verify(i,f,h):
+              return len(i)==416 and len(f)==240 and h==H(f) and i==intent and f==frame
+          assert verify(intent,frame,head)
+          rejects=0
+          for n in range(416):
+              x=intent[:n]+bytes([intent[n]^1])+intent[n+1:]
+              assert not verify(x,frame,head)
+              assert not verify(intent[:n],frame,head);rejects+=2
+          for n in range(240):
+              x=frame[:n]+bytes([frame[n]^1])+frame[n+1:]
+              assert not verify(intent,x,head)
+              assert not verify(intent,frame[:n],head);rejects+=2
+          for n in range(32):
+              x=head[:n]+bytes([head[n]^1])+head[n+1:]
+              assert not verify(intent,frame,x);rejects+=1
+          assert rejects==1344
+          rebuilt=intent+frame+head
+          assert len(rebuilt)==688
+          (out/"python-transaction-evidence.bin").write_bytes(rebuilt)
+          for name in ["dual-terminal-checkpoint.bin","dual-terminal-checkpoint-pin.bin","dual-witness-signed.bin","dual-witness-messages.bin","dual-witness-keys.bin","dual-witness-admins.bin","dual-witness-nonces.bin","dual-witness-identity-pin.bin","dual-consumption-registry.bin","dual-consumption-registry-head.bin","dual-transaction-intent.bin","dual-transaction-registry.bin","dual-transaction-head.bin"]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic cooperative exclusive writer qualification","native_contenders":8,"native_successes":1,"native_failed_contenders":7,"postconsumption_replay_rejected":True,"quarantine_lock_retained":True,"signatures_verified":3,"intent_bytes":416,"registry_bytes":240,"head_bytes":32,"reconstructed_bytes":688,"independent_rejection_checks":rejects,"byte_parity":True,"physical_power_loss_qualified":False,"noncooperative_writers_qualified":False,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution192-exclusive-writer
+          path: ${{ runner.temp }}/r192/export/
