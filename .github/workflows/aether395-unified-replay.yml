@@ -1,0 +1,26 @@
+name: AETHER-395 Rekor Observation and Transcript Replay
+on:
+  push:
+    paths:
+      - 'aether/387/**'
+      - 'aether/393/**'
+      - 'aether/394/**'
+      - 'aether/395/**'
+      - '.github/workflows/aether395-unified-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observation-replay-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay frozen public-source observation
+        run: python3 aether/395/unified_replay.py
+      - name: Execute bounded replay adversarial suite
+        run: python3 -m unittest discover -s aether/395 -p 'test_*.py' -v
+      - name: Preserve untrusted history HOLD
+        run: echo 'The web-extracted source and a local TUF transcript cannot authenticate historical custody or trusted time. HOLD.'
