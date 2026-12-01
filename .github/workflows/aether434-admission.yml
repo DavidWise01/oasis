@@ -1,0 +1,83 @@
+name: AETHER-434 Prospective Witness Admission
+on:
+  push:
+    paths:
+      - 'aether/434/**'
+      - '.github/workflows/aether434-admission.yml'
+  workflow_dispatch:
+    inputs:
+      run_427:
+        description: 'Known exact AETHER-427 source run ID (optional)'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prospective-source-admission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 13 source-identical local regression tests
+        run: python3 -m unittest discover -s aether/434 -p 'test_*.py' -v
+      - name: Acquire exact AETHER-427 source run and propose future link
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.run_427 }}
+        run: |
+          mkdir -p aether434-output
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path[:0]=['aether/431', 'aether/434']
+          import artifact_bytes as source
+          import prospective_admission as witness
+          given=os.environ.get('SOURCE_RUN_ID') or ''
+          original=None
+          if given:
+              if not given.isascii() or not given.isdecimal() or int(given)<=0:
+                  raise SystemExit('Invalid run ID')
+              candidate=int(given)
+          else:
+              candidate=None
+              try:
+                  import urllib.parse
+                  base=source.API
+                  t=source.TARGETS['427']
+                  path='/workflows/aether427-runtime.yml/runs?head_sha='+t['source_commit']+'&per_page=100'
+                  response=json.loads(source.get_bytes(base+path))
+                  runs=response.get('workflow_runs')
+                  if type(runs) is list and response.get('total_count')==len(runs):
+                      matched=[r for r in runs if r.get('head_sha')==t['source_commit']]
+                      if len(matched)==1:
+                          candidate=matched[0]['id']
+              except Exception as exc:
+                  print('Original source-run discovery unavailable:',type(exc).__name__)
+          if candidate is not None:
+              try:
+                  original=source.live('427',candidate)
+              except Exception as exc:
+                  print('Original source artifact unavailable:',type(exc).__name__)
+          proposal=witness.assess(original)
+          for name,value in (('source',original or {**witness.HOLD,
+                   'classification':'ORIGINAL_427_ZIP_NOT_OBSERVED_HOLD'}),
+                             ('proposal',proposal)):
+              path=Path('aether434-output')/(name+'.json')
+              path.write_text(json.dumps(value,sort_keys=True,separators=(',',':'))+'\n')
+              print(name,value['classification'])
+          if proposal['classification']!='PROSPECTIVE_LINK_PROPOSAL_ONLY_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Preserve source and prospective receipts even on missing source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether434-prospective-source-admission-hold
+          path: aether434-output/
+          if-no-files-found: warn
+      - name: Preserve historical source and independent custody HOLD
+        if: always()
+        run: echo 'AETHER-434 proposal is not an AETHER-428 historical witness or independent root custody. HOLD.'
