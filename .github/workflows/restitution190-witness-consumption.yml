@@ -1,0 +1,142 @@
+name: RESTITUTION-190 witness consumption qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution190-witness-consumption.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  registry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified witness evidence and reconstruct consumption registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r190"
+          mkdir "$d" "$d/export" "$d/r186"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15526863162/zip" > "$d/export/original.zip"
+          echo "1660bac32698cbf011199a4b3bb62edace1a8800efeae817d63882fc264bb65d  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "c6b110277112aa662360444b37a3e0c9146f9e8a"
+          echo "b6a146c8f96878757500d4a40c9eef4bc178a6fb9233d8da19bcd77cd85a09a5  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r186"
+          (cd "$d/r186" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r186/source.txt")" = "2b094d7fe9ae23a805366e0de366851183683a25"
+          cmp "$d/dual-terminal-checkpoint.bin" "$d/r186/dual-terminal-checkpoint.bin"
+          cmp "$d/dual-terminal-checkpoint-pin.bin" "$d/r186/dual-terminal-checkpoint-pin.bin"
+          export R189_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution189 dual_consumption_tests::registry -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R189_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          qualification=H(read("original.zip"))
+          c=read("dual-terminal-checkpoint.bin");pin=read("dual-terminal-checkpoint-pin.bin")
+          assert len(c)==344 and c[:8]==b"R185DUAL" and H(c)==pin
+          assert c[312:]==H(D+b"DUAL-TERMINAL/v1\0"+c[:312])
+          assert c[264:312]==U(64)+U(64)+U(128)+U(130)+U(194)+U(18432)
+          signed=read("dual-witness-signed.bin");assert len(signed)==324
+          keys=[H(signed[i*108:i*108+44]) for i in range(3)]
+          admins=[bytes([i])*32 for i in (101,102,103)]
+          nonces=[bytes([i])*32 for i in (195,196,197)]
+          for family,name in [(keys,"dual-witness-keys.bin"),(admins,"dual-witness-admins.bin"),(nonces,"dual-witness-nonces.bin")]:
+              assert len(set(family))==3 and bytes(32) not in family
+              assert b"".join(family)==read(name)
+          def messages(ns):
+              return [D+b"DUAL-TERMINAL-WITNESS/v1\0"+pin+qualification+c+b"".join(keys+admins+ns)+bytes([i+1]) for i in range(3)]
+          msgs=messages(nonces)
+          assert all(len(m)==759 for m in msgs)
+          assert b"".join(msgs)==read("dual-witness-messages.bin")
+          assert b"".join(msgs)+signed==read("python-dual-witness.bin")
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              t=Path(tmp)
+              def authenticate(ns):
+                  for i,m in enumerate(messages(ns)):
+                      key=signed[i*108:i*108+44];sig=signed[i*108+44:(i+1)*108]
+                      assert key[:12]==bytes.fromhex("302a300506032b6570032100")
+                      (t/"key").write_bytes(key);(t/"msg").write_bytes(m);(t/"sig").write_bytes(sig)
+                      if subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(t/"key"),"-rawin","-in",str(t/"msg"),"-sigfile",str(t/"sig")],capture_output=True).returncode:return False
+                  return True
+              assert authenticate(nonces)
+              assert not authenticate([bytes([i])*32 for i in (198,199,200)])
+          identity=H(D+b"DUAL-WITNESS-IDENTITY/v1\0"+pin+qualification+b"".join(keys+admins))
+          def frame(prior,seq,ns,evidence):
+              body=b"R189CON1"+identity+prior+U(seq)+b"".join(ns)+evidence
+              return body+H(D+b"DUAL-WITNESS-CONSUME/v1\0"+body)
+          first=frame(identity,1,nonces,H(signed));head=H(first)
+          assert len(first)==240 and first==read("dual-consumption-registry.bin")
+          assert identity==read("dual-witness-identity-pin.bin")
+          assert head==read("dual-consumption-registry-head.bin")
+          # Independent file creation, fsync, close and reload.
+          with (out/"python-registry.bin").open("xb") as f:
+              f.write(first);f.flush();os.fsync(f.fileno())
+          recovered=(out/"python-registry.bin").read_bytes()
+          assert recovered==first
+          def admissible(id,hist,count,expected,ns,authenticated=True):
+              if id==bytes(32) or id!=identity or count>=64 or len(hist)!=count*240:return False
+              prior=id;seen=set()
+              for i in range(count):
+                  f=hist[i*240:(i+1)*240]
+                  n=[f[80+j*32:112+j*32] for j in range(3)]
+                  ev=f[176:208]
+                  if ev==bytes(32) or f!=frame(prior,i+1,n,ev):return False
+                  for x in n:
+                      if x==bytes(32) or x in seen:return False
+                      seen.add(x)
+                  prior=H(f)
+              return prior==expected and not any(n in seen for n in ns) and authenticated
+          assert admissible(identity,b"",0,identity,nonces)
+          assert not admissible(identity,recovered,1,head,nonces)
+          assert not admissible(identity,b"",0,head,nonces)
+          assert not admissible(identity,recovered,0,head,nonces)
+          assert not admissible(identity,recovered,1,identity,nonces)
+          rejects=4
+          for n in range(240):
+              x=recovered[:n]+bytes([recovered[n]^1])+recovered[n+1:]
+              assert not admissible(identity,x,1,head,nonces)
+              assert not admissible(identity,recovered[:n],1,head,nonces);rejects+=2
+          for n in range(32):
+              x=identity[:n]+bytes([identity[n]^1])+identity[n+1:]
+              assert not admissible(x,b"",0,x,nonces);rejects+=1
+              x=head[:n]+bytes([head[n]^1])+head[n+1:]
+              assert not admissible(identity,recovered,1,x,nonces);rejects+=1
+          assert not admissible(bytes(32),b"",0,bytes(32),nonces)
+          assert not admissible(identity,b"",0,identity,[bytes([i])*32 for i in (198,199,200)],False)
+          full=b"";ph=identity;used=set()
+          for i in range(64):
+              ns=[H(b"R189 synthetic capacity"+U(i)+bytes([j])) for j in range(3)]
+              assert not used.intersection(ns) and len(set(ns))==3
+              used.update(ns)
+              f=frame(ph,i+1,ns,H(U(i)));full+=f;ph=H(f)
+          assert len(full)==15360 and len(used)==192
+          assert not admissible(identity,full,64,ph,nonces)
+          rejects+=3
+          assert rejects==551
+          rebuilt=identity+recovered+head
+          assert len(rebuilt)==304
+          (out/"python-consumption-evidence.bin").write_bytes(rebuilt)
+          for name in ["dual-terminal-checkpoint.bin","dual-terminal-checkpoint-pin.bin","dual-witness-signed.bin","dual-witness-messages.bin","dual-witness-keys.bin","dual-witness-admins.bin","dual-witness-nonces.bin","dual-witness-identity-pin.bin","dual-consumption-registry.bin","dual-consumption-registry-head.bin"]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic witness consumption and reload","verified_signatures":3,"authenticated_records":1,"consumed_nonces":3,"registry_capacity":64,"synthetic_capacity_fixture_bytes":15360,"synthetic_capacity_nonce_count":192,"reconstructed_bytes":304,"native_rejection_targets":551,"independent_rejections":rejects,"byte_parity":True,"reload_parity":True,"concurrent_writes_qualified":False,"crash_recovery_qualified":False,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution190-witness-consumption
+          path: ${{ runner.temp }}/r190/export/
