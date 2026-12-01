@@ -1,0 +1,100 @@
+name: AETHER-428 Prospective Runtime Source Job Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/428/**'
+      - '.github/workflows/aether428-runtime-reconcile.yml'
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: 'Exact AETHER-427 Actions run ID; blank discovers exact source SHA'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reconcile-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run 16 locally verified AETHER-428 regression tests
+        run: python3 -m unittest discover -s aether/428 -p 'test_*.py' -v
+      - name: Acquire original AETHER-427 job and runtime ZIP evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          mkdir -p aether428-output
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          from pathlib import Path
+          sys.path.insert(0,'aether/428')
+          import runtime_reconcile as q
+          base='https://api.github.com/repos/DavidWise01/oasis/actions'
+          headers={'Accept':'application/vnd.github+json',
+                   'X-GitHub-Api-Version':'2022-11-28','User-Agent':'AETHER-428-RS',
+                   'Authorization':'Bearer '+os.environ['GITHUB_TOKEN']}
+          class StripToken(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, hdrs, url):
+                  if not url.startswith('https://'): raise ValueError('UNSAFE_REDIRECT')
+                  new=super().redirect_request(req,fp,code,msg,hdrs,url)
+                  if new is not None:
+                      new.remove_header('Authorization')
+                      new.remove_unredirected_header('Authorization')
+                  return new
+          opener=urllib.request.build_opener(StripToken())
+          def fetch(url,max_bytes=1048576):
+              if not url.startswith(base+'/'): raise ValueError('API_HOST_FORK')
+              with opener.open(urllib.request.Request(url,headers=headers),timeout=20) as response:
+                  data=response.read(max_bytes+1)
+              if not 0<len(data)<=max_bytes: raise ValueError('RESPONSE_SIZE')
+              return data
+          def api(url):return json.loads(fetch(url))
+          try:
+              given=os.getenv('SOURCE_RUN_ID') or None
+              if given is not None and (not given.isascii() or not given.isdecimal()):
+                  raise ValueError('INVALID_RUN_ID')
+              if given:
+                  run_id=int(given)
+              else:
+                  runs=api(base+'/workflows/aether427-runtime.yml/runs?head_sha='+q.SOURCE_COMMIT+'&per_page=100')
+                  rows=runs.get('workflow_runs',[])
+                  if runs.get('total_count')!=len(rows):raise ValueError('RUN_PAGE_INCOMPLETE')
+                  candidates=[r for r in rows if r.get('head_sha')==q.SOURCE_COMMIT]
+                  run_id=candidates[-1]['id'] if candidates else None
+              if run_id is None:
+                  result=q.assess()
+              else:
+                  run=api(base+'/runs/'+str(run_id))
+                  j=api(base+'/runs/'+str(run_id)+'/jobs?per_page=100')
+                  a=api(base+'/runs/'+str(run_id)+'/artifacts?per_page=100')
+                  if j.get('total_count')!=len(j.get('jobs',[])) or a.get('total_count')!=len(a.get('artifacts',[])):
+                      raise ValueError('PAGE_INCOMPLETE')
+                  matched=[v for v in a['artifacts'] if v.get('name')==q.ARTIFACT]
+                  jobs=[v for v in j['jobs'] if v.get('name')=='runtime-fingerprint']
+                  archive=(fetch(base+'/artifacts/'+str(matched[0]['id'])+'/zip',q.MAX_ZIP)
+                           if len(matched)==1 else None)
+                  result=q.assess(run,jobs,matched,archive)
+          except Exception as exc:
+              result={**q.HOLD,'classification':'HOSTED_ACQUISITION_QUARANTINE_HOLD',
+                      'reason':type(exc).__name__+':'+str(exc)[:120]}
+          dest=Path('aether428-output/reconciliation.json')
+          dest.write_text(json.dumps(result,sort_keys=True,separators=(',',':'))+'\n')
+          print(result['classification'])
+          if result['classification']!='HOSTED_RUNTIME_JOB_ARTIFACT_CORRELATED_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Preserve bounded result even on missing source run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether428-runtime-job-reconciliation-hold
+          path: aether428-output/reconciliation.json
+          if-no-files-found: warn
+      - name: Preserve historical and physical HOLD
+        if: always()
+        run: echo 'GitHub-hosted job and artifact matching is not independent historical custody. HOLD.'
