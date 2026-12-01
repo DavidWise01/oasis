@@ -1,0 +1,83 @@
+name: RESTITUTION-170 reconciliation witness qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution170-reconciliation-witness.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  witnesses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned receipt corpus and qualify three witness messages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r170"
+          mkdir "$d" "$d/export" "$d/ancestry"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15492841920/zip" > "$d/export/original.zip"
+          echo "5a8c8095f723900a1b103af3010f9d8f17505b7f9ceb45823abc66bc212a9b78  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp reconciliation-receipts.bin python-receipts.bin)
+          test "$(cat "$d/source.txt")" = "e4134ff415a86ae872475a014a5eccaf09535c06"
+          echo "7b20c33d9cabc0c9f11a23c22282a46432ad9800eb98a0a74ea7916be4f176c5  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/ancestry"
+          (cd "$d/ancestry" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/ancestry/source.txt")" = "a52601f4a59485c2f39d7d2035b3bec923d87d75"
+          export R169_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution169 recon_witness_tests::messages -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R169_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          qualified=H((out/"original.zip").read_bytes())
+          source=H((d/"original.zip").read_bytes())
+          assert source==(d/"reconciliation-source.bin").read_bytes()
+          corpus=(d/"reconciliation-receipts.bin").read_bytes()
+          assert len(corpus)==25769 and corpus==(d/"python-receipts.bin").read_bytes()
+          pin=H(corpus)
+          index={x["case"]:x for x in map(json.loads,(d/"receipt-index.jsonl").read_text().splitlines())}
+          assert len(index)==73
+          for n in range(73):
+              f=corpus[n*353:(n+1)*353]
+              code=6 if n==0 else 8 if n==72 else 7
+              name="preappend" if n==0 else "complete" if n==72 else f"partial-{n}"
+              assert f[:8]==b"R167REC1" and f[8:40]==source
+              assert f[312:320]==U(72+n) and f[320]==code
+              assert f[321:]==H(D+b"RECONCILIATION/v1\0"+f[:321])
+              assert index[name]["code"]==code and index[name]["receipt_sha256"]==H(f).hex()
+          keys=[bytes([x])*32 for x in [201,202,203]]
+          admins=[bytes([x])*32 for x in [101,102,103]]
+          assert len(set(keys))==len(set(admins))==3
+          prefix=D+b"RECONCILIATION-WITNESS/v1\0"
+          messages=[prefix+qualified+source+pin+U(73)+b"".join(keys)+b"".join(admins)+bytes([slot]) for slot in [1,2,3]]
+          assert len(set(messages))==3
+          assert all(len(m)==len(prefix)+297 for m in messages)
+          combined=b"".join(messages)
+          assert combined==(d/"reconciliation-witness-messages.bin").read_bytes()
+          for name in ["reconciliation-receipts.bin","reconciliation-source.bin","reconciliation-witness-messages.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"python-witness-messages.bin").write_bytes(combined)
+          (out/"witness-corpus-pin.bin").write_bytes(pin)
+          (out/"witness-qualified-pin.bin").write_bytes(qualified)
+          (out/"witness-identities.bin").write_bytes(b"".join(keys+admins))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic unsigned reconciliation witness constitution","receipts":73,"witness_messages":3,"message_bytes":len(messages[0]),"parity_bytes":len(combined),"native_rejection_targets":25784,"byte_parity":True,"signed_witnesses":0,"independent_custody":False,"repair_enabled":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution170-reconciliation-witness
+          path: ${{ runner.temp }}/r170/export/
