@@ -1,0 +1,51 @@
+name: AETHER-415 Actual Upstream Artifact Byte Admission
+on:
+  push:
+    paths:
+      - 'aether/415/**'
+      - '.github/workflows/aether415-archive-bytes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify-source-archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute adversarial ZIP and source identity tests
+        run: python3 -m unittest discover -s aether/415 -p 'test_*.py' -v
+      - name: Acquire current AETHER-414 upstream run and artifact locator
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether415-output
+          python3 - <<'PY'
+          import sys,json
+          from pathlib import Path
+          sys.path.insert(0,"aether/413")
+          sys.path.insert(0,"aether/414")
+          from http_artifact_triage import assess as boundary
+          from upstream_run_admission import assess as upstream
+          report=upstream(boundary())
+          Path("aether415-output/locator.json").write_text(
+           json.dumps(report,sort_keys=True,separators=(",",":"))+"\n")
+          print(report["classification"])
+          PY
+      - name: Verify actual AETHER-411 archive bytes against locator
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/415/archive_byte_admission.py --locator aether415-output/locator.json --output aether415-output/archive-qualified.json
+      - name: Preserve missing, blocked and admitted HOLD evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether415-archive-admission-hold
+          path: aether415-output/
+          if-no-files-found: warn
+      - name: Preserve independent historical HOLD
+        if: always()
+        run: echo 'Verified GitHub artifact bytes are not independently held historic bootstrap or trusted time. HOLD.'
