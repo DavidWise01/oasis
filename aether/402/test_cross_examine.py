@@ -103,4 +103,13 @@ class CrossExamine402(unittest.TestCase):
   for key in ("trusted_timestamp_verified","historical_finality_verified",
               "independently_authenticated_bootstrap","physical_act_allowed"):
    self.assertFalse(r[key])
+ def test_same_process_fetch_then_recheck(self):
+  result=m.combined_query(9901,artifact_fetch=lambda _:self.intake,transport=self.transport)
+  self.assertEqual(result["classification"],"HOSTED_SUCCESS_CROSSCHECKED_HOLD")
+ def test_missing_source_artifact(self):
+  def unavailable(_):raise OSError("missing")
+  result=m.combined_query(9901,artifact_fetch=unavailable,transport=self.transport)
+  self.assertEqual(result["classification"],"ARTIFACT_FETCH_QUARANTINE_HOLD")
+ def test_source_run_not_observed(self):
+  self.assertEqual(m.combined_query(None)["classification"],"RUN_NOT_OBSERVED_HOLD")
 if __name__=="__main__":unittest.main()
