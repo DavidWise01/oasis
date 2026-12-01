@@ -1,0 +1,34 @@
+name: AETHER-406 Workflow Registration and Run Visibility
+on:
+  push:
+    paths:
+      - 'aether/406/**'
+      - '.github/workflows/aether406-registration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify-workflow-registration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute workflow registration adversarial tests
+        run: python3 -m unittest discover -s aether/406 -p 'test_*.py' -v
+      - name: Inspect AETHER-403 registration and exact-commit runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/406/registration_probe.py --output aether406-output/registration.json
+      - name: Preserve registered, missing-run and quarantine evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether406-registration-hold
+          path: aether406-output/registration.json
+          if-no-files-found: warn
+      - name: Preserve historical custody boundary
+        if: always()
+        run: echo 'Workflow registration and Actions run listing are not historic independent root custody. HOLD.'
