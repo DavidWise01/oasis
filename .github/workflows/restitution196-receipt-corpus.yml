@@ -1,0 +1,142 @@
+name: RESTITUTION-196 canonical reconciliation receipt qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution196-receipt-corpus.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  receipts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned interruption evidence and reconstruct receipt corpus
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r196"
+          mkdir "$d" "$d/export" "$d/r192" "$d/r190" "$d/r188"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15538414137/zip" > "$d/export/original.zip"
+          echo "49f434f39c9fd31ef4c0e3959c0201e7b3fc9a6bd88a6c60955015c8ddad5702  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "eb782a592299c420cb2b4235b1f9645ec2c65670"
+          echo "8b9790acaaabba55be39b64a4a58b5eb17583fbc582d5e921a55ba10749a261b  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r192"
+          (cd "$d/r192" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r192/source.txt")" = "a5f9562103f7a90d2ea6a2e9035378e8d086784a"
+          echo "7ceb2790993682aa0bf121d8960973e4cb3a64ce7f815ec0da6c2e2e0a60a873  $d/r192/original.zip" | sha256sum -c -
+          unzip -q "$d/r192/original.zip" -d "$d/r190"
+          (cd "$d/r190" && sha256sum -c SHA256SUMS)
+          echo "1660bac32698cbf011199a4b3bb62edace1a8800efeae817d63882fc264bb65d  $d/r190/original.zip" | sha256sum -c -
+          unzip -q "$d/r190/original.zip" -d "$d/r188"
+          (cd "$d/r188" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r190/source.txt")" = "815f7e6b19e03d8bd49c6c8368230ef190b407b1"
+          test "$(cat "$d/r188/source.txt")" = "c6b110277112aa662360444b37a3e0c9146f9e8a"
+          cmp "$d/dual-witness-signed.bin" "$d/r188/dual-witness-signed.bin"
+          cmp "$d/dual-transaction-intent.bin" "$d/r192/dual-transaction-intent.bin"
+          cmp "$d/dual-transaction-registry.bin" "$d/r190/dual-consumption-registry.bin"
+          export R195_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution195 dual_receipt_tests::canonical -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R195_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          source=H((out/"original.zip").read_bytes())
+          q=H((d/"r188/original.zip").read_bytes())
+          assert q.hex()=="b6a146c8f96878757500d4a40c9eef4bc178a6fb9233d8da19bcd77cd85a09a5"
+          c=read("dual-terminal-checkpoint.bin");pin=read("dual-terminal-checkpoint-pin.bin")
+          assert len(c)==344 and c[:8]==b"R185DUAL" and H(c)==pin
+          assert c[312:]==H(D+b"DUAL-TERMINAL/v1\0"+c[:312])
+          assert c[264:312]==U(64)+U(64)+U(128)+U(130)+U(194)+U(18432)
+          signed=read("dual-witness-signed.bin");assert len(signed)==324
+          keys=[H(signed[i*108:i*108+44]) for i in range(3)]
+          admins=[bytes([i])*32 for i in (101,102,103)]
+          nonces=[bytes([i])*32 for i in (195,196,197)]
+          for family,name in [(keys,"dual-witness-keys.bin"),(admins,"dual-witness-admins.bin"),(nonces,"dual-witness-nonces.bin")]:
+              assert len(set(family))==3 and bytes(32) not in family
+              assert b"".join(family)==read(name)
+          messages=[D+b"DUAL-TERMINAL-WITNESS/v1\0"+pin+q+c+b"".join(keys+admins+nonces)+bytes([i+1]) for i in range(3)]
+          assert b"".join(messages)==read("dual-witness-messages.bin")
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              t=Path(tmp)
+              for i,msg in enumerate(messages):
+                  key=signed[i*108:i*108+44];sig=signed[i*108+44:(i+1)*108]
+                  assert key[:12]==bytes.fromhex("302a300506032b6570032100")
+                  (t/"key").write_bytes(key);(t/"msg").write_bytes(msg);(t/"sig").write_bytes(sig)
+                  subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(t/"key"),"-rawin","-in",str(t/"msg"),"-sigfile",str(t/"sig")],check=True,capture_output=True)
+          identity=H(D+b"DUAL-WITNESS-IDENTITY/v1\0"+pin+q+b"".join(keys+admins))
+          assert identity==read("dual-witness-identity-pin.bin")
+          fb=b"R189CON1"+identity+identity+U(1)+b"".join(nonces)+H(signed)
+          frame=fb+H(D+b"DUAL-WITNESS-CONSUME/v1\0"+fb)
+          ib=b"R191INT1"+identity+identity+H(b"")+U(0)+frame+H(signed)
+          intent=ib+H(D+b"DUAL-WITNESS-INTENT/v1\0"+ib)
+          trusted=H(intent);head=H(frame)
+          assert frame==read("dual-transaction-registry.bin") and len(frame)==240
+          assert intent==read("dual-transaction-intent.bin") and len(intent)==416
+          assert head==read("dual-transaction-head.bin")
+          assert trusted==read("dual-interruption-intent-pin.bin")
+          assert intent+frame+head+trusted==read("python-interruption-evidence.bin")
+          def build(o,i,p,s):
+              if s==bytes(32) or p!=trusted or len(o)>15361 or len(i)>417:return None
+              if len(i)!=416 or H(i)!=p:code=1
+              elif i!=intent:code=2
+              elif len(o)>240 or not frame.startswith(o):code=3
+              elif not o:code=4
+              elif len(o)==240:code=6
+              else:code=5
+              b=b"R195REC1"+s+pin+q+identity+identity+p+H(b"")+H(o)+H(i)+H(signed)+H(frame)+U(0)+U(len(o))+U(len(i))+bytes([code])
+              return b+H(D+b"DUAL-RECONCILIATION/v1\0"+b)
+          rows=[];receipts=[]
+          for n in range(241):
+              r=build(frame[:n],intent,trusted,source)
+              assert len(r)==417 and r[384]==(4 if n==0 else 6 if n==240 else 5)
+              receipts.append(r);rows.append(f"{n},{r[384]}\n")
+          corrupt=bytes([frame[0]^1])+frame[1:]
+          forged=bytes([intent[0]^1])+intent[1:]
+          for n,o,i,code in [(241,corrupt,intent,3),(242,frame,forged,1)]:
+              r=build(o,i,trusted,source);assert r[384]==code
+              receipts.append(r);rows.append(f"{n},{code}\n")
+          corpus=b"".join(receipts);index="".join(rows).encode()
+          assert len(corpus)==101331 and len(set(receipts))==243
+          assert corpus==read("dual-reconciliation-receipts.bin")
+          assert index==read("dual-reconciliation-index.csv")
+          complete=build(frame,intent,trusted,source)
+          def verify(r):
+              return len(r)==417 and r==complete
+          assert verify(complete)
+          rejects=0
+          for n in range(417):
+              x=complete[:n]+bytes([complete[n]^1])+complete[n+1:]
+              assert not verify(x)
+              assert not verify(complete[:n]);rejects+=2
+          assert build(frame,intent,trusted,bytes(32)) is None
+          assert build(frame,forged,H(forged),source) is None
+          assert not verify(receipts[0]);rejects+=3
+          assert rejects==837
+          (out/"python-reconciliation-receipts.bin").write_bytes(corpus)
+          (out/"python-reconciliation-index.csv").write_bytes(index)
+          (out/"dual-reconciliation-corpus-pin.bin").write_bytes(H(corpus))
+          (out/"dual-reconciliation-source.bin").write_bytes(source)
+          for name in ["dual-terminal-checkpoint.bin","dual-terminal-checkpoint-pin.bin","dual-witness-signed.bin","dual-witness-messages.bin","dual-witness-keys.bin","dual-witness-admins.bin","dual-witness-nonces.bin","dual-witness-identity-pin.bin","dual-transaction-intent.bin","dual-transaction-registry.bin","dual-transaction-head.bin","dual-interruption-intent-pin.bin","dual-reconciliation-receipts.bin","dual-reconciliation-index.csv"]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic canonical quarantine receipt qualification","receipts":243,"receipt_bytes":417,"corpus_bytes":101331,"native_rejection_targets":837,"independent_rejections":rejects,"combined_rejection_targets":1674,"byte_parity":True,"index_parity":True,"unique_receipts":243,"class_counts":{"preappend":1,"partial":239,"complete":1,"inconsistent":1,"untrusted_intent":1},"historical_rewrites":0,"independent_custody":False,"repair_authorized":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt *.csv result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution196-receipt-corpus
+          path: ${{ runner.temp }}/r196/export/
