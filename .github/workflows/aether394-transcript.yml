@@ -1,0 +1,24 @@
+name: AETHER-394 Exact TUF Acquisition Transcript
+on:
+  push:
+    paths:
+      - 'aether/393/**'
+      - 'aether/394/**'
+      - '.github/workflows/aether394-transcript.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-transcript-hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Qualify real Sigstore bootstrap and injected transcript recording
+        run: python3 -m unittest discover -s aether/394 -p 'test_*.py' -v
+      - name: Reconfirm observed bootstrap source without contacting remote
+        run: python3 aether/393/bootstrap_preflight.py
+      - name: Preserve independent historical custody HOLD
+        run: echo 'A real Sigstore candidate and reproducible updater transcript are not an independent historical trust anchor. HOLD.'
