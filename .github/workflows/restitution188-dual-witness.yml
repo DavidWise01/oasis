@@ -1,0 +1,126 @@
+name: RESTITUTION-188 unified terminal witness qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution188-dual-witness.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  witnesses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned terminal evidence and authenticate witnesses
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r188"
+          mkdir "$d" "$d/export" "$d/r184"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15521894106/zip" > "$d/export/original.zip"
+          echo "b6a146c8f96878757500d4a40c9eef4bc178a6fb9233d8da19bcd77cd85a09a5  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "2b094d7fe9ae23a805366e0de366851183683a25"
+          echo "1b0d7404b81cfdd773a1f95d4c77b48e62e5cc6cb8198b08fab62bf9dde38eb9  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r184"
+          (cd "$d/r184" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r184/source.txt")" = "5da965fc54d82264c9fa0e287604068c85c2c5cc"
+          cmp "$d/anchor-succession.bin" "$d/r184/anchor-succession.bin"
+          cmp "$d/second-anchor-history.bin" "$d/r184/second-anchor-history.bin"
+          export R187_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution187 dual_witness_tests::witnesses -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R187_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          qualification=H((out/"original.zip").read_bytes())
+          first=read("anchor-succession.bin");second=read("second-anchor-history.bin")
+          assert len(first)==len(second)==9216
+          trusted=read("recon-original-anchor-pin.bin");ep=read("second-anchor-epoch-pin.bin")
+          external=read("terminal-anchor-checkpoint-pin.bin")
+          head=read("anchor-succession-head.bin");sh=read("second-anchor-history-head.bin")
+          assert H(first[-144:])==head and H(second[-144:])==sh
+          ids=[f[i+80:i+112] for f in [first,second] for i in range(0,9216,144)]
+          assert len(set(ids))==128 and bytes(32) not in ids
+          body=b"R185DUAL"+trusted+ep+external+H(read("original.zip"))+H(first)+H(second)+head+sh+U(64)+U(64)+U(128)+U(130)+U(194)+U(18432)
+          c=body+H(D+b"DUAL-TERMINAL/v1\0"+body);pin=H(c)
+          assert c==read("dual-terminal-checkpoint.bin") and pin==read("dual-terminal-checkpoint-pin.bin")
+          assert first+second+c+pin==read("python-dual-terminal.bin")
+          signed=read("dual-witness-signed.bin")
+          assert len(signed)==324
+          keys=[signed[i*108:i*108+44] for i in range(3)]
+          signatures=[signed[i*108+44:(i+1)*108] for i in range(3)]
+          assert all(k[:12]==bytes.fromhex("302a300506032b6570032100") for k in keys)
+          fingerprints=[H(k) for k in keys]
+          admins=[bytes([i])*32 for i in [101,102,103]]
+          nonces=[bytes([i])*32 for i in [195,196,197]]
+          assert b"".join(fingerprints)==read("dual-witness-keys.bin")
+          assert b"".join(admins)==read("dual-witness-admins.bin")
+          assert b"".join(nonces)==read("dual-witness-nonces.bin")
+          def message(checkpoint,p,q,k,a,n,slot):
+              if len(checkpoint)!=344 or checkpoint[:8]!=b"R185DUAL" or p==bytes(32) or q==bytes(32) or H(checkpoint)!=p or not 0<=slot<3:return None
+              if checkpoint[312:]!=H(D+b"DUAL-TERMINAL/v1\0"+checkpoint[:312]) or checkpoint[264:288]!=U(64)+U(64)+U(128) or checkpoint[304:312]!=U(18432):return None
+              if int.from_bytes(checkpoint[296:304],"big")<=int.from_bytes(checkpoint[288:296],"big"):return None
+              if any(len(set(f))!=3 or bytes(32) in f for f in [k,a,n]):return None
+              return D+b"DUAL-TERMINAL-WITNESS/v1\0"+p+q+checkpoint+b"".join(k+a+n)+bytes([slot+1])
+          msgs=[message(c,pin,qualification,fingerprints,admins,nonces,i) for i in range(3)]
+          assert all(len(m)==759 for m in msgs)
+          assert b"".join(msgs)==read("dual-witness-messages.bin")
+          with tempfile.TemporaryDirectory(dir=d) as scratch:
+              t=Path(scratch)
+              def verify(key,msg,sig):
+                  if len(key)!=44 or len(sig)!=64 or msg is None:return False
+                  (t/"key.der").write_bytes(key);(t/"msg").write_bytes(msg);(t/"sig").write_bytes(sig)
+                  return subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(t/"key.der"),"-rawin","-in",str(t/"msg"),"-sigfile",str(t/"sig")],capture_output=True).returncode==0
+              def family(s,n=nonces):
+                  if len(s)!=324:return False
+                  for i in range(3):
+                      key=s[i*108:i*108+44];sig=s[i*108+44:(i+1)*108]
+                      if H(key)!=fingerprints[i] or not verify(key,message(c,pin,qualification,fingerprints,admins,n,i),sig):return False
+                  return True
+              assert family(signed)
+              rejects=0
+              for n in range(324):
+                  x=signed[:n]+bytes([signed[n]^1])+signed[n+1:]
+                  assert not family(x) and not family(signed[:n]);rejects+=2
+              for i in range(3):
+                  for j in range(3):
+                      if i==j:continue
+                      x=signed[:i*108]+signed[j*108:(j+1)*108]+signed[(i+1)*108:]
+                      y=signed[:i*108+44]+signatures[j]+signed[(i+1)*108:]
+                      assert not family(x) and not family(y);rejects+=2
+              for n in range(344):
+                  x=c[:n]+bytes([c[n]^1])+c[n+1:]
+                  assert message(x,pin,qualification,fingerprints,admins,nonces,0) is None;rejects+=1
+              assert message(c,pin,qualification,fingerprints,admins,nonces,3) is None
+              assert message(c,pin,qualification,[fingerprints[0]]*3,admins,nonces,0) is None
+              assert message(c,pin,qualification,fingerprints,[admins[0]]*3,nonces,0) is None
+              assert message(c,pin,qualification,fingerprints,admins,[nonces[0]]*3,0) is None
+              assert not family(signed,[bytes([i])*32 for i in [198,199,200]])
+              rejects+=5
+          assert rejects==1009
+          rebuilt=b"".join(msgs)+signed
+          assert len(rebuilt)==2601
+          (out/"python-dual-witness.bin").write_bytes(rebuilt)
+          for name in ["dual-terminal-checkpoint.bin","dual-terminal-checkpoint-pin.bin","dual-witness-signed.bin","dual-witness-messages.bin","dual-witness-keys.bin","dual-witness-admins.bin","dual-witness-nonces.bin"]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic unified terminal witness authentication","observations":128,"signatures_verified":3,"message_bytes":759,"total_message_bytes":2277,"signed_record_bytes":324,"combined_evidence_bytes":2601,"native_rejection_targets":1009,"independent_rejections":rejects,"message_parity":True,"independent_custody":False,"persistent_nonce_consumption":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution188-dual-witness
+          path: ${{ runner.temp }}/r188/export/
