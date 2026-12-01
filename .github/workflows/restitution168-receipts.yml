@@ -1,0 +1,99 @@
+name: RESTITUTION-168 canonical reconciliation receipt qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution168-receipts.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  receipts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover interruption evidence and reconstruct canonical receipt corpus
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r168"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15490464252/zip" > "$d/export/original.zip"
+          echo "7b20c33d9cabc0c9f11a23c22282a46432ad9800eb98a0a74ea7916be4f176c5  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "a52601f4a59485c2f39d7d2035b3bec923d87d75"
+          export R167_DIR="$d"
+          python3 -c 'import hashlib,os,pathlib; d=pathlib.Path(os.environ["R167_DIR"]); (d/"reconciliation-source.bin").write_bytes(hashlib.sha256((d/"export/original.zip").read_bytes()).digest())'
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution167 reconciliation_tests::receipts -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R167_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          source=H((out/"original.zip").read_bytes())
+          assert source==(d/"reconciliation-source.bin").read_bytes()
+          old=(d/"capacity-ledger.bin").read_bytes()
+          ledger=(d/"bound-successor-ledger.bin").read_bytes()
+          intent=(d/"rebound-successor-intent.bin").read_bytes()
+          before=ledger[:72]
+          assert len(old)==4608 and len(ledger)==144 and len(intent)==272
+          g=H(b"R154 shared capacity genesis");head=g;used=set()
+          for n in range(1,65):
+              f=old[(n-1)*72:n*72];nonce=f[8:40]
+              assert f[:8]==U(n) and nonce!=bytes(32) and nonce not in used
+              head=H(D+b"NONCE-LEDGER/v1\0"+head+U(n)+nonce)
+              assert f[40:]==head
+              used.add(nonce)
+          assert head==(d/"capacity-head.bin").read_bytes()
+          archive=bytes.fromhex("4cd2978384015b2aebc2d2ed3ed0a58b115a4591ef24d551580fe20a9d237421")
+          genesis=H(D+b"NONCE-EPOCH2/v1\0"+archive+g+head+H(old)+U(64)+U(128))
+          head=genesis
+          for n,f in [(65,before),(66,ledger[72:])]:
+              nonce=f[8:40]
+              assert f[:8]==U(n) and nonce!=bytes(32) and nonce not in used
+              head=H(D+b"NONCE-LEDGER/v1\0"+head+U(n)+nonce)
+              assert f[40:]==head
+              used.add(nonce)
+          pin=before[40:]
+          assert pin==(d/"bound-successor-head.bin").read_bytes()
+          assert head==(d/"rebound-head.bin").read_bytes()
+          assert intent[:8]==b"R161INT1" and intent[8:40]==genesis and intent[40:72]==pin
+          assert intent[72:144]==ledger[72:] and intent[240:]==H(D+b"SUCCESSOR-INTENT/v1\0"+intent[:240])
+          cases={x["case"]:x for x in map(json.loads,(d/"classification.jsonl").read_text().splitlines())}
+          assert len(cases)==834
+          corpus=b"";rows=[]
+          for n in range(73):
+              observed=ledger[:72+n]
+              code=6 if n==0 else 8 if n==72 else 7
+              name="preappend" if n==0 else "complete" if n==72 else f"partial-{n}"
+              cls={6:"SUCCESSOR_PREAPPEND_HOLD",7:"SUCCESSOR_PARTIAL_APPEND_HOLD",8:"SUCCESSOR_COMPLETE_UNANCHORED_HOLD"}[code]
+              case=cases[name]
+              assert case["classification"]==cls and case["observed_sha256"]==H(observed).hex() and case["intent_sha256"]==H(intent).hex()
+              body=b"R167REC1"+source+archive+genesis+pin+U(1)+H(old)+H(before)+H(intent)+H(intent)+H(observed)+U(len(intent))+U(len(observed))+bytes([code])
+              receipt=body+H(D+b"RECONCILIATION/v1\0"+body)
+              assert len(receipt)==353 and receipt[320]==code
+              corpus+=receipt
+              rows.append({"case":name,"code":code,"receipt_sha256":H(receipt).hex(),"classification":cls})
+          assert len(corpus)==25769 and corpus==(d/"reconciliation-receipts.bin").read_bytes()
+          assert len({x["receipt_sha256"] for x in rows})==73
+          for name in ["capacity-ledger.bin","capacity-head.bin","bound-successor-ledger.bin","bound-successor-head.bin","rebound-successor-intent.bin","rebound-head.bin","reconciliation-source.bin","reconciliation-receipts.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"python-receipts.bin").write_bytes(corpus)
+          (out/"receipt-index.jsonl").write_text("".join(json.dumps(x,sort_keys=True)+"\n" for x in rows))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic read-only canonical reconciliation receipts","receipts":73,"partial_positions":71,"receipt_bytes":353,"corpus_bytes":25769,"native_rejection_targets":708,"byte_parity":True,"independent_custody":False,"repair_enabled":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt *.json *.jsonl > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution168-reconciliation-receipts
+          path: ${{ runner.temp }}/r168/export/
