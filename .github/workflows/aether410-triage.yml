@@ -1,0 +1,31 @@
+name: AETHER-410 Evidence-Specific Remediation Triage
+on:
+  push:
+    paths:
+      - 'aether/410/**'
+      - '.github/workflows/aether410-triage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  classify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test failure-domain classification and immutable HOLD
+        run: python3 -m unittest discover -s aether/410 -p 'test_*.py' -v
+      - name: Preserve absent live AETHER-409 source as unknown
+        run: python3 aether/410/triage_acquisition.py --output aether410-results/triage.json
+      - name: Always archive classification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether410-remediation-triage-hold
+          path: aether410-results/triage.json
+          if-no-files-found: warn
+      - name: Preserve sovereign historical HOLD
+        if: always()
+        run: echo 'Missing run is not crypto failure; reported crypto failure needs complete log replay. HOLD.'
