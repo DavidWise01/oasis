@@ -1,0 +1,126 @@
+name: RESTITUTION-164 multi protocol persistent rebinding
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution164-rebinding.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rebinding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified successor and verify both temporal intents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r164"
+          mkdir "$d" "$d/export" "$d/r160" "$d/r155" "$d/r149"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15486620809/zip" > "$d/export/original.zip"
+          echo "755ca8cc9789e2048ea2971c3edc00c1930baf3ea35e9e65381d8f80b2a2fb9b  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp bound-successor-intent.bin python-intent.bin && cmp bound-successor-ledger.bin python-frame.bin)
+          test "$(cat "$d/source.txt")" = "c89d5d2c44417e476e837f4ea36bf807d850f449"
+          echo "37ae90038fb521a73b154b57b85ea8add88f44002655bfd1c48b5130796ab0bf  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r160"
+          (cd "$d/r160" && sha256sum -c SHA256SUMS)
+          echo "4cd2978384015b2aebc2d2ed3ed0a58b115a4591ef24d551580fe20a9d237421  $d/r160/original.zip" | sha256sum -c -
+          unzip -q "$d/r160/original.zip" -d "$d/r155"
+          (cd "$d/r155" && sha256sum -c SHA256SUMS)
+          echo "91609d652b8492c29bbf7ca6fb3cffc78ff9662db7fbb6a854d502497f9384aa  $d/r155/original.zip" | sha256sum -c -
+          unzip -q "$d/r155/original.zip" -d "$d/r149"
+          (cd "$d/r149" && sha256sum -c SHA256SUMS)
+          cmp "$d/capacity-ledger.bin" "$d/r155/capacity-ledger.bin"
+          cmp "$d/capacity-head.bin" "$d/r155/capacity-head.bin"
+          cp "$d/r149/"{exclusion-capsule,three-signatures,three-fingerprints,exclusion-epoch2,exclusion-epoch2-head}.bin "$d/"
+          export R163_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution163 multi_protocol_rebinding_tests::successor66 -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R163_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          old=(d/"capacity-ledger.bin").read_bytes()
+          assert len(old)==4608 and old==(d/"r155/capacity-ledger.bin").read_bytes()
+          g=H(b"R154 shared capacity genesis");head=g;used=set()
+          for n in range(1,65):
+              f=old[(n-1)*72:n*72];seq=n.to_bytes(8,"big");nonce=f[8:40]
+              assert f[:8]==seq and nonce!=bytes(32) and nonce not in used
+              head=H(D+b"NONCE-LEDGER/v1\0"+head+seq+nonce)
+              assert f[40:]==head
+              used.add(nonce)
+          assert head==(d/"capacity-head.bin").read_bytes()
+          archive=H((d/"r160/original.zip").read_bytes())
+          genesis=H(D+b"NONCE-EPOCH2/v1\0"+archive+g+head+H(old)+(64).to_bytes(8,"big")+(128).to_bytes(8,"big"))
+          head=genesis;ledger=b"";intents=b"";first_head=None
+          def verify(key,msg,sig,expected=True):
+              assert len(key)==44 and len(sig)==64
+              assert key[:12]==bytes.fromhex("302a300506032b6570032100")
+              (d/"key.der").write_bytes(key);(d/"msg").write_bytes(msg);(d/"sig").write_bytes(sig)
+              r=subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"msg"),"-sigfile",str(d/"sig")],capture_output=True)
+              assert (r.returncode==0)==expected
+          for n,v,tag,intent_name in [(65,1,"bound","bound-successor-intent.bin"),(66,2,"rebound","rebound-successor-intent.bin")]:
+              ch=(d/f"{tag}-challenge.bin").read_bytes()
+              r=(d/f"{tag}-response.bin").read_bytes()
+              sig=(d/f"{tag}-signature.bin").read_bytes()
+              assert len(r)==108 and len(sig)==64
+              assert ch[136:168]==H(r[:44])
+              if v==1:
+                  assert len(ch)==265 and ch[:8]==b"R135CHL1" and ch[200]==1
+                  nonce=ch[201:233]
+                  response=D+b"EXTERNAL-RESPONSE/v1\0"+ch
+              else:
+                  assert len(ch)==393 and ch[:8]==b"R148ADM1" and ch[328]==1
+                  nonce=ch[329:361]
+                  assert ch[8:40]==(d/"exclusion-epoch2-head.bin").read_bytes()
+                  assert ch[40:72]==H((d/"exclusion-epoch2.bin").read_bytes())
+                  assert ch[72:104]==H((d/"exclusion-capsule.bin").read_bytes())
+                  assert ch[361:]==H(D+b"EPOCH2-ADMISSION/v1\0"+ch[:361])
+                  response=D+b"EPOCH2-RESPONSE/v1\0"+ch
+              assert nonce not in used and nonce!=bytes(32)
+              seq=n.to_bytes(8,"big")
+              msg=D+b"SUCCESSOR-SIGN/v1\0"+genesis+head+seq+bytes([v])+H(ch)+nonce
+              assert msg==(d/f"{tag}-message.bin").read_bytes()
+              verify(r[:44],response,r[44:])
+              verify(r[:44],msg,sig)
+              if v==2:
+                  stale=D+b"SUCCESSOR-SIGN/v1\0"+genesis+genesis+(65).to_bytes(8,"big")+bytes([v])+H(ch)+nonce
+                  stale_sig=(d/"rebound-stale-signature.bin").read_bytes()
+                  assert stale==(d/"rebound-stale-message.bin").read_bytes() and stale!=msg
+                  verify(r[:44],stale,stale_sig)
+                  verify(r[:44],msg,stale_sig,False)
+              successor=H(D+b"NONCE-LEDGER/v1\0"+head+seq+nonce)
+              frame=seq+nonce+successor
+              body=b"R161INT1"+genesis+head+frame+H(ch)+H(r)+H(sig)
+              intent=body+H(D+b"SUCCESSOR-INTENT/v1\0"+body)
+              assert len(intent)==272 and intent==(d/intent_name).read_bytes()
+              if v==1:
+                  assert frame==(d/"python-frame.bin").read_bytes()
+                  assert intent==(d/"python-intent.bin").read_bytes()
+                  first_head=successor
+              ledger+=frame;intents+=intent;head=successor;used.add(nonce)
+          assert len(used)==66 and len(ledger)==144 and len(intents)==544
+          assert ledger==(d/"bound-successor-ledger.bin").read_bytes()
+          assert first_head==(d/"bound-successor-head.bin").read_bytes()
+          assert head==(d/"rebound-head.bin").read_bytes() and head!=first_head
+          assert not (d/"rebound-blocked-intent.bin").exists()
+          for name in ["capacity-ledger.bin","capacity-head.bin","bound-challenge.bin","bound-response.bin","bound-message.bin","bound-signature.bin","bound-successor-intent.bin","bound-successor-ledger.bin","bound-successor-head.bin","rebound-challenge.bin","rebound-response.bin","rebound-message.bin","rebound-signature.bin","rebound-stale-message.bin","rebound-stale-signature.bin","rebound-successor-intent.bin","rebound-head.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"python-intents.bin").write_bytes(intents)
+          (out/"python-ledger.bin").write_bytes(ledger)
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic multi-protocol persistent successor qualification","ancestral_consumptions":64,"successor_consumptions":2,"valid_signature_checks":5,"stale_signature_rejections":1,"intent_bytes":544,"ledger_bytes":144,"byte_parity":True,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution164-rebinding
+          path: ${{ runner.temp }}/r164/export/
