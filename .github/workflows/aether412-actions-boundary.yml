@@ -1,0 +1,34 @@
+name: AETHER-412 GitHub Actions Registration and HTTP Boundary
+on:
+  push:
+    paths:
+      - 'aether/412/**'
+      - '.github/workflows/aether412-actions-boundary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test registration and HTTP status discrimination
+        run: python3 -m unittest discover -s aether/412 -p 'test_*.py' -v
+      - name: Inspect actual Actions registration and run enumeration
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/412/actions_boundary.py --output aether412-output/boundary.json
+      - name: Preserve HOLD evidence even on a blocked API
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether412-actions-boundary-hold
+          path: aether412-output/boundary.json
+          if-no-files-found: warn
+      - name: Preserve historical evidence HOLD
+        if: always()
+        run: echo 'Workflow API accessibility does not prove independent time or custody. HOLD.'
