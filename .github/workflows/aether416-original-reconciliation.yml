@@ -1,0 +1,55 @@
+name: AETHER-416 Original Artifact Digest Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/416/**'
+      - '.github/workflows/aether416-original-reconciliation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-reconciliation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run original-artifact adversarial regression tests
+        run: python3 -m unittest discover -s aether/416 -p 'test_*.py' -v
+      - name: Obtain real AETHER-413 through AETHER-415 source receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether416-results
+          python3 - <<'PY'
+          import json,sys
+          from pathlib import Path
+          for phase in ("413","414","415"):
+              sys.path.insert(0,"aether/"+phase)
+          import http_artifact_triage as h
+          import upstream_run_admission as u
+          import archive_byte_admission as a
+          boundary=h.assess()
+          locator=u.assess(boundary)
+          receipt=a.assess(locator)
+          for name,record in (("boundary",boundary),("locator",locator),("aether415",receipt)):
+              Path("aether416-results/"+name+".json").write_text(
+                  json.dumps(record,sort_keys=True,separators=(",",":"))+"\n")
+              print(name,record["classification"])
+          PY
+      - name: Re-fetch and reconcile original AETHER-409 artifact bytes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/416/reconcile_original.py --aether415 aether416-results/aether415.json --output aether416-results/original.json
+      - name: Always archive actual and unknown HOLD reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether416-original-bytes-hold
+          path: aether416-results/
+          if-no-files-found: warn
+      - name: Preserve independent historical HOLD
+        if: always()
+        run: echo 'Matching GitHub-hosted ZIP bytes does not supply independent bootstrap custody or trusted time. HOLD.'
