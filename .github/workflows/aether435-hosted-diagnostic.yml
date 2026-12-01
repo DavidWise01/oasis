@@ -1,0 +1,34 @@
+name: AETHER-435 Original Run and First Failed Step Diagnostic
+on:
+  push:
+    paths:
+      - 'aether/435/**'
+      - '.github/workflows/aether435-hosted-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  first-original-diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 16 original-run diagnostic regression tests
+        run: python3 -m unittest discover -s aether/435 -p 'test_*.py' -v
+      - name: Observe registered AETHER-434 workflow and original execution
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/435/hosted_diagnostic.py --output aether435-output/diagnosis.json
+      - name: Preserve exact diagnostic HOLD result on missing evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether435-original-run-diagnostic-hold
+          path: aether435-output/diagnosis.json
+          if-no-files-found: warn
+      - name: Preserve historical and physical HOLD
+        if: always()
+        run: echo 'Registration and job conclusions do not independently establish source-artifact custody. HOLD.'
