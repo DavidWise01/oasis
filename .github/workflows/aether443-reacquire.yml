@@ -1,0 +1,100 @@
+name: AETHER-443 Reacquire Original 440 and Compare 441/442
+on:
+  push:
+    paths:
+      - 'aether/443/**'
+      - '.github/workflows/aether443-reacquire.yml'
+  workflow_dispatch:
+    inputs:
+      run_442:
+        description: 'Exact AETHER-442 original run ID (optional)'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reacquisition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute the 16 exact committed regression tests
+        run: python3 -m unittest discover -s aether/443 -p 'test_*.py' -v
+      - name: Acquire 442, 441 and original 440 evidence from GitHub
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_442: ${{ inputs.run_442 }}
+        run: |
+          mkdir -p aether443-output
+          python3 - <<'PY'
+          import hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          sys.path[:0]=['aether/441','aether/442','aether/443']
+          import hosted_marker as api
+          import cross_run as old
+          import reacquire as check
+          def unzip(data,allowed):
+              if not 0<len(data)<=1048576:raise ValueError('ZIP_BOUND')
+              with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                  parts=archive.infolist()
+                  if len(parts)!=1 or parts[0].filename not in allowed or not 0<parts[0].file_size<=65536:
+                      raise ValueError('ZIP_MEMBER')
+                  raw=archive.read(parts[0])
+              return raw,json.loads(raw)
+          def unique_run(workflow,commit):
+              page=api.get('/workflows/'+workflow+'/runs?head_sha='+commit+'&per_page=100')
+              records=page.get('workflow_runs',[])
+              if type(records) is not list or page.get('total_count')!=len(records):
+                  raise ValueError('RUN_PAGINATION')
+              matches=[r for r in records if r.get('head_sha')==commit]
+              if len(matches)!=1:raise ValueError('RUN_NOT_UNIQUE')
+              return matches[0]['id']
+          def artifact(run_id,name):
+              page=api.get('/runs/'+str(run_id)+'/artifacts?per_page=100')
+              records=page.get('artifacts',[])
+              if type(records) is not list or page.get('total_count')!=len(records):
+                  raise ValueError('ARTIFACT_PAGINATION')
+              matches=[a for a in records if a.get('name')==name and
+                       a.get('workflow_run',{}).get('id')==run_id and a.get('expired') is False]
+              if len(matches)!=1:raise ValueError('ARTIFACT_NOT_UNIQUE')
+              return api.fetch('/artifacts/'+str(matches[0]['id'])+'/zip',1048576)
+          result=check.assess()
+          try:
+              value=os.environ.get('RUN_442') or ''
+              if value and (not value.isascii() or not value.isdecimal() or int(value)<=0):
+                  raise ValueError('INPUT_RUN_ID')
+              run442=int(value) if value else unique_run('aether442-cross-run.yml',
+                   '210ff7fc1c41f3fd4f0aaa14a2bffa45a4c83d2a')
+              blob442=artifact(run442,'aether442-cross-run-receipt-hold')
+              _,outer=unzip(blob442,('cross-run.json','aether442-output/cross-run.json'))
+              if outer.get('classification')!='CLAIMED_440_CORRELATION_ARCHIVED_NOT_INDEPENDENTLY_RECHECKED_HOLD':
+                  raise ValueError('442_UNQUALIFIED_CLAIM')
+              run441=outer['source_441_run_id']
+              blob441=artifact(run441,'aether441-original-marked-job-hold')
+              raw441,inner=unzip(blob441,('hosted-marker.json','aether441-output/hosted-marker.json'))
+              if hashlib.sha256(blob441).hexdigest()!=outer['zip_sha256'] or hashlib.sha256(raw441).hexdigest()!=outer['member_sha256']:
+                  raise ValueError('442_441_ARCHIVE_DIGEST_MISMATCH')
+              fresh=api.live(inner['source_run_id'])
+              result=check.assess(outer,inner,fresh)
+          except Exception as error:
+              result={**check.HOLD,'classification':'LIVE_CROSS_RUN_REACQUISITION_UNAVAILABLE_HOLD',
+                      'error_type':type(error).__name__}
+          Path('aether443-output/reacquisition.json').write_text(
+              json.dumps(result,sort_keys=True,separators=(',',':'))+'\n')
+          print(result['classification'])
+          if result['classification']!='GITHUB_ORIGINAL_440_BYTES_REACQUIRED_AND_MATCHED_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Preserve bounded evidence or HOLD
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether443-original-440-reacquisition-hold
+          path: aether443-output/reacquisition.json
+          if-no-files-found: warn
+      - name: Preserve single-custody-domain authority
+        if: always()
+        run: echo 'GitHub reacquisition is not independent custody, trusted time or historical finality. HOLD.'
