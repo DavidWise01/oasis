@@ -1,0 +1,34 @@
+name: AETHER-409 End-to-End Hosted Evidence Acquisition
+on:
+  push:
+    paths:
+      - 'aether/409/**'
+      - '.github/workflows/aether409-acquire.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acquire-and-crosscheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test evidence path with isolated simulated inputs
+        run: python3 -m unittest discover -s aether/409 -p 'test_*.py' -v
+      - name: Query registered workflow and acquire real full-log and diagnostic receipts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/409/acquire_and_correlate.py --output aether409-results/acquisition.json
+      - name: Retain receipt regardless of evidence classification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether409-live-acquisition-hold
+          path: aether409-results/acquisition.json
+          if-no-files-found: warn
+      - name: Maintain independent historical HOLD
+        if: always()
+        run: echo 'Single GitHub custody domain cannot independently verify historical bootstrap keys or trusted time. HOLD.'
