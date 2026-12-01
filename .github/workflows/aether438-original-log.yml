@@ -1,0 +1,97 @@
+name: AETHER-438 Original Failed Job Log and Failure Domain
+on:
+  push:
+    paths:
+      - 'aether/438/**'
+      - '.github/workflows/aether438-original-log.yml'
+  workflow_dispatch:
+    inputs:
+      source_run_437:
+        description: 'Exact AETHER-437 diagnostic run ID (optional)'
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-log:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 18 original log regression tests
+        run: python3 -m unittest discover -s aether/438 -p 'test_*.py' -v
+      - name: Acquire genuine AETHER-437 receipt and original AETHER-434 log
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_437: ${{ inputs.source_run_437 }}
+        run: |
+          mkdir -p aether438-output
+          python3 - <<'PY'
+          import io,json,os,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/438')
+          import original_log as q
+          final={**q.HOLD,'classification':'DIRECT_CORROBORATION_NOT_OBSERVED_HOLD'}
+          try:
+              given=os.getenv('SOURCE_RUN_437') or ''
+              if given:
+                  if not given.isascii() or not given.isdecimal() or int(given)<=0:
+                      raise ValueError('RUN_437_ID_INVALID')
+                  run_id=int(given)
+              else:
+                  source_sha='c26ca2a3e6f7e3a9a42373585ba1d5540d5f5767'
+                  query='/workflows/aether437-direct-recheck.yml/runs?head_sha='+source_sha+'&per_page=100'
+                  listed=json.loads(q.read_api(query))
+                  rows=listed.get('workflow_runs',[])
+                  if type(rows) is not list or listed.get('total_count')!=len(rows):
+                      raise ValueError('INCOMPLETE_437_RUN_PAGE')
+                  matches=[r for r in rows if r.get('head_sha')==source_sha]
+                  if len(matches)!=1:
+                      raise ValueError('NO_UNIQUE_437_RUN')
+                  run_id=matches[0]['id']
+              run437=json.loads(q.read_api('/runs/'+str(run_id)))
+              if run437.get('head_sha')!='c26ca2a3e6f7e3a9a42373585ba1d5540d5f5767':
+                  raise ValueError('SOURCE_437_COMMIT_FORK')
+              artifacts=json.loads(q.read_api('/runs/'+str(run_id)+'/artifacts?per_page=100'))
+              entries=artifacts.get('artifacts',[])
+              if type(entries) is not list or artifacts.get('total_count')!=len(entries):
+                  raise ValueError('INCOMPLETE_437_ARTIFACT_PAGE')
+              matches=[a for a in entries if a.get('name')=='aether437-original-direct-recheck-hold' and
+                       a.get('expired') is False and a.get('workflow_run',{}).get('id')==run_id]
+              if len(matches)!=1:
+                  raise ValueError('NO_UNIQUE_437_ARTIFACT')
+              raw=q.read_api('/artifacts/'+str(matches[0]['id'])+'/zip',q.MAX_API)
+              with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                  members=archive.infolist()
+                  if len(members)!=1 or members[0].filename not in (
+                     'original-direct-recheck.json','aether437-output/original-direct-recheck.json'):
+                      raise ValueError('SOURCE_437_ARCHIVE_SHAPE')
+                  if not 0<members[0].file_size<=65536:
+                      raise ValueError('SOURCE_437_MEMBER_BOUND')
+                  direct=json.loads(archive.read(members[0]))
+              final=q.live(direct)
+          except Exception as error:
+              final={**q.HOLD,'classification':'AETHER438_LIVE_SOURCE_ACQUISITION_UNAVAILABLE_HOLD',
+                     'error_type':type(error).__name__}
+          out=Path('aether438-output/classification.json')
+          out.write_text(json.dumps(final,sort_keys=True,separators=(',',':'))+'\n')
+          print(final['classification'])
+          if final['classification'] not in (
+              'ORIGINAL_TEST_STEP_LOG_BYTES_OBSERVED_HOLD',
+              'ORIGINAL_ACQUISITION_STEP_LOG_BYTES_OBSERVED_HOLD',
+              'ORIGINAL_OTHER_STEP_LOG_BYTES_OBSERVED_HOLD'):
+              raise SystemExit(1)
+          PY
+      - name: Retain bounded classification without original raw logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether438-original-log-classification-hold
+          path: aether438-output/classification.json
+          if-no-files-found: warn
+      - name: Preserve immutable physical and independent historical HOLD
+        if: always()
+        run: echo 'Job log hashing and first-step identity do not prove an algorithmic cause or independent custody. HOLD.'
