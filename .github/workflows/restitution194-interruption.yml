@@ -1,0 +1,129 @@
+name: RESTITUTION-194 interruption classification qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution194-interruption.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  interruption:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned transaction evidence and classify interruptions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r194"
+          mkdir "$d" "$d/export" "$d/r190" "$d/r188"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15539525285/zip" > "$d/export/original.zip"
+          echo "8b9790acaaabba55be39b64a4a58b5eb17583fbc582d5e921a55ba10749a261b  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "a5f9562103f7a90d2ea6a2e9035378e8d086784a"
+          echo "7ceb2790993682aa0bf121d8960973e4cb3a64ce7f815ec0da6c2e2e0a60a873  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r190"
+          (cd "$d/r190" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r190/source.txt")" = "815f7e6b19e03d8bd49c6c8368230ef190b407b1"
+          echo "1660bac32698cbf011199a4b3bb62edace1a8800efeae817d63882fc264bb65d  $d/r190/original.zip" | sha256sum -c -
+          unzip -q "$d/r190/original.zip" -d "$d/r188"
+          (cd "$d/r188" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r188/source.txt")" = "c6b110277112aa662360444b37a3e0c9146f9e8a"
+          cmp "$d/dual-witness-signed.bin" "$d/r188/dual-witness-signed.bin"
+          cmp "$d/dual-consumption-registry.bin" "$d/r190/dual-consumption-registry.bin"
+          export R193_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution193 dual_interruption_tests::classify -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R193_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          q=H((d/"r188/original.zip").read_bytes())
+          assert q.hex()=="b6a146c8f96878757500d4a40c9eef4bc178a6fb9233d8da19bcd77cd85a09a5"
+          c=read("dual-terminal-checkpoint.bin");pin=read("dual-terminal-checkpoint-pin.bin")
+          assert len(c)==344 and c[:8]==b"R185DUAL" and H(c)==pin
+          assert c[312:]==H(D+b"DUAL-TERMINAL/v1\0"+c[:312])
+          assert c[264:312]==U(64)+U(64)+U(128)+U(130)+U(194)+U(18432)
+          signed=read("dual-witness-signed.bin");assert len(signed)==324
+          keys=[H(signed[i*108:i*108+44]) for i in range(3)]
+          admins=[bytes([i])*32 for i in (101,102,103)]
+          nonces=[bytes([i])*32 for i in (195,196,197)]
+          for family,name in [(keys,"dual-witness-keys.bin"),(admins,"dual-witness-admins.bin"),(nonces,"dual-witness-nonces.bin")]:
+              assert len(set(family))==3 and bytes(32) not in family
+              assert b"".join(family)==read(name)
+          messages=[D+b"DUAL-TERMINAL-WITNESS/v1\0"+pin+q+c+b"".join(keys+admins+nonces)+bytes([i+1]) for i in range(3)]
+          assert b"".join(messages)==read("dual-witness-messages.bin")
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              t=Path(tmp)
+              for i,msg in enumerate(messages):
+                  key=signed[i*108:i*108+44];sig=signed[i*108+44:(i+1)*108]
+                  assert key[:12]==bytes.fromhex("302a300506032b6570032100")
+                  (t/"key").write_bytes(key);(t/"msg").write_bytes(msg);(t/"sig").write_bytes(sig)
+                  subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(t/"key"),"-rawin","-in",str(t/"msg"),"-sigfile",str(t/"sig")],check=True,capture_output=True)
+          identity=H(D+b"DUAL-WITNESS-IDENTITY/v1\0"+pin+q+b"".join(keys+admins))
+          assert identity==read("dual-witness-identity-pin.bin")
+          fb=b"R189CON1"+identity+identity+U(1)+b"".join(nonces)+H(signed)
+          frame=fb+H(D+b"DUAL-WITNESS-CONSUME/v1\0"+fb)
+          ib=b"R191INT1"+identity+identity+H(b"")+U(0)+frame+H(signed)
+          intent=ib+H(D+b"DUAL-WITNESS-INTENT/v1\0"+ib)
+          trusted=H(intent);head=H(frame)
+          assert len(frame)==240 and len(intent)==416
+          assert frame==read("dual-transaction-registry.bin")
+          assert intent==read("dual-transaction-intent.bin")
+          assert head==read("dual-transaction-head.bin")
+          assert trusted==read("dual-interruption-intent-pin.bin")
+          assert intent+frame+head==read("python-transaction-evidence.bin")
+          def classify(observed,i,p):
+              if len(i)!=416 or p==bytes(32) or H(i)!=p:return "UNTRUSTED_INTENT_HOLD"
+              if i!=intent:return "INTENT_RECONSTRUCTION_MISMATCH_HOLD"
+              if len(observed)>240 or not frame.startswith(observed):return "INCONSISTENT_REGISTRY_HOLD"
+              if not observed:return "PREAPPEND_HOLD"
+              if len(observed)==240:return "COMPLETE_APPEND_HOLD"
+              return "PARTIAL_APPEND_HOLD"
+          rows=[];cases=0
+          for n in range(241):
+              expected="PREAPPEND_HOLD" if n==0 else "COMPLETE_APPEND_HOLD" if n==240 else "PARTIAL_APPEND_HOLD"
+              actual=classify(frame[:n],intent,trusted)
+              assert actual==expected
+              rows.append(f"{n},{actual}\n");cases+=1
+          table="".join(rows).encode()
+          assert table==read("dual-interruption-classifications.csv")
+          for n in range(240):
+              x=frame[:n]+bytes([frame[n]^1])+frame[n+1:]
+              assert classify(x,intent,trusted)=="INCONSISTENT_REGISTRY_HOLD";cases+=1
+          for n in range(416):
+              x=intent[:n]+bytes([intent[n]^1])+intent[n+1:]
+              assert classify(frame,x,trusted)=="UNTRUSTED_INTENT_HOLD"
+              assert classify(frame,intent[:n],trusted)=="UNTRUSTED_INTENT_HOLD";cases+=2
+          for n in range(32):
+              p=trusted[:n]+bytes([trusted[n]^1])+trusted[n+1:]
+              assert classify(frame,intent,p)=="UNTRUSTED_INTENT_HOLD";cases+=1
+          x=bytes([intent[0]^1])+intent[1:]
+          assert classify(frame,x,H(x))=="INTENT_RECONSTRUCTION_MISMATCH_HOLD"
+          assert classify(frame+b"\0",intent,trusted)=="INCONSISTENT_REGISTRY_HOLD"
+          assert classify(frame,intent,bytes(32))=="UNTRUSTED_INTENT_HOLD"
+          cases+=3
+          assert cases==1348
+          (out/"python-interruption-classifications.csv").write_bytes(table)
+          (out/"python-interruption-evidence.bin").write_bytes(intent+frame+head+trusted)
+          for name in ["dual-terminal-checkpoint.bin","dual-terminal-checkpoint-pin.bin","dual-witness-signed.bin","dual-witness-messages.bin","dual-witness-keys.bin","dual-witness-admins.bin","dual-witness-nonces.bin","dual-witness-identity-pin.bin","dual-transaction-intent.bin","dual-transaction-registry.bin","dual-transaction-head.bin","dual-interruption-intent-pin.bin","dual-interruption-classifications.csv"]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic read-only interrupted transaction classification","canonical_positions":241,"partial_positions":239,"native_classification_targets":1348,"independent_classifications":cases,"combined_targets":2696,"classification_parity":True,"evidence_bytes":720,"historical_rewrites":0,"automatic_repair":False,"physical_power_loss_qualified":False,"quarantine_release_authorized":False,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt *.csv result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution194-interruption
+          path: ${{ runner.temp }}/r194/export/
