@@ -1,0 +1,33 @@
+name: AETHER-418 Historical Regression Execution
+on:
+  push:
+    paths:
+      - 'aether/418/**'
+      - '.github/workflows/aether418-historical-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frozen-history:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run nine locally verified AETHER-418 harness tests
+        run: python3 -m unittest discover -s aether/418 -p 'test_*.py' -v
+      - name: Execute frozen AETHER-405 through AETHER-417 tests with blob pins
+        run: |
+          python3 aether/418/historical_regression.py \
+            --root . --output aether418-results/historical-regression.json
+      - name: Archive source-bound per-phase execution results even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether418-source-pinned-regressions-hold
+          path: aether418-results/historical-regression.json
+          if-no-files-found: warn
+      - name: Preserve historical authority HOLD
+        if: always()
+        run: echo 'Passing regression tests cannot establish independent historical custody or trusted time. HOLD.'
