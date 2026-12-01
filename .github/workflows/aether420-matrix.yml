@@ -1,0 +1,49 @@
+name: AETHER-420 Isolated Historical Matrix Qualification
+on:
+  push:
+    paths:
+      - 'aether/420/**'
+      - '.github/workflows/aether420-matrix.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  harness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run 11 locally qualified AETHER-420 tests
+        env:
+          AETHER420_CHECKOUT: ${{ github.workspace }}
+        run: python3 -m unittest discover -s aether/420 -p 'test_*.py' -v
+  historical-matrix:
+    needs: harness
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run original source-pinned historical phase
+        run: |
+          python3 aether/420/isolated_phase.py \
+            --root . \
+            --phase ${{ matrix.phase }} \
+            --output aether420-receipts/phase-${{ matrix.phase }}.json
+      - name: Preserve this exact phase result regardless of PASS or HOLD
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether420-phase-${{ matrix.phase }}-hold
+          path: aether420-receipts/phase-${{ matrix.phase }}.json
+          if-no-files-found: warn
+      - name: Preserve custody and physical HOLD
+        if: always()
+        run: echo 'A passing GitHub regression is not independent historical root custody. HOLD.'
