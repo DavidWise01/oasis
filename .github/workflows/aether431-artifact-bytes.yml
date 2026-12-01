@@ -1,0 +1,80 @@
+name: AETHER-431 Run-Bound Artifact Byte Verification
+on:
+  push:
+    paths:
+      - 'aether/431/**'
+      - '.github/workflows/aether431-artifact-bytes.yml'
+  workflow_dispatch:
+    inputs:
+      run_427:
+        description: 'Exact AETHER-427 source run ID (optional)'
+        type: string
+        required: false
+      run_428:
+        description: 'Exact AETHER-428 source run ID (optional)'
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-artifact-bytes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute the committed 16-case local fixture suite
+        run: python3 -m unittest discover -s aether/431 -p 'test_*.py' -v
+      - name: Query source runs and verify original ZIP bytes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PIN_427: ${{ inputs.run_427 }}
+          PIN_428: ${{ inputs.run_428 }}
+        run: |
+          mkdir -p aether431-output
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/431')
+          import artifact_bytes as verifier
+          base=verifier.API
+          for phase in ('427','428'):
+              candidate=os.getenv('PIN_'+phase) or ''
+              try:
+                  if candidate:
+                      if not (candidate.isascii() and candidate.isdecimal() and int(candidate)>0):
+                          raise ValueError('INVALID_RUN_INPUT')
+                      run_id=int(candidate)
+                  else:
+                      from urllib.parse import quote
+                      target=verifier.TARGETS[phase]
+                      path='/workflows/'+target['workflow'].rsplit('/',1)[-1]+'/runs?head_sha='+target['source_commit']+'&per_page=100'
+                      runs=json.loads(verifier.get_bytes(base+path,1048576))
+                      rows=runs.get('workflow_runs',[])
+                      if type(rows) is not list or runs.get('total_count')!=len(rows):
+                          raise ValueError('NONEXHAUSTIVE_SOURCE_RUN_PAGE')
+                      qualified=[r for r in rows if r.get('head_sha')==target['source_commit']]
+                      if len(qualified)!=1:
+                          raise ValueError('NO_UNIQUE_SOURCE_RUN')
+                      run_id=qualified[0]['id']
+                  result=verifier.live(phase,run_id)
+              except Exception as error:
+                  result={**verifier.HOLD,'phase':phase,
+                          'classification':'LIVE_SOURCE_ARTIFACT_UNAVAILABLE_HOLD',
+                          'error_type':type(error).__name__}
+              path=Path('aether431-output/phase-'+phase+'.json')
+              path.write_text(json.dumps(result,sort_keys=True,separators=(',',':'))+'\n')
+              print(phase,result['classification'])
+          PY
+      - name: Preserve both source-run receipts even when unavailable
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether431-run-bound-zip-byte-hold
+          path: aether431-output/
+          if-no-files-found: warn
+      - name: Preserve historical, physical and independent custody HOLD
+        if: always()
+        run: echo 'GitHub job/artifact byte correlation is not independent custody or historical finality. HOLD.'
