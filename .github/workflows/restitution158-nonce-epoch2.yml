@@ -1,0 +1,82 @@
+name: RESTITUTION-158 successor nonce epoch qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution158-nonce-epoch2.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  succession:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover exhausted ledger and qualify successor reservation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r158"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15440526866/zip" > "$d/export/original.zip"
+          echo "4cd2978384015b2aebc2d2ed3ed0a58b115a4591ef24d551580fe20a9d237421  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp capacity-ledger.bin python-ledger.bin)
+          test "$(cat "$d/source.txt")" = "240aa346680aeb96956c29af7ee266078f039eea"
+          export R157_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution157 nonce_epoch2_tests::conservation -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R157_DIR"])
+          out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          old=(d/"capacity-ledger.bin").read_bytes()
+          oldpin=(d/"capacity-head.bin").read_bytes()
+          archive=H((out/"original.zip").read_bytes())
+          g=H(b"R154 shared capacity genesis")
+          assert len(old)==4608
+          used=set();ordered=[];head=g
+          for n in range(1,65):
+              f=old[(n-1)*72:n*72]
+              seq=n.to_bytes(8,"big")
+              nonce=f[8:40]
+              assert f[:8]==seq and nonce==bytes([n])*32 and nonce not in used
+              head=H(D+b"NONCE-LEDGER/v1\0"+head+seq+nonce)
+              assert f[40:]==head
+              used.add(nonce);ordered.append(nonce)
+          assert head==oldpin and len(used)==64
+          genesis=H(D+b"NONCE-EPOCH2/v1\0"+archive+g+oldpin+H(old)+(64).to_bytes(8,"big")+(128).to_bytes(8,"big"))
+          assert genesis==(d/"nonce-epoch2-genesis.bin").read_bytes()
+          head=genesis;successor=b""
+          for n in range(65,129):
+              seq=n.to_bytes(8,"big");nonce=bytes([n])*32
+              assert nonce not in used
+              head=H(D+b"NONCE-LEDGER/v1\0"+head+seq+nonce)
+              successor+=seq+nonce+head
+              used.add(nonce);ordered.append(nonce)
+          assert len(used)==128 and len(successor)==4608
+          assert successor==(d/"nonce-epoch2-successor.bin").read_bytes()
+          assert head==(d/"nonce-epoch2-head.bin").read_bytes()
+          assert old==(d/"python-ledger.bin").read_bytes()
+          inventory=b"".join(ordered)
+          assert len(inventory)==4096
+          for name in ["capacity-ledger.bin","capacity-head.bin","nonce-epoch2-genesis.bin","nonce-epoch2-successor.bin","nonce-epoch2-head.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"python-successor.bin").write_bytes(successor)
+          (out/"combined-ledger.bin").write_bytes(old+successor)
+          (out/"combined-nonces.bin").write_bytes(inventory)
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic observation-only successor qualification","ancestral_consumptions":64,"proposed_successors":64,"combined_unique_nonces":128,"ancestral_bytes":4608,"successor_bytes":4608,"inventory_bytes":4096,"byte_mutation_targets":9216,"native_rejection_targets":13443,"byte_parity":True,"authenticated_successor_consumptions":0,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution158-nonce-epoch2
+          path: ${{ runner.temp }}/r158/export/
