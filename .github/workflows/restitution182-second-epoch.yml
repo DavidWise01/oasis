@@ -1,0 +1,116 @@
+name: RESTITUTION-182 second anchor epoch qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution182-second-epoch.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inheritance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned terminal checkpoint and qualify second epoch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r182"
+          mkdir "$d" "$d/export" "$d/r178"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15509380425/zip" > "$d/export/original.zip"
+          echo "54cda5e464ab483a70f635806e960f012fd5eb64dda58220d9ee9cd555d2e388  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "82878f8fa1afe83c4f3923ceb2a5da2da333e5ad"
+          echo "a782dc0f20e466bd506829f77cb10628cf9f070df14e3fa0a7c8bb754d7eec61  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r178"
+          (cd "$d/r178" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r178/source.txt")" = "0e4c0e23da9f7ffa9bb6a0fe4471a5001b25e541"
+          cmp "$d/anchor-succession.bin" "$d/r178/anchor-succession.bin"
+          cmp "$d/anchor-succession-head.bin" "$d/r178/anchor-succession-head.bin"
+          cmp "$d/recon-original-anchor.bin" "$d/r178/recon-original-anchor.bin"
+          export R181_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution181 second_anchor_epoch_tests::inherit -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          d=Path(os.environ["R181_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          terminal_artifact=H((out/"original.zip").read_bytes())
+          qualified=H((d/"original.zip").read_bytes())
+          artifact=H((d/"r178/original.zip").read_bytes())
+          assert artifact.hex()=="10505d06d84255af7619960aa3797d4e6c3b543dc5b92a4c606fe83cedbdf8bc"
+          anchor=(d/"recon-original-anchor.bin").read_bytes()
+          trusted=(d/"recon-original-anchor-pin.bin").read_bytes()
+          assert len(anchor)==288 and H(anchor)==trusted and anchor[:8]==b"R175ANC1"
+          assert anchor[256:]==H(D+b"RECONCILIATION-ANCHOR/v1\0"+anchor[:256])
+          assert anchor[232:256]==U(73)+U(66)+U(144)
+          history=(d/"anchor-succession.bin").read_bytes()
+          head=(d/"anchor-succession-head.bin").read_bytes()
+          assert len(history)==9216
+          parent=trusted;last=66;used={trusted}
+          for n in range(64):
+              f=history[n*144:(n+1)*144];tick=int.from_bytes(f[72:80],"big");obs=f[80:112]
+              assert f[:8]==b"R177SUC1" and f[8:40]==parent and f[40:72]==artifact
+              assert tick==67+n and tick>last and obs==H(U(n+1)) and obs not in used and obs!=bytes(32)
+              assert f[112:]==H(D+b"ANCHOR-SUCCESSION/v1\0"+f[:112])
+              parent=H(f);last=tick;used.add(obs)
+          assert parent==head and last==130 and len(used)==65
+          cb=b"R179CHK1"+trusted+artifact+qualified+H(history)+head+U(64)+U(last)+U(len(history))
+          checkpoint=cb+H(D+b"ANCHOR-TERMINAL/v1\0"+cb)
+          external=H(checkpoint)
+          assert checkpoint==(d/"terminal-anchor-checkpoint.bin").read_bytes()
+          assert external==(d/"terminal-anchor-checkpoint-pin.bin").read_bytes()
+          assert history+checkpoint+external==(d/"python-terminal-evidence.bin").read_bytes()
+          eb=b"R181EPC2"+external+terminal_artifact+trusted+head+H(history)+U(64)+U(last)+U(64)
+          epoch=eb+H(D+b"ANCHOR-EPOCH2/v1\0"+eb)
+          pin=H(epoch)
+          assert len(epoch)==224 and epoch==(d/"second-anchor-epoch.bin").read_bytes()
+          assert pin==(d/"second-anchor-epoch-pin.bin").read_bytes()
+          def propose(e,p,obs,tick):
+              if len(e)!=224 or p==bytes(32) or H(e)!=p or e!=epoch:return None
+              if obs in used or obs in {bytes(32),external,pin} or tick<=last:return None
+              body=b"R181SUC2"+p+terminal_artifact+U(tick)+obs
+              return body+H(D+b"ANCHOR-EPOCH2-SUCCESSOR/v1\0"+body)
+          fresh=H(b"R181 first second epoch observation")
+          frame=propose(epoch,pin,fresh,131)
+          assert frame is not None and len(frame)==144 and frame==(d/"second-anchor-first-proposal.bin").read_bytes()
+          rejects=0
+          for n in range(64):
+              assert propose(epoch,pin,history[n*144+80:n*144+112],131) is None;rejects+=1
+          for t in [0,66,129,130]:
+              assert propose(epoch,pin,fresh,t) is None;rejects+=1
+          for o in [bytes(32),trusted,external,pin]:
+              assert propose(epoch,pin,o,131) is None;rejects+=1
+          for n in range(224):
+              x=epoch[:n]+bytes([epoch[n]^1])+epoch[n+1:]
+              assert propose(x,pin,fresh,131) is None
+              assert propose(epoch[:n],pin,fresh,131) is None;rejects+=2
+          for n in range(32):
+              x=pin[:n]+bytes([pin[n]^1])+pin[n+1:]
+              assert propose(epoch,x,fresh,131) is None;rejects+=1
+          forged=bytes([epoch[0]^1])+epoch[1:]
+          assert propose(forged,H(forged),fresh,131) is None;rejects+=1
+          assert rejects==553
+          rebuilt=epoch+pin+frame
+          assert len(rebuilt)==400
+          (out/"python-second-epoch.bin").write_bytes(rebuilt)
+          for name in ["recon-original-anchor.bin","recon-original-anchor-pin.bin","anchor-succession.bin","anchor-succession-head.bin","terminal-anchor-checkpoint.bin","terminal-anchor-checkpoint-pin.bin","second-anchor-epoch.bin","second-anchor-epoch-pin.bin","second-anchor-first-proposal.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic observation-only second anchor epoch inheritance","inherited_observations":64,"second_epoch_reserved_capacity":64,"first_proposal_count":1,"inherited_logical_tick":130,"proposed_logical_tick":131,"genesis_bytes":224,"external_pin_bytes":32,"proposal_bytes":144,"reconstructed_bytes":400,"native_rejection_targets":553,"independent_rejections":rejects,"byte_parity":True,"persistent_consumption":False,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution182-second-anchor-epoch
+          path: ${{ runner.temp }}/r182/export/
