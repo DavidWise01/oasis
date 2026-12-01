@@ -1,0 +1,102 @@
+name: AETHER-437 Original 434 Direct Job Recheck
+on:
+  push:
+    paths:
+      - 'aether/437/**'
+      - '.github/workflows/aether437-direct-recheck.yml'
+  workflow_dispatch:
+    inputs:
+      diagnostic_run_id:
+        description: 'Exact AETHER-435 run ID; blank attempts pinned discovery'
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  direct-recheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run exact committed 14-test regression suite
+        run: python3 -m unittest discover -s aether/437 -p 'test_*.py' -v
+      - name: Fetch original diagnostic ZIP and independent original 434 job metadata
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DIAGNOSTIC_RUN_ID: ${{ inputs.diagnostic_run_id }}
+        run: |
+          mkdir -p aether437-output
+          python3 - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path[:0]=['aether/436','aether/437']
+          import diagnostic_zip as source
+          import original_recheck as recheck
+          result={**recheck.HOLD,'classification':'ORIGINAL_DIRECT_EVIDENCE_UNAVAILABLE_HOLD'}
+          try:
+              proposed=os.getenv('DIAGNOSTIC_RUN_ID') or ''
+              if proposed:
+                  if not proposed.isascii() or not proposed.isdecimal() or int(proposed)<=0:
+                      raise ValueError('BAD_DIAGNOSTIC_RUN_ID')
+                  source_run=int(proposed)
+              else:
+                  query='/workflows/aether435-hosted-diagnostic.yml/runs?head_sha='+source.SOURCE_SHA+'&per_page=100'
+                  listed=json.loads(source.request_bytes(query))
+                  runs=listed.get('workflow_runs',[])
+                  if type(runs) is not list or listed.get('total_count')!=len(runs):
+                      raise ValueError('INCOMPLETE_DIAGNOSTIC_RUN_PAGE')
+                  matches=[r for r in runs if r.get('head_sha')==source.SOURCE_SHA]
+                  if len(matches)!=1:
+                      raise ValueError('NO_UNIQUE_DIAGNOSTIC_RUN')
+                  source_run=matches[0]['id']
+              def fetch(path):
+                  return json.loads(source.request_bytes(path))
+              run435=fetch('/runs/'+str(source_run))
+              attempt=run435['run_attempt']
+              jobpage=fetch('/runs/'+str(source_run)+'/attempts/'+str(attempt)+'/jobs?per_page=100')
+              artpage=fetch('/runs/'+str(source_run)+'/artifacts?per_page=100')
+              if jobpage.get('total_count')!=len(jobpage.get('jobs',[])) or artpage.get('total_count')!=len(artpage.get('artifacts',[])):
+                  raise ValueError('INCOMPLETE_SOURCE_PAGES')
+              jobs=[j for j in jobpage['jobs'] if j.get('name')==source.JOB]
+              arts=[a for a in artpage['artifacts'] if a.get('name')==source.ARTIFACT]
+              if len(jobs)!=1 or len(arts)!=1:
+                  raise ValueError('DIAGNOSTIC_JOB_OR_ARTIFACT_NOT_UNIQUE')
+              archive=source.request_bytes('/artifacts/'+str(arts[0]['id'])+'/zip')
+              verified=source.verify(run435,jobs,arts,archive)
+              raw,diag=source.unpack(archive)
+              if verified['classification']!='ORIGINAL_435_DIAGNOSTIC_ZIP_OBSERVED_HOLD':
+                  raise ValueError('SOURCE_NOT_QUALIFIED')
+              if diag.get('classification') in ('ORIGINAL_FAILED_STEP_OBSERVED_HOLD','EXACT_ORIGINAL_JOB_SUCCESS_OBSERVED_HOLD'):
+                  run434=fetch('/runs/'+str(diag['run_id']))
+                  jobs434=fetch('/runs/'+str(diag['run_id'])+'/attempts/'+str(diag['run_attempt'])+'/jobs?per_page=100')
+                  if jobs434.get('total_count')!=len(jobs434.get('jobs',[])):
+                      raise ValueError('INCOMPLETE_ORIGINAL_JOBS')
+                  matches=[j for j in jobs434['jobs'] if j.get('id')==diag['job_id']]
+                  if len(matches)!=1:
+                      raise ValueError('ORIGINAL_JOB_NOT_UNIQUE')
+                  result=recheck.compare(diag,run434,matches[0])
+              else:
+                  result=recheck.compare(diag,None,None)
+              result['diagnostic_zip_sha256']=verified['original_zip_sha256']
+          except Exception as error:
+              result={**recheck.HOLD,'classification':'ORIGINAL_DIRECT_ACQUISITION_UNAVAILABLE_HOLD',
+                      'error_type':type(error).__name__}
+          path=Path('aether437-output/original-direct-recheck.json')
+          path.write_text(json.dumps(result,sort_keys=True,separators=(',',':'))+'\n')
+          print(result['classification'])
+          if result['classification']!='ORIGINAL_434_JOB_DIRECTLY_CORROBORATED_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Preserve bounded HOLD result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether437-original-direct-recheck-hold
+          path: aether437-output/
+          if-no-files-found: warn
+      - name: Preserve physical and independent custody HOLD
+        if: always()
+        run: echo 'Independent API requery inside the GitHub domain is not independent historical custody. HOLD.'
