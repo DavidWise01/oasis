@@ -1,0 +1,34 @@
+name: AETHER-429 Actions Registration and Run Observation
+on:
+  push:
+    paths:
+      - 'aether/429/**'
+      - '.github/workflows/aether429-registration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  registration-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run 16 source-pinned local registration tests
+        run: python3 -m unittest discover -s aether/429 -p 'test_*.py' -v
+      - name: Query actual GitHub Actions workflow IDs and exact source-commit runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/429/workflow_registration.py --out aether429-output/registration.json
+      - name: Retain evidence even if registration or runs are unavailable
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether429-registration-and-run-hold
+          path: aether429-output/registration.json
+          if-no-files-found: warn
+      - name: Preserve sovereign and historical HOLD
+        if: always()
+        run: echo 'Registered workflow or matched GitHub run is not independent custody or trusted historical time. HOLD.'
