@@ -1,0 +1,46 @@
+name: AETHER-401 Hosted Evidence Artifact Intake
+on:
+  push:
+    paths:
+      - 'aether/401/**'
+      - '.github/workflows/aether401-artifact-intake.yml'
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: 'Verified AETHER-400 workflow run ID (blank means unobserved)'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence-intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run artifact and provenance admission regression tests
+        run: python3 -m unittest discover -s aether/401 -p 'test_*.py' -v
+      - name: Inspect exact AETHER-400 artifact when identified
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          if [ -n "$SOURCE_RUN_ID" ]; then
+            case "$SOURCE_RUN_ID" in *[!0-9]*) echo 'Invalid run ID'; exit 2 ;; esac
+            python3 aether/401/artifact_intake.py --source-run-id "$SOURCE_RUN_ID" --output aether401-output/intake.json
+          else
+            python3 aether/401/artifact_intake.py --output aether401-output/intake.json
+          fi
+      - name: Archive HOLD and unknown outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether401-evidence-intake-hold
+          path: aether401-output/intake.json
+          if-no-files-found: warn
+      - name: Preserve independent historical HOLD
+        if: always()
+        run: echo 'GitHub-hosted execution evidence is not an independent timestamp or outside-held bootstrap. HOLD.'
