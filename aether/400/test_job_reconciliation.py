@@ -92,4 +92,15 @@ class Jobs400(unittest.TestCase):
   x=self.assess()
   for k in ("historical_finality_verified","trusted_timestamp_verified","physical_act_allowed"):
    self.assertFalse(x[k])
+ def test_discover_exact_push_run(self):
+  source={"total_count":1,"workflow_runs":[self.run]}
+  answer=m.discover(lambda _:json.dumps(source).encode())
+  self.assertEqual(answer,456)
+ def test_discover_no_runs_unknown(self):
+  source={"total_count":0,"workflow_runs":[]}
+  self.assertIsNone(m.discover(lambda _:json.dumps(source).encode()))
+ def test_discover_truncation_quarantined(self):
+  source={"total_count":101,"workflow_runs":[self.run]}
+  with self.assertRaisesRegex(ValueError,"RUNS_PAGINATION_UNRESOLVED"):
+   m.discover(lambda _:json.dumps(source).encode())
 if __name__=="__main__":unittest.main()
