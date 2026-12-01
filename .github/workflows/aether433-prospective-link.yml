@@ -1,0 +1,21 @@
+name: AETHER-433 Prospective Upstream Link
+on:
+  push:
+    paths:
+      - 'aether/433/**'
+      - '.github/workflows/aether433-prospective-link.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prospective:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute nine source-identical prospective-link tests
+        run: python3 -m unittest discover -s aether/433 -p 'test_*.py' -v
+      - name: Preserve historical provenance HOLD
+        run: echo 'Prospective source-link fields do not backfill missing 428 lineage. HOLD.'
