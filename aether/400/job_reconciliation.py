@@ -114,6 +114,24 @@ def diagnose(run_id,transport=None,fetch_logs=True):
           "REQUIRED_STEP_FAILED")
  return {**result,"classification":"HOSTED_REQUIRED_STEPS_CONFIRMED_HOLD",
    "required_steps_successful":len(REQUIRED),"jobs_inspected":len(jobs)}
+def discover(transport=None):
+ """Enumerate push and dispatch runs by workflow, not PR-only commit wrappers."""
+ url=API+"/actions/workflows/aether398-unified-qualification.yml/runs?head_sha="+COMMIT+"&per_page=100"
+ data=json_api(url,transport)
+ runs=data.get("workflow_runs");total=data.get("total_count")
+ require(type(runs) is list and type(total) is int and 0<=total<=100 and len(runs)==total,
+         "RUNS_PAGINATION_UNRESOLVED")
+ matching=[]
+ for item in runs:
+  require(type(item) is dict and type(item.get("id")) is int,"RUN_DISCOVERY_SCHEMA")
+  path=item.get("path","")
+  if item.get("head_sha")==COMMIT and type(path) is str and (
+      path==WORKFLOW or path.startswith(WORKFLOW+"@")) and item.get("event") in ("push","workflow_dispatch"):
+   matching.append(item)
+ if not matching:return None
+ matching.sort(key=lambda x:(x.get("created_at",""),x["id"],x.get("run_attempt",0)))
+ return matching[-1]["id"]
+
 def assess(run_id,transport=None,fetch_logs=True):
  if run_id is None:return {**HOLD,"classification":"RUN_ID_UNKNOWN_HOLD"}
  try:return diagnose(run_id,transport,fetch_logs)
@@ -126,7 +144,15 @@ def main():
  parser.add_argument("--output",type=Path)
  parser.add_argument("--no-logs",action="store_true")
  args=parser.parse_args()
- result=assess(args.run_id,fetch_logs=not args.no_logs)
+ if args.run_id is not None:
+  result=assess(args.run_id,fetch_logs=not args.no_logs)
+ else:
+  try:
+   discovered=discover()
+   result=assess(discovered,fetch_logs=not args.no_logs)
+  except (ValueError,TypeError,KeyError,AttributeError,OSError,urllib.error.URLError) as exc:
+   result={**HOLD,"classification":"RUN_DISCOVERY_QUARANTINE_HOLD",
+           "reason":str(exc)[:140]}
  raw=canonical(result)+b"\n"
  if args.output:
   args.output.parent.mkdir(parents=True,exist_ok=True)
