@@ -1,0 +1,36 @@
+name: AETHER-444 Original 443 Workflow Blocker
+on:
+  push:
+    paths:
+      - 'aether/444/**'
+      - '.github/workflows/aether444-blocker.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  first-blocker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute exact committed sixteen blocker tests
+        run: python3 -m unittest discover -s aether/444 -p 'test_*.py' -v
+      - name: Observe exact original AETHER-443 registration and first blocker
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether444-output
+          python3 aether/444/blocker.py --out aether444-output/blocker.json
+      - name: Preserve bounded original blocker receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether444-original-hosted-blocker-hold
+          path: aether444-output/blocker.json
+          if-no-files-found: warn
+      - name: Preserve immutable historical and independent custody HOLD
+        if: always()
+        run: echo 'Original Actions access, first failure, and actual artifact contents must be independently observed. HOLD.'
