@@ -1,0 +1,99 @@
+name: RESTITUTION-155 full temporal capacity qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution155-capacity.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capacity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover qualified admission and verify full shared ledger
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r155"
+          mkdir "$d" "$d/export"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15436162685/zip" > "$d/export/original.zip"
+          echo "91609d652b8492c29bbf7ca6fb3cffc78ff9662db7fbb6a854d502497f9384aa  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp epoch2-admission-challenges.bin python-admission.bin)
+          test "$(cat "$d/source.txt")" = "6437e2a3296bbbf3566ebd05b5b3422c27e9da2a"
+          export R154_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution154 shared_capacity_tests::exhaustion -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,shutil
+          from pathlib import Path
+          d=Path(os.environ["R154_DIR"])
+          ev=d/"capacity-evidence"
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          cap=(d/"exclusion-capsule.bin").read_bytes()
+          epoch=(d/"exclusion-epoch2.bin").read_bytes()
+          ep=(d/"exclusion-epoch2-head.bin").read_bytes()
+          roots=(d/"exclusion-epoch2-roots.bin").read_bytes()
+          ca=bytes.fromhex("ab783d690847a9800e5a609e2f0011b5b21dc03af94688484a66e394be32c25e")
+          wa=bytes.fromhex("f373ead7b1b2e03885ba567c1e334a56135970ae8255b36384a205bcc7d91424")
+          excluded={roots[j:j+32] for j in range(0,len(roots),32)}
+          assert len(roots)==2432 and len(excluded)==76
+          keys=set()
+          def verify(label,n,v):
+              ch=(ev/f"{label}-challenge.bin").read_bytes()
+              r=(ev/f"{label}-response.bin").read_bytes()
+              assert len(r)==108 and r[:12]==bytes.fromhex("302a300506032b6570032100")
+              k=H(r[:44]); keys.add(k); assert k not in excluded
+              nonce=bytes([n])*32
+              if v==1:
+                  body=b"R135CHL1"+H(cap)+cap[48:80]+cap[4976:5008]+ca+k+bytes([101])*32+bytes([1])+nonce
+                  assert len(ch)==265 and ch[:233]==body
+                  msg=D+b"EXTERNAL-RESPONSE/v1\0"+ch
+              else:
+                  body=b"R148ADM1"+ep+H(epoch)+H(cap)+wa+k+bytes([202])*32+bytes([203])*32+b"".join(bytes([x])*32 for x in [101,102,103])+bytes([1])+nonce
+                  assert len(ch)==393 and ch==body+H(D+b"EPOCH2-ADMISSION/v1\0"+body)
+                  msg=D+b"EPOCH2-RESPONSE/v1\0"+ch
+              (d/"key.der").write_bytes(r[:44]);(d/"sig").write_bytes(r[44:]);(d/"msg").write_bytes(msg)
+              subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"msg"),"-sigfile",str(d/"sig")],check=True,stdout=subprocess.DEVNULL)
+              return ch,r,nonce
+          g=H(b"R154 shared capacity genesis"); head=g; ledger=b""; intents=b""; consumed=set()
+          for n in range(1,65):
+              label=f"{n:02}"
+              ch,r,nonce=verify(label,n,1 if n%2 else 2)
+              assert nonce not in consumed
+              consumed.add(nonce)
+              seq=n.to_bytes(8,"big")
+              successor=H(D+b"NONCE-LEDGER/v1\0"+head+seq+nonce)
+              frame=seq+nonce+successor
+              body=b"R140INT1"+g+head+seq+nonce+successor+H(ch)+H(r)
+              intent=body+H(D+b"NONCE-INTENT/v1\0"+body)
+              assert len(intent)==240 and intent==(ev/f"{label}-intent.bin").read_bytes()
+              ledger+=frame;intents+=intent;head=successor
+          for v in [1,2]:
+              _,_,nonce=verify(f"overflow-{v}",65,v)
+              assert nonce not in consumed
+          assert len(keys)==1 and len(consumed)==64
+          assert len(ledger)==4608 and ledger==(d/"capacity-ledger.bin").read_bytes()
+          assert len(intents)==15360 and head==(d/"capacity-head.bin").read_bytes()
+          assert not (d/"capacity-blocked-intent.bin").exists()
+          out=d/"export"
+          shutil.copytree(ev,out/"capacity-evidence")
+          for name in ["capacity-ledger.bin","capacity-head.bin"]:
+              shutil.copyfile(d/name,out/name)
+          (out/"python-ledger.bin").write_bytes(ledger)
+          (out/"python-intents.bin").write_bytes(intents)
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic shared capacity qualification","consumed":64,"epoch1":32,"epoch2":32,"native_replay_rejection_targets":128,"native_capacity_rejection_targets":2,"signatures_reverified":66,"ledger_bytes":4608,"intent_bytes":15360,"byte_parity":True,"synthetic_fingerprint":next(iter(keys)).hex(),"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution155-capacity
+          path: ${{ runner.temp }}/r155/export/
