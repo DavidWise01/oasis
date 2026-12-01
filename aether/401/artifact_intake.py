@@ -122,7 +122,16 @@ def fetch(run_id,loader=None,artifact_loader=None):
   # deliberately never reused as Authorization to the archive host.
   h={"Accept":"application/vnd.github+json","User-Agent":"AETHER-401-RS"}
   if os.getenv("GITHUB_TOKEN"):h["Authorization"]="Bearer "+os.environ["GITHUB_TOKEN"]
-  with urllib.request.urlopen(urllib.request.Request(url,headers=h),timeout=20) as resp:
+  class RemoveCredentialOnRedirect(urllib.request.HTTPRedirectHandler):
+   def redirect_request(self,request,fp,code,message,headers,newurl):
+    ensure(newurl.startswith("https://"),"NON_HTTPS_ARTIFACT_REDIRECT")
+    next_request=super().redirect_request(request,fp,code,message,headers,newurl)
+    ensure(next_request is not None,"ARTIFACT_REDIRECT_REFUSED")
+    next_request.remove_header("Authorization")
+    next_request.remove_unredirected_header("Authorization")
+    return next_request
+  opener=urllib.request.build_opener(RemoveCredentialOnRedirect())
+  with opener.open(urllib.request.Request(url,headers=h),timeout=20) as resp:
    payload=resp.read(1048577)
  else:payload=artifact_loader(url)
  report,report_hash=extract_zip(payload)
