@@ -1,0 +1,46 @@
+name: AETHER-404 Frozen Diagnostic Evidence Intake
+on:
+  push:
+    paths:
+      - 'aether/404/**'
+      - '.github/workflows/aether404-diagnostic-intake.yml'
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: 'Actual AETHER-403 run ID (blank means RUN_NOT_OBSERVED)'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reconcile-diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute bounded provenance and failure-classification regressions
+        run: python3 -m unittest discover -s aether/404 -p 'test_*.py' -v
+      - name: Inspect actual AETHER-403 artifact if run ID provided
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          if [ -n "$SOURCE_RUN_ID" ]; then
+            case "$SOURCE_RUN_ID" in *[!0-9]*) echo 'Invalid source run ID'; exit 2 ;; esac
+            python3 aether/404/diagnostic_intake.py --source-run-id "$SOURCE_RUN_ID" --out aether404-output/diagnostic-intake.json
+          else
+            python3 aether/404/diagnostic_intake.py --out aether404-output/diagnostic-intake.json
+          fi
+      - name: Retain unknown or failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether404-diagnostic-intake-hold
+          path: aether404-output/diagnostic-intake.json
+          if-no-files-found: warn
+      - name: Preserve historical custody HOLD
+        if: always()
+        run: echo 'No independent TUF bootstrap custody or authenticated historical time is inferred. HOLD.'
