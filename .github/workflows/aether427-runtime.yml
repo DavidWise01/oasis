@@ -1,0 +1,46 @@
+name: AETHER-427 Prospective Runtime Fingerprint
+on:
+  push:
+    paths:
+      - 'aether/427/**'
+      - '.github/workflows/aether427-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime-fingerprint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Capture this job's prospective runtime and workflow identity
+        run: python3 aether/427/runtime_fingerprint.py --out aether427-output/runtime.json
+      - name: Execute 18 prospective fingerprint regression tests
+        run: python3 -m unittest discover -s aether/427 -p 'test_*.py' -v
+      - name: Read back and verify captured runtime receipt
+        run: |
+          python3 - <<'PY'
+          import importlib.util,json,os
+          spec=importlib.util.spec_from_file_location('runtime_fingerprint','aether/427/runtime_fingerprint.py')
+          module=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          with open('aether427-output/runtime.json','rb') as file:
+              receipt=json.load(file)
+          expected={'run_id':int(os.environ['GITHUB_RUN_ID']),
+                    'run_attempt':int(os.environ['GITHUB_RUN_ATTEMPT']),
+                    'job_key':os.environ['GITHUB_JOB'],
+                    'source_commit':os.environ['GITHUB_SHA']}
+          print(module.verify(receipt,expected)['classification'])
+          PY
+      - name: Retain bounded prospective receipt even if subsequent tests fail
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether427-prospective-runtime-hold
+          path: aether427-output/runtime.json
+          if-no-files-found: warn
+      - name: Preserve root custody and historical finality HOLD
+        if: always()
+        run: echo 'Current job self-report is not independent attestation or historical backfill. HOLD.'
