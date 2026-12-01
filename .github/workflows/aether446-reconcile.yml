@@ -1,0 +1,61 @@
+name: AETHER-446 Original 444 Byte Reacquisition
+on:
+  push:
+    paths:
+      - 'aether/446/**'
+      - '.github/workflows/aether446-reconcile.yml'
+  workflow_dispatch:
+    inputs:
+      original_run_445:
+        description: 'Original AETHER-445 run ID (optional)'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-reacquisition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute exact 16 committed regression tests
+        run: python3 -m unittest discover -s aether/446 -p 'test_*.py' -v
+      - name: Acquire archived 445 ZIP and freshly reacquire original 444 ZIP
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ORIGINAL_RUN_445: ${{ inputs.original_run_445 }}
+        run: |
+          mkdir -p aether446-output
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'aether/446')
+          import reconcile as q
+          result = q.assess()
+          try:
+              raw = os.getenv('ORIGINAL_RUN_445') or ''
+              if raw and (not raw.isascii() or not raw.isdecimal() or int(raw)<=0):
+                  raise ValueError('INVALID_ORIGINAL_RUN_INPUT')
+              result = q.live(int(raw) if raw else None)
+          except Exception as exc:
+              result = {**q.HOLD, 'classification':'LIVE_ORIGINAL_REACQUISITION_UNAVAILABLE_HOLD',
+                        'error_type':type(exc).__name__}
+          path = Path('aether446-output/reconciliation.json')
+          path.write_text(json.dumps(result, sort_keys=True, separators=(',',':'))+'\n')
+          print(result['classification'])
+          if result['classification'] != 'GITHUB_444_ORIGINAL_BYTES_REREAD_MATCHED_445_ARCHIVE_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Preserve compact result even on unavailable original run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether446-original-444-reacquisition-hold
+          path: aether446-output/reconciliation.json
+          if-no-files-found: warn
+      - name: Preserve independent custody and historical HOLD
+        if: always()
+        run: echo 'Same-provider original byte reacquisition remains one GitHub custody domain. HOLD.'
