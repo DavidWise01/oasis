@@ -1,0 +1,35 @@
+name: AETHER-399 Hosted CI Evidence Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/399/**'
+      - '.github/workflows/aether399-ci-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reconcile-aether398:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run isolated API regression tests
+        run: python3 -m unittest discover -s aether/399 -p 'test_*.py' -v
+      - name: Acquire precise AETHER-398 Actions run and job steps
+        id: evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/399/ci_evidence.py --output aether399-output/ci-398-report.json
+      - name: Preserve acquired evidence for HOLD or PASS
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether399-ci-evidence-hold
+          path: aether399-output/ci-398-report.json
+          if-no-files-found: warn
+      - name: Restate independent historical HOLD
+        if: always()
+        run: echo 'A successful GitHub Actions run does not establish root custody or trusted historical time. HOLD.'
