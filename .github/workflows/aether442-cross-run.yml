@@ -1,0 +1,89 @@
+name: AETHER-442 Archived 441 Receipt and Cross-Run HOLD
+on:
+  push:
+    paths:
+      - 'aether/442/**'
+      - '.github/workflows/aether442-cross-run.yml'
+  workflow_dispatch:
+    inputs:
+      run_441:
+        description: 'Exact AETHER-441 run ID, if independently known'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  cross-run-receipt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute the exact committed twelve-case fixture suite
+        run: python3 -m unittest discover -s aether/442 -p 'test_*.py' -v
+      - name: Acquire the authentic original 441 run and archived receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_441: ${{ inputs.run_441 }}
+        run: |
+          mkdir -p aether442-output
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/442')
+          import cross_run as c
+          sys.path.insert(0,'aether/441')
+          import hosted_marker as api
+          result=c.assess()
+          try:
+              supplied=os.environ.get('RUN_441') or ''
+              if supplied:
+                  if not supplied.isascii() or not supplied.isdecimal() or int(supplied)<=0:
+                      raise ValueError('INVALID_RUN_INPUT')
+                  rid=int(supplied)
+              else:
+                  page=api.get('/workflows/aether441-hosted-marker.yml/runs?head_sha='+c.PIN+'&per_page=100')
+                  rows=page.get('workflow_runs',[])
+                  if not isinstance(rows,list) or page.get('total_count')!=len(rows):
+                      raise ValueError('RUN_PAGE_INCOMPLETE')
+                  exact=[r for r in rows if r.get('head_sha')==c.PIN]
+                  if len(exact)!=1:
+                      raise ValueError('NO_UNIQUE_EXACT_RUN')
+                  rid=exact[0]['id']
+              run=api.get('/runs/'+str(rid))
+              attempt=run.get('run_attempt')
+              if type(attempt) is not int or attempt<1:
+                  raise ValueError('RUN_ATTEMPT')
+              jp=api.get('/runs/'+str(rid)+'/attempts/'+str(attempt)+'/jobs?per_page=100')
+              ap=api.get('/runs/'+str(rid)+'/artifacts?per_page=100')
+              if jp.get('total_count')!=len(jp.get('jobs',[])) or ap.get('total_count')!=len(ap.get('artifacts',[])):
+                  raise ValueError('EVIDENCE_PAGE_INCOMPLETE')
+              jobs=[x for x in jp['jobs'] if x.get('name')==c.JOB]
+              arts=[x for x in ap['artifacts'] if x.get('name')==c.ARTIFACT]
+              if len(jobs)!=1 or len(arts)!=1:
+                  raise ValueError('JOB_OR_ARTIFACT_NOT_UNIQUE')
+              raw=api.fetch('/artifacts/'+str(arts[0]['id'])+'/zip',1048576)
+              result=c.assess(run,jobs[0],arts[0],raw)
+          except Exception as exc:
+              result={**c.HOLD,'classification':'LIVE_441_ARCHIVE_ACQUISITION_UNAVAILABLE_HOLD',
+                      'error_type':type(exc).__name__}
+          out=Path('aether442-output/cross-run.json')
+          out.write_text(json.dumps(result,sort_keys=True,separators=(',',':'))+'\n')
+          print(result['classification'])
+          if result['classification'] not in (
+                  'ARCHIVED_441_SOURCE_UNAVAILABLE_HOLD',
+                  'CLAIMED_440_CORRELATION_ARCHIVED_NOT_INDEPENDENTLY_RECHECKED_HOLD'):
+              raise SystemExit(1)
+          PY
+      - name: Preserve source receipt even when original run is unavailable
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether442-cross-run-receipt-hold
+          path: aether442-output/cross-run.json
+          if-no-files-found: warn
+      - name: Preserve one-custody-domain and historical HOLD
+        if: always()
+        run: echo 'A GitHub-hosted archived report is not independent corroboration of the original 440 bytes. HOLD.'
