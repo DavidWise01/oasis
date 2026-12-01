@@ -1,0 +1,67 @@
+name: AETHER-426 Assertion and Environment Delta
+on:
+  push:
+    paths:
+      - 'aether/426/**'
+      - '.github/workflows/aether426-assertion-environment.yml'
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: 'Optional AETHER-420 historical matrix run ID'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify-assertion-environment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run 21 source-identical adversarial regressions
+        run: python3 -m unittest discover -s aether/426 -p 'test_*.py' -v
+      - name: Reconcile available matrix and failed-job evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          mkdir -p aether426-output
+          python3 - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          for phase in ('421','422','423','426'):
+              sys.path.insert(0,'aether/'+phase)
+          import matrix_evidence,first_failure,job_log,assertion_environment as q
+          argument=os.environ.get('SOURCE_RUN_ID') or None
+          if argument is not None and (not argument.isascii() or not argument.isdecimal()):
+              raise SystemExit('Invalid source run ID')
+          matrix=matrix_evidence.assess(int(argument) if argument else None)
+          triage=first_failure.assess(matrix)
+          failed_log=job_log.assess(triage)
+          result={**q.HOLD,'classification':'HOSTED_ENVIRONMENT_NOT_ATTESTED_HOLD',
+                  'job_log_classification':failed_log['classification'],
+                  'algorithmic_cause_verified':False}
+          # Earlier receipts do not authenticate the source runner Python version,
+          # OS and architecture. Do not fill these values using THIS runner.
+          if failed_log['classification']!='COMPLETE_BOUNDED_FAILED_JOB_LOG_OBSERVED_HOLD':
+              result['classification']='ORIGINAL_FAILED_JOB_NOT_OBSERVED_HOLD'
+          for name,record in (('matrix',matrix),('triage',triage),
+                              ('failed-job',failed_log),('environment',result)):
+              Path('aether426-output/'+name+'.json').write_text(
+                  json.dumps(record,sort_keys=True,separators=(',',':'))+'\n')
+              print(name,record['classification'])
+          raise SystemExit(1)
+          PY
+      - name: Retain classified HOLD evidence without raw logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether426-assertion-environment-hold
+          path: aether426-output/
+          if-no-files-found: warn
+      - name: Retain physical and independent historical HOLD
+        if: always()
+        run: echo 'Unavailable original runner identity cannot be inferred from this runner. HOLD.'
