@@ -1,0 +1,35 @@
+name: AETHER-403 Frozen Cryptographic Checks Diagnostic
+on:
+  push:
+    paths:
+      - 'aether/403/**'
+      - '.github/workflows/aether403-self-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose-existing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install signature verifier dependency
+        run: python3 -m pip install 'cryptography>=43,<47'
+      - name: Test exact first-failure reporting under mock runners
+        run: python3 -m unittest discover -s aether/403 -p 'test_*.py' -v
+      - name: Execute six frozen checks and write bounded diagnostic
+        id: diagnose
+        run: python3 aether/403/diagnose_frozen_checks.py --output aether403-results/diagnostic.json
+      - name: Upload HOLD evidence on both successful and failing checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether403-frozen-diagnostic-hold
+          path: aether403-results/diagnostic.json
+          if-no-files-found: warn
+      - name: Preserve independent trust HOLD
+        if: always()
+        run: echo 'This reports AETHER-403 execution only. Historical root custody and trusted time remain HOLD.'
