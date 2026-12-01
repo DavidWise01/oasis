@@ -1,0 +1,88 @@
+name: RESTITUTION-162 persistent successor qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution162-persistent-successor.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  persistence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover dual signature evidence and qualify successor persistence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r162"
+          mkdir "$d" "$d/export" "$d/ancestry"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15448971960/zip" > "$d/export/original.zip"
+          echo "37ae90038fb521a73b154b57b85ea8add88f44002655bfd1c48b5130796ab0bf  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "9421040f5b7f1243cd2d8468e543a69b5e1ba3e1"
+          echo "4cd2978384015b2aebc2d2ed3ed0a58b115a4591ef24d551580fe20a9d237421  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/ancestry"
+          (cd "$d/ancestry" && sha256sum -c SHA256SUMS && cmp capacity-ledger.bin python-ledger.bin)
+          test "$(cat "$d/ancestry/source.txt")" = "240aa346680aeb96956c29af7ee266078f039eea"
+          cp "$d/ancestry/"{capacity-ledger,capacity-head}.bin "$d/"
+          export R161_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution161 bound_successor_transaction_tests::persistent -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R161_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          old=(d/"capacity-ledger.bin").read_bytes()
+          assert old==(d/"ancestry/capacity-ledger.bin").read_bytes() and len(old)==4608
+          g=H(b"R154 shared capacity genesis")
+          head=g;used=set()
+          for n in range(1,65):
+              f=old[(n-1)*72:n*72];seq=n.to_bytes(8,"big");nonce=f[8:40]
+              assert f[:8]==seq and nonce!=bytes(32) and nonce not in used
+              head=H(D+b"NONCE-LEDGER/v1\0"+head+seq+nonce)
+              assert f[40:]==head
+              used.add(nonce)
+          assert head==(d/"capacity-head.bin").read_bytes()
+          archive=H((d/"original.zip").read_bytes())
+          genesis=H(D+b"NONCE-EPOCH2/v1\0"+archive+g+head+H(old)+(64).to_bytes(8,"big")+(128).to_bytes(8,"big"))
+          ch=(d/"bound-challenge.bin").read_bytes()
+          r=(d/"bound-response.bin").read_bytes()
+          sig=(d/"bound-signature.bin").read_bytes()
+          assert len(ch)==265 and len(r)==108 and len(sig)==64
+          assert ch[:8]==b"R135CHL1" and ch[136:168]==H(r[:44]) and r[:12]==bytes.fromhex("302a300506032b6570032100")
+          nonce=ch[201:233];assert nonce not in used and nonce!=bytes(32)
+          seq=(65).to_bytes(8,"big")
+          msg=D+b"SUCCESSOR-SIGN/v1\0"+genesis+genesis+seq+bytes([1])+H(ch)+nonce
+          assert msg==(d/"bound-message.bin").read_bytes()
+          for message,signature in [(D+b"EXTERNAL-RESPONSE/v1\0"+ch,r[44:]),(msg,sig)]:
+              (d/"key.der").write_bytes(r[:44]);(d/"sig").write_bytes(signature);(d/"msg").write_bytes(message)
+              subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"key.der"),"-rawin","-in",str(d/"msg"),"-sigfile",str(d/"sig")],check=True)
+          successor=H(D+b"NONCE-LEDGER/v1\0"+genesis+seq+nonce)
+          frame=seq+nonce+successor
+          body=b"R161INT1"+genesis+genesis+frame+H(ch)+H(r)+H(sig)
+          intent=body+H(D+b"SUCCESSOR-INTENT/v1\0"+body)
+          assert len(intent)==272 and intent==(d/"bound-successor-intent.bin").read_bytes()
+          assert len(frame)==72 and frame==(d/"bound-successor-ledger.bin").read_bytes()==(d/"bound-frame.bin").read_bytes()
+          assert successor==(d/"bound-successor-head.bin").read_bytes()
+          assert not (d/"replay-successor-intent.bin").exists()
+          for name in ["capacity-ledger.bin","capacity-head.bin","bound-challenge.bin","bound-response.bin","bound-signature.bin","bound-message.bin","bound-successor-intent.bin","bound-successor-ledger.bin","bound-successor-head.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          (out/"python-intent.bin").write_bytes(intent)
+          (out/"python-frame.bin").write_bytes(frame)
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic persistent successor qualification","ancestral_consumptions":64,"successor_consumptions":1,"signatures_reverified":2,"intent_bytes":272,"frame_bytes":72,"byte_parity":True,"independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution162-persistent-successor
+          path: ${{ runner.temp }}/r162/export/
