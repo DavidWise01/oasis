@@ -1,0 +1,69 @@
+name: AETHER-424 Source-Pinned Failure Replay
+on:
+  push:
+    paths:
+      - 'aether/424/**'
+      - '.github/workflows/aether424-failure-replay.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Optional exact AETHER-420 run ID for discovery'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run 16 source-identical regression tests
+        run: python3 -m unittest discover -s aether/424 -p 'test_*.py' -v
+      - name: Recheck original matrix and failed-job evidence without changing frozen sources
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          mkdir -p aether424-output
+          python3 - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          for phase in ('421','422','423','424'): sys.path.insert(0,'aether/'+phase)
+          import matrix_evidence,first_failure,job_log,replay_failure
+          proposed=os.environ.get('SOURCE_RUN_ID') or None
+          if proposed is not None and (not proposed.isascii() or not proposed.isdecimal()):
+              raise SystemExit('Invalid source run ID')
+          matrix=matrix_evidence.assess(int(proposed) if proposed else None)
+          triage=first_failure.assess(matrix)
+          log_receipt=job_log.assess(triage)
+          for name,value in [('matrix',matrix),('triage',triage),('job-receipt',log_receipt)]:
+              Path('aether424-output/'+name+'.json').write_text(
+                  json.dumps(value,sort_keys=True,separators=(',',':'))+'\n')
+          # No raw log is archived; re-fetch only an admitted job log with hash parity.
+          if log_receipt.get('classification')=='COMPLETE_BOUNDED_FAILED_JOB_LOG_OBSERVED_HOLD':
+              raw=job_log.fetch(job_log.API+'/jobs/'+str(log_receipt['source_job_id'])+'/logs')
+              outcome=replay_failure.assess(log_receipt,raw,Path('.'))
+          else:
+              outcome={**replay_failure.HOLD,
+                       'classification':'HOSTED_LOG_BYTES_NOT_AVAILABLE_HOLD',
+                       'upstream_classification':log_receipt.get('classification')}
+          Path('aether424-output/replay.json').write_text(
+              json.dumps(outcome,sort_keys=True,separators=(',',':'))+'\n')
+          print('AETHER-424 replay:',outcome['classification'])
+          if outcome['classification']!='LOCAL_NONZERO_OBSERVED_SIGNATURE_UNVERIFIED_HOLD':
+              raise SystemExit(1)
+          PY
+      - name: Preserve all HOLD reports without copying raw job logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether424-source-replay-hold
+          path: aether424-output/
+          if-no-files-found: warn
+      - name: Historical and physical HOLD remains immutable
+        if: always()
+        run: echo 'A local nonzero exit does not independently reproduce the hosted assertion. HOLD.'
