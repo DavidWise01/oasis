@@ -1,0 +1,46 @@
+name: AETHER-413 Hosted HTTP Boundary Artifact Triage
+on:
+  push:
+    paths:
+      - 'aether/413/**'
+      - '.github/workflows/aether413-http-artifact.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'AETHER-412 run ID; leave blank for exact-commit discovery'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify-observed-http-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test HTTP boundary, exact workflow origin and artifact admission
+        run: python3 -m unittest discover -s aether/413 -p 'test_*.py' -v
+      - name: Acquire actual AETHER-412 boundary artifact
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [ -n "$SOURCE_RUN_ID" ]; then
+            case "$SOURCE_RUN_ID" in *[!0-9]*) echo 'Invalid run ID'; exit 2 ;; esac
+            python3 aether/413/http_artifact_triage.py --run-id "$SOURCE_RUN_ID" --output aether413-output/triage.json
+          else
+            python3 aether/413/http_artifact_triage.py --output aether413-output/triage.json
+          fi
+      - name: Preserve missing, blocked and observed HOLD classifications
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether413-http-triage-hold
+          path: aether413-output/triage.json
+          if-no-files-found: warn
+      - name: Preserve historical and physical HOLD
+        if: always()
+        run: echo 'GitHub-controlled HTTP evidence is not independent historical root custody or trusted time. HOLD.'
