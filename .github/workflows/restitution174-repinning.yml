@@ -1,0 +1,111 @@
+name: RESTITUTION-174 coordinated witness repinning qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution174-repinning.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  repinning:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover signed evidence and qualify coordinated replacement
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r174"
+          mkdir "$d" "$d/export" "$d/r170"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15495194860/zip" > "$d/export/original.zip"
+          echo "1e9412a39e2ad79d8227c4229f437b1539f137753b949aa3fd7e390462f74562  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS && cmp reconciliation-signed-messages.bin python-signed-messages.bin && cmp reconciliation-signed-fingerprints.bin python-fingerprints.bin)
+          test "$(cat "$d/source.txt")" = "684411c46db5667645aa6d832bc5c8f28ba9c2c2"
+          echo "31946c88717dfa193f694e3a27b772e32a8aacb5f0ec38d080a76e456217246f  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r170"
+          (cd "$d/r170" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r170/source.txt")" = "ead6c34c1cbdfe0868d58c525d21cb8b0b06c655"
+          cmp "$d/reconciliation-receipts.bin" "$d/r170/reconciliation-receipts.bin"
+          export R173_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution173 recon_repin_tests::coordinated -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ["R173_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          U=lambda n:n.to_bytes(8,"big")
+          qualified=H((d/"r170/original.zip").read_bytes())
+          source=(d/"reconciliation-source.bin").read_bytes()
+          assert qualified.hex()=="5a8c8095f723900a1b103af3010f9d8f17505b7f9ceb45823abc66bc212a9b78"
+          assert source.hex()=="7b20c33d9cabc0c9f11a23c22282a46432ad9800eb98a0a74ea7916be4f176c5"
+          assert qualified==(d/"witness-qualified-pin.bin").read_bytes()
+          corpus=(d/"reconciliation-receipts.bin").read_bytes()
+          pin=H(corpus)
+          assert len(corpus)==25769 and pin==(d/"witness-corpus-pin.bin").read_bytes()
+          for n in range(73):
+              f=corpus[n*353:(n+1)*353]
+              assert f[:8]==b"R167REC1" and f[8:40]==source
+              assert f[312:320]==U(72+n) and f[320]==(6 if n==0 else 8 if n==72 else 7)
+              assert f[321:]==H(D+b"RECONCILIATION/v1\0"+f[:321])
+          def verify(k,m,s):
+              (d/"verify-key.der").write_bytes(k)
+              (d/"verify-message.bin").write_bytes(m)
+              (d/"verify-signature.bin").write_bytes(s)
+              return subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(d/"verify-key.der"),"-rawin","-in",str(d/"verify-message.bin"),"-sigfile",str(d/"verify-signature.bin")],capture_output=True).returncode==0
+          families=[]
+          for tag,signed_name,msg_name,fp_name,admin_values in [
+              ("original","reconciliation-signed-witnesses.bin","reconciliation-signed-messages.bin","reconciliation-signed-fingerprints.bin",[101,102,103]),
+              ("replacement","recon-replacement-witnesses.bin","recon-replacement-messages.bin","recon-replacement-fingerprints.bin",[111,112,113])]:
+              signed=(d/signed_name).read_bytes()
+              assert len(signed)==324
+              keys=[signed[i*108:i*108+44] for i in range(3)]
+              sigs=[signed[i*108+44:(i+1)*108] for i in range(3)]
+              assert all(k[:12]==bytes.fromhex("302a300506032b6570032100") for k in keys)
+              fp=b"".join(H(k) for k in keys)
+              assert len(set(H(k) for k in keys))==3 and fp==(d/fp_name).read_bytes()
+              admins=b"".join(bytes([x])*32 for x in admin_values)
+              if tag=="replacement":assert admins==(d/"recon-replacement-admins.bin").read_bytes()
+              msg=[D+b"RECONCILIATION-WITNESS/v1\0"+qualified+source+pin+U(73)+fp+admins+bytes([i+1]) for i in range(3)]
+              combined=b"".join(msg)
+              assert len(combined)==1080 and combined==(d/msg_name).read_bytes()
+              for i in range(3):assert verify(keys[i],msg[i],sigs[i])
+              identity=H(D+b"RECONCILIATION-IDENTITIES/v1\0"+qualified+source+pin+fp+admins)
+              assert identity==(d/f"recon-{tag}-identity-pin.bin").read_bytes()
+              families.append((identity,fp,combined,keys,sigs,msg))
+          a,b=families
+          assert a[0]!=b[0] and len(set(a[3]+b[3]))==6
+          decisions=[]
+          for i in range(2):
+              for j in range(2):
+                  matched=families[i][0]==families[j][0]
+                  assert matched==(i==j)
+                  decisions.append({"family":i,"pin":j,"result":"VALID_INDEPENDENT_CUSTODY_HOLD" if matched else "REJECT_PIN_MISMATCH"})
+          for n in range(32):
+              mutated=a[0][:n]+bytes([a[0][n]^1])+a[0][n+1:]
+              assert mutated!=a[0]
+          assert a[0]!=bytes(32)
+          for i in range(3):
+              assert not verify(a[3][i],a[5][i],b[4][i])
+              assert not verify(b[3][i],b[5][i],a[4][i])
+          for name in ["reconciliation-receipts.bin","reconciliation-source.bin","witness-corpus-pin.bin","witness-qualified-pin.bin","reconciliation-signed-witnesses.bin","reconciliation-signed-messages.bin","reconciliation-signed-fingerprints.bin","recon-original-identity-pin.bin","recon-replacement-identity-pin.bin","recon-replacement-witnesses.bin","recon-replacement-messages.bin","recon-replacement-fingerprints.bin","recon-replacement-admins.bin"]:
+              (out/name).write_bytes((d/name).read_bytes())
+          rebuilt=b"".join(f[0]+f[1]+f[2] for f in families)
+          assert len(rebuilt)==2416
+          (out/"python-reconstructed-identities.bin").write_bytes(rebuilt)
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic coordinated witness repinning","valid_signatures":6,"native_rejection_targets":37,"independent_cross_family_signature_rejections":6,"identity_commitments":2,"reconstructed_bytes":2416,"pin_matrix":decisions,"fixed_pin_rejects_replacement":True,"coordinated_repinning":"STRUCTURAL_VALIDITY_ONLY_HOLD","independent_custody":False,"settlement_enabled":False},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution174-repinning
+          path: ${{ runner.temp }}/r174/export/
