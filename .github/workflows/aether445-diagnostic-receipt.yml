@@ -1,0 +1,61 @@
+name: AETHER-445 Original 444 Diagnostic ZIP Receipt
+on:
+  push:
+    paths:
+      - 'aether/445/**'
+      - '.github/workflows/aether445-diagnostic-receipt.yml'
+  workflow_dispatch:
+    inputs:
+      run_444:
+        description: 'Exact original AETHER-444 run ID, or blank to discover'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-diagnostic-receipt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute sixteen exact committed regression tests
+        run: python3 -m unittest discover -s aether/445 -p 'test_*.py' -v
+      - name: Acquire original 444 diagnostic ZIP and classify HOLD
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_444: ${{ inputs.run_444 }}
+        run: |
+          mkdir -p aether445-output
+          python3 - <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/445')
+          import diagnostic_receipt as q
+          supplied=os.getenv('RUN_444') or ''
+          try:
+              if supplied and (not supplied.isascii() or not supplied.isdecimal() or int(supplied)<=0):
+                  raise ValueError('INVALID_SOURCE_RUN_ID')
+              result=q.live(int(supplied) if supplied else q.discover())
+          except Exception as error:
+              result={**q.HOLD,'classification':'LIVE_444_ACQUISITION_UNAVAILABLE_HOLD',
+                      'error_type':type(error).__name__}
+          out=Path('aether445-output/diagnostic.json')
+          out.write_text(json.dumps(result,sort_keys=True,separators=(',',':'))+'\n')
+          print(result['classification'])
+          if result['classification'] not in ('ARCHIVED_444_BLOCKER_REPORTED_HOLD',
+                                               'ARCHIVED_444_METADATA_ONLY_REPORTED_HOLD'):
+              raise SystemExit(1)
+          PY
+      - name: Preserve original diagnostic outcome on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether445-original444-diagnostic-receipt-hold
+          path: aether445-output/diagnostic.json
+          if-no-files-found: warn
+      - name: Preserve independent historical custody HOLD
+        if: always()
+        run: echo 'GitHub-hosted diagnostic bytes do not independently establish original 443 outcomes. HOLD.'
