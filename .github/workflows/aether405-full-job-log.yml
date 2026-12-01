@@ -1,0 +1,46 @@
+name: AETHER-405 Complete Job Log Evidence
+on:
+  push:
+    paths:
+      - 'aether/405/**'
+      - '.github/workflows/aether405-full-job-log.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Verified AETHER-403 run ID; leave blank for exact workflow discovery'
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acquire-log:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute adversarial log acquisition tests
+        run: python3 -m unittest discover -s aether/405 -p 'test_*.py' -v
+      - name: Acquire exact bounded AETHER-403 hosted job log digest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [ -n "$RUN_ID" ]; then
+            case "$RUN_ID" in *[!0-9]*) echo 'Invalid run ID'; exit 2 ;; esac
+            python3 aether/405/full_job_log.py --run-id "$RUN_ID" --output aether405-results/job-log.json
+          else
+            python3 aether/405/full_job_log.py --output aether405-results/job-log.json
+          fi
+      - name: Archive unknown and verified HOLD outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether405-full-job-log-hold
+          path: aether405-results/job-log.json
+          if-no-files-found: warn
+      - name: Preserve independent historical HOLD
+        if: always()
+        run: echo 'Complete GitHub log capture does not establish externally witnessed root custody or historical time. HOLD.'
