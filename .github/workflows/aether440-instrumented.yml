@@ -1,0 +1,33 @@
+name: AETHER-440 Prospective Instrumented Source Replay
+on:
+  push:
+    paths:
+      - 'aether/440/**'
+      - '.github/workflows/aether440-instrumented.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  instrumented-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute 18 committed marker and authority regressions
+        run: python3 -m unittest discover -s aether/440 -p 'test_*.py' -v
+      - name: Emit unique bounded run-bound markers around frozen replay
+        run: |
+          mkdir -p aether440-output
+          python3 -u aether/440/instrumented_step.py --root . --out aether440-output/step.json
+      - name: Retain run-origin receipt even when frozen replay fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether440-prospective-marked-step-hold
+          path: aether440-output/step.json
+          if-no-files-found: warn
+      - name: Preserve authority and independent custody HOLD
+        if: always()
+        run: echo 'AETHER-440 is prospective; historical AETHER-434 logs are uninstrumented. HOLD.'
