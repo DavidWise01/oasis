@@ -1,0 +1,65 @@
+name: AETHER-463 Witness Proposal Quarantine
+on:
+  push:
+    paths:
+      - 'aether/463/**'
+      - '.github/workflows/aether463-quarantine.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  quarantine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test immutable quarantine
+        run: python3 -m unittest discover -s aether/463 -p 'test_*.py' -v
+      - name: Reacquire source manifest and empty accepted registry
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether463-input aether463-output
+          python3 - <<'PY'
+          import io,hashlib,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15624304496/zip')
+          assert hashlib.sha256(raw).hexdigest()=='24e75bb4b75c5962994026c9cbb7a080e3421bfc34c651b23524e458b7f63320','SOURCE_ZIP_HASH_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert z.namelist()==['manifest.json'],'SOURCE_MEMBER_FORK'
+              body=z.read('manifest.json')
+              assert 0<len(body)<=65536,'SOURCE_MEMBER_BOUND'
+          Path('aether463-input/manifest.json').write_bytes(body)
+          PY
+      - name: Seal zero-proposal quarantine preserving empty registry
+        run: |
+          python3 aether/463/quarantine.py --source aether463-input/manifest.json --out aether463-output/quarantine.json
+          python3 - <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/463')
+          from quarantine import verify
+          source=json.loads(Path('aether463-input/manifest.json').read_text())
+          result=json.loads(Path('aether463-output/quarantine.json').read_text())
+          assert verify(source,result)
+          assert result['classification']=='WITNESS_PROPOSALS_QUARANTINED_REGISTRY_EMPTY_HOLD'
+          assert result['quarantine']['quarantined_proposals']==[]
+          assert result['quarantine']['accepted_witness_count']==0
+          assert result['operational_authority']=='HOLD'
+          print('EMPTY_QUARANTINE_PRESERVED_HOLD')
+          PY
+      - name: Retain compact quarantine artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether463-empty-proposal-quarantine-hold
+          path: aether463-output/quarantine.json
+          if-no-files-found: warn
+      - name: Preserve witness count and authority
+        if: always()
+        run: echo 'No witness proposals observed, zero accepted, immutable registry; HOLD.'
