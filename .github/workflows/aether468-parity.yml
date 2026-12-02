@@ -1,0 +1,69 @@
+name: AETHER-468 Cross-Run Original Artifact Parity
+on:
+  push:
+    paths:
+      - 'aether/468/**'
+      - '.github/workflows/aether468-parity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test disappearance, mutation, and exact member ancestry
+        run: python3 -m unittest discover -s aether/468 -p 'test_*.py' -v
+      - name: Reacquire three original hosted ZIP archives in a distinct run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether468-input aether468-output
+          python3 - <<'PY'
+          import hashlib,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          originals=[
+            (15633242795,'original465.zip','6a4fd9fe4760d06badad02bac9c83f98214129b1dd856b6d64877d6c6cb968bd'),
+            (15635375108,'original466.zip','94915eeb5bc7b9464f8e0dc2f11072504db56e44abfe0d8f67fcafe9631ccb0f'),
+            (15637187524,'original467.zip','001c1e9ab57b3554f5aeeb6a2eefda006ea6d7086e5de4ca29eac61a2ad685d6')
+          ]
+          for aid,name,expected in originals:
+              raw=safe_fetch('/artifacts/'+str(aid)+'/zip')
+              assert hashlib.sha256(raw).hexdigest()==expected,'ORIGINAL_ARCHIVE_MUTATION_'+name
+              Path('aether468-input',name).write_bytes(raw)
+          PY
+      - name: Verify cross-run ZIP and JSON member parity without new custody
+        run: |
+          python3 aether/468/parity.py \
+            --zip465 aether468-input/original465.zip \
+            --zip466 aether468-input/original466.zip \
+            --zip467 aether468-input/original467.zip \
+            --out aether468-output/parity.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('aether468-output/parity.json').read_text())
+          assert r['classification']=='THREE_ORIGINAL_ARCHIVES_CROSS_RUN_PARITY_GITHUB_HOLD'
+          assert r['accepted_witness_count']==0
+          assert r['history_amended'] is False
+          assert r['independent_custody_verified'] is False
+          assert r['independent_external_retention_verified'] is False
+          assert r['operational_authority']=='HOLD'
+          print('THREE_ORIGINAL_ARCHIVES_CROSS_RUN_PARITY_GITHUB_HOLD')
+          PY
+      - name: Preserve bounded parity receipt only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether468-original-artifact-parity-hold
+          path: aether468-output/parity.json
+          if-no-files-found: warn
+      - name: Preserve single-provider custody classification
+        if: always()
+        run: echo 'Repeated GitHub archive acquisition is not external independent storage. HOLD.'
