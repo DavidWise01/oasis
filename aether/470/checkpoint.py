@@ -73,7 +73,7 @@ def verify(*, checkpoint: Checkpoint, trust_pin: TrustPin | None,
         status = "ORIGINAL_PARITY_FORK_HOLD"
     elif checkpoint.custody_domain == source_custody_domain:
         status = "SAME_PROVIDER_DOMAIN_HOLD"
-    elif (trust_pin is None or checkpoint.key_id != trust_pin.key_id
+    elif (not isinstance(trust_pin, TrustPin) or checkpoint.key_id != trust_pin.key_id
           or checkpoint.custodian_id != trust_pin.custodian_id
           or checkpoint.custody_domain != trust_pin.custody_domain
           or len(trust_pin.public_key) != 32):
