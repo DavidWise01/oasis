@@ -7,7 +7,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
 from acquire import Admission,acquire,consume_nonce
-from remote import EndpointPin,Challenge,canonical
+from transport import EndpointPin,Challenge,canonical
 
 def h(s):return hashlib.sha256(s.encode()).hexdigest()
 
