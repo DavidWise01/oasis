@@ -1,0 +1,69 @@
+name: AETHER-467 Original Recovery Receipt Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/467/**'
+      - '.github/workflows/aether467-reconcile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Qualify receipt ancestry and negative storage tests
+        run: python3 -m unittest discover -s aether/467 -p 'test_*.py' -v
+      - name: Reacquire both original hosted recovery archives
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether467-input aether467-output
+          python3 - <<'PY'
+          import hashlib,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          archived=[
+            (15633242795,'original465.zip','6a4fd9fe4760d06badad02bac9c83f98214129b1dd856b6d64877d6c6cb968bd'),
+            (15635375108,'original466.zip','94915eeb5bc7b9464f8e0dc2f11072504db56e44abfe0d8f67fcafe9631ccb0f')
+          ]
+          for artifact_id,name,pin in archived:
+              data=safe_fetch('/artifacts/'+str(artifact_id)+'/zip')
+              assert hashlib.sha256(data).hexdigest()==pin, 'ORIGINAL_ARTIFACT_DIGEST_FORK_'+name
+              Path('aether467-input',name).write_bytes(data)
+          PY
+      - name: Reconcile original exact bytes and preserve HOLD
+        run: |
+          python3 aether/467/reconcile.py \
+            --zip465 aether467-input/original465.zip \
+            --zip466 aether467-input/original466.zip \
+            --out aether467-output/reconciliation.json
+          python3 - <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/467')
+          import reconcile as r
+          receipt=json.loads(Path('aether467-output/reconciliation.json').read_text())
+          assert receipt['classification']=='TWO_ORIGINAL_RECOVERY_RECEIPTS_RECONCILED_GITHUB_HOLD'
+          assert receipt['original_head_sha256']==r.GENESIS
+          assert receipt['accepted_witness_count']==0
+          assert receipt['historical_originals_amended'] is False
+          assert receipt['independent_external_storage_observed'] is False
+          assert receipt['operational_authority']=='HOLD'
+          print('TWO_ORIGINAL_RECOVERY_RECEIPTS_RECONCILED_GITHUB_HOLD')
+          PY
+      - name: Retain bounded reconciliation receipt only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether467-original-recovery-reconciliation-hold
+          path: aether467-output/reconciliation.json
+          if-no-files-found: warn
+      - name: Keep external storage unverified
+        if: always()
+        run: echo 'Both original archives remain single-provider GitHub evidence, no external storage custody proved. HOLD.'
