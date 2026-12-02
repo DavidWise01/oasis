@@ -1,0 +1,44 @@
+name: AETHER-452 Archived Diagnostic Provenance
+on:
+  push:
+    paths:
+      - 'aether/452/**'
+      - '.github/workflows/aether452-provenance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate qualification tests
+        run: python3 -m unittest discover -s aether/452 -p 'test_*.py' -v
+      - name: Fresh GitHub reread of exact AETHER-445 ZIP
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether452-input aether452-output
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15549768830/zip')
+          Path('aether452-input/original445.zip').write_bytes(raw)
+          PY
+          python3 aether/452/qualify.py --zip aether452-input/original445.zip --out aether452-output/diagnosis.json
+      - name: Retain source-ID absence proof only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether452-source-identity-hold
+          path: aether452-output/diagnosis.json
+          if-no-files-found: warn
+      - name: Preserve original evidence and authority
+        if: always()
+        run: echo 'Historical AETHER-445 diagnostic cannot supply an absent AETHER-444 run identity. HOLD.'
