@@ -1,0 +1,63 @@
+name: AETHER-460 Independent Custody Intake
+on:
+  push:
+    paths:
+      - 'aether/460/**'
+      - '.github/workflows/aether460-intake.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  custody-intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 verification library
+        run: python3 -m pip install 'cryptography>=42,<48'
+      - name: Run deterministic custody intake tests
+        run: python3 -m unittest discover -s aether/460 -p 'test_*.py' -v
+      - name: Fetch exact AETHER-459 hosted receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether460-input aether460-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15618042391/zip')
+          assert hashlib.sha256(raw).hexdigest()=='6d0d29e68e470a6eca9f886713873e524cf01ea1e226165719df6340590d4b52','HISTORICAL_ZIP_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+              assert archive.namelist()==['challenge.json'],'MEMBER_IDENTITY_FORK'
+              original=archive.read('challenge.json')
+              assert 0<len(original)<=65536,'MEMBER_BOUND'
+          Path('aether460-input/challenge.json').write_bytes(original)
+          PY
+      - name: Qualify absence of independent witness without inventing custody
+        run: |
+          python3 aether/460/intake.py --prior aether460-input/challenge.json --out aether460-output/intake.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          record=json.loads(Path('aether460-output/intake.json').read_text())
+          assert record['classification']=='EXTERNAL_CUSTODIAN_EVIDENCE_NOT_SUBMITTED_HOLD',record
+          assert record['independent_custody_verified'] is False
+          assert record['distinct_custody_domains']==1
+          assert record['operational_authority']=='HOLD'
+          print('EXPECTED_INDEPENDENT_CUSTODIAN_UNOBSERVED_HOLD')
+          PY
+      - name: Retain compact HOLD receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether460-custodian-evidence-absent-hold
+          path: aether460-output/intake.json
+          if-no-files-found: warn
+      - name: Preserve source authority boundary
+        if: always()
+        run: echo 'No independently observed external custodian or retention. HOLD.'
