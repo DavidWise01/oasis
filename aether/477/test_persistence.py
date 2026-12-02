@@ -39,7 +39,7 @@ class PersistTests(unittest.TestCase):
         self.init()
         proc=subprocess.run([sys.executable,"-c",
             "import sys; from persistence import *; from pathlib import Path; "
-            "x=Head(15633242795,*sys.argv[2:]); "
+            "x=Head(15633242795,sys.argv[2],int(sys.argv[3]),*sys.argv[4:]); "
             "print(readback(Path(sys.argv[1]),x)['classification'])",
             str(self.path),BASE.original_sha256,str(BASE.event_count),
             BASE.event_head_sha256,BASE.retirement_sha256,BASE.conflicts_sha256],
