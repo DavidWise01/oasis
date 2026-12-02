@@ -20,8 +20,19 @@ jobs:
       - name: Preserve current unqualified source HOLD
         run: |
           mkdir -p aether450-output
-          python3 aether/450/custody.py --out aether450-output/custody.json
-          test $? -eq 0
+          if python3 aether/450/custody.py --out aether450-output/custody.json; then
+            echo 'Unexpected admission: no AETHER-449 receipt provided' >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('aether450-output/custody.json').read_text())
+          assert r['classification']=='AETHER449_RECEIPT_UNOBSERVED_HOLD'
+          assert r['operational_authority']=='HOLD'
+          assert r['independent_custody_verified'] is False
+          print('EXPECTED_MISSING_RECEIPT_HOLD')
+          PY
       - name: Archive bounded HOLD evidence
         if: always()
         uses: actions/upload-artifact@v4
