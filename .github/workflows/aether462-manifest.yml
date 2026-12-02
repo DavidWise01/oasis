@@ -1,0 +1,64 @@
+name: AETHER-462 Immutable Source Manifest
+on:
+  push:
+    paths:
+      - 'aether/462/**'
+      - '.github/workflows/aether462-manifest.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  immutable-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run immutable manifest regression tests
+        run: python3 -m unittest discover -s aether/462 -p 'test_*.py' -v
+      - name: Reacquire AETHER-461 exact hosted receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether462-input aether462-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15622941047/zip')
+          assert hashlib.sha256(raw).hexdigest()=='ac27e374e507eadf28694f72c663b3c3eafdabadd3ca5add28e411560c12e70c','SOURCE_ZIP_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert z.namelist()==['reproduction.json'],'SOURCE_MEMBER_FORK'
+              data=z.read('reproduction.json')
+              assert 0<len(data)<=65536,'SOURCE_MEMBER_BOUND'
+          Path('aether462-input/reproduction.json').write_bytes(data)
+          PY
+      - name: Publish deterministic empty registry HOLD receipt
+        run: |
+          python3 aether/462/manifest.py --source aether462-input/reproduction.json --out aether462-output/manifest.json
+          python3 - <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/462')
+          from manifest import verify
+          r=json.loads(Path('aether462-output/manifest.json').read_text())
+          assert verify(r)
+          assert r['classification']=='IMMUTABLE_SOURCE_MANIFEST_EMPTY_REGISTRY_GITHUB_HOLD'
+          assert r['witness_count']==0
+          assert r['distinct_custody_domains']==1
+          assert r['operational_authority']=='HOLD'
+          print('SOURCE_MANIFEST_EMPTY_REGISTRY_VERIFIED_HOLD')
+          PY
+      - name: Preserve only bounded source manifest receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether462-empty-witness-registry-hold
+          path: aether462-output/manifest.json
+          if-no-files-found: warn
+      - name: Preserve append-only historical and custody boundary
+        if: always()
+        run: echo 'Historic originals not amended, empty witness registry, one GitHub custody domain. HOLD.'
