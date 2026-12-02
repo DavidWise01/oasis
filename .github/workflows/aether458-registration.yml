@@ -1,0 +1,60 @@
+name: AETHER-458 External Custodian Registration
+on:
+  push:
+    paths:
+      - 'aether/458/**'
+      - '.github/workflows/aether458-registration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  registration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test external-registration failure boundaries
+        run: python3 -m unittest discover -s aether/458 -p 'test_*.py' -v
+      - name: Recover pinned AETHER-457 receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether458-input aether458-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15615425975/zip')
+          assert hashlib.sha256(raw).hexdigest()=='bb0826d49a1f8eb7eb1ec34dbe8977b7aef677bd05f14abde088a02bcd3cf2e5','ARTIFACT_HASH_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert z.namelist()==['anchor.json'],'MEMBER_FORK'
+              b=z.read('anchor.json')
+              assert 0<len(b)<=65536,'MEMBER_BOUND'
+          Path('aether458-input/anchor.json').write_bytes(b)
+          PY
+      - name: Assert actual unregistered-custodian HOLD
+        run: |
+          python3 aether/458/register.py --source aether458-input/anchor.json --out aether458-output/registration.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          x=json.loads(Path('aether458-output/registration.json').read_text())
+          assert x['classification']=='EXTERNAL_CUSTODIAN_NOT_REGISTERED_HOLD',x['classification']
+          assert x['independent_custody_verified'] is False
+          assert x['operational_authority']=='HOLD'
+          print('REGISTER_NOT_OBSERVED_EXPECTED_HOLD')
+          PY
+      - name: Retain bounded registration receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether458-custodian-unregistered-hold
+          path: aether458-output/registration.json
+          if-no-files-found: warn
+      - name: Preserve custody authority
+        if: always()
+        run: echo 'Independent provider and historical retention unverified; HOLD.'
