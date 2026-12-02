@@ -1,0 +1,69 @@
+name: AETHER-465 Persistent Quarantine Transactions
+on:
+  push:
+    paths:
+      - 'aether/465/**'
+      - '.github/workflows/aether465-persistent.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  local-transaction-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test durable transactions and concurrent writers
+        run: python3 -m unittest discover -s aether/465 -p 'test_*.py' -v
+      - name: Recover pinned AETHER-464 hosted receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether465-input aether465-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15632242076/zip')
+          assert hashlib.sha256(raw).hexdigest()=='66b6362077769d96992f2b6af33c4313c90311d5bbceb7b6f86e891e4ad502b8','SOURCE_ZIP_HASH_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert z.namelist()==['replay.json'],'SOURCE_MEMBER_FORK'
+              body=z.read('replay.json')
+              assert 0<len(body)<=65536,'SOURCE_MEMBER_BOUND'
+          Path('aether465-input/replay.json').write_bytes(body)
+          PY
+      - name: Initialize durable local SQLite baseline
+        run: |
+          python3 aether/465/persistent.py \
+            --source aether465-input/replay.json \
+            --database aether465-output/quarantine.sqlite \
+            --out aether465-output/transaction.json
+          python3 - <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/465')
+          import persistent as p
+          r=json.loads(Path('aether465-output/transaction.json').read_text())
+          assert r['classification']=='LOCAL_TRANSACTION_HISTORY_VALID_HOLD'
+          assert r['accepted_witness_count']==0
+          assert r['head_sha256']==p.GENESIS
+          assert r['operational_authority']=='HOLD'
+          assert r['independent_custody_verified'] is False
+          with p.connect('aether465-output/quarantine.sqlite') as db:
+              assert p.validate(db)['classification']=='LOCAL_TRANSACTION_HISTORY_VALID_HOLD'
+          print('PERSISTENT_SQLITE_GENESIS_RESTART_VALID_HOLD')
+          PY
+      - name: Archive bounded transaction receipt only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether465-local-transaction-hold
+          path: aether465-output/transaction.json
+          if-no-files-found: warn
+      - name: Preserve custody, historical, and storage authority boundaries
+        if: always()
+        run: echo 'SQLite local transaction success is not independent custody or external atomicity. HOLD.'
