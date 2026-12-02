@@ -1,0 +1,63 @@
+name: AETHER-456 External Retention Challenge Preflight
+on:
+  push:
+    paths:
+      - 'aether/456/**'
+      - '.github/workflows/aether456-retention.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retention-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 verifier
+        run: python3 -m pip install 'cryptography>=42,<48'
+      - name: Run deterministic retention tests
+        run: python3 -m unittest discover -s aether/456 -p 'test_*.py' -v
+      - name: Reacquire original AETHER-455 hosted receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether456-input aether456-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15609196048/zip')
+          assert hashlib.sha256(raw).hexdigest()=='ed4a5c1a350f1a6ac5a2b94151a4e3fe866960a0705d04a44fdc142a1d1d813c','ARTIFACT_SHA_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              names=z.namelist()
+              assert names==['witness.json'],'ZIP_MEMBER_FORK'
+              data=z.read('witness.json')
+              assert 0<len(data)<=65536,'MEMBER_BOUND'
+          Path('aether456-input/witness.json').write_bytes(data)
+          PY
+      - name: Evaluate actual missing external retention evidence
+        run: |
+          python3 aether/456/retention.py --source aether456-input/witness.json --out aether456-output/retention.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path('aether456-output/retention.json').read_text())
+          assert d['classification']=='EXTERNAL_RETENTION_AND_CHALLENGE_UNOBSERVED_HOLD'
+          assert d['independent_custody_verified'] is False
+          assert d['operational_authority']=='HOLD'
+          print('EXPECTED_EXTERNAL_RETENTION_UNOBSERVED_HOLD')
+          PY
+      - name: Archive compact evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether456-retention-unobserved-hold
+          path: aether456-output/retention.json
+          if-no-files-found: warn
+      - name: Preserve authority
+        if: always()
+        run: echo 'Signed metadata does not prove independently observed custody. HOLD.'
