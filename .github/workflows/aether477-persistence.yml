@@ -1,0 +1,29 @@
+name: AETHER-477 Cross-Session Frozen-Head Readback
+on:
+  push:
+    paths:
+      - 'aether/477/**'
+      - '.github/workflows/aether477-persistence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  persistent-head:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify 25 persistence and split-history cases
+        run: python -m unittest discover -s aether/477 -p 'test_*.py' -v
+      - name: Retain no external custody authority
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s=Path("aether/477/persistence.py").read_text()
+          for item in ('"authority": "HOLD"', '"accepted_witnesses": 0',
+                       '"external_readback_verified": False',
+                       '"cross_session_independent_custody": False',
+                       '"historical_repair_authorized": False'):
+              assert item in s
+          print("AETHER-477: cross-process local receipt readback only; HOLD")
+          PY
