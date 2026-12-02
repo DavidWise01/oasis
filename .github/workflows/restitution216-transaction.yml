@@ -1,0 +1,159 @@
+name: RESTITUTION-216 persistent succession qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution216-transaction.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transaction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned succession evidence and qualify persistent transaction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r216"
+          mkdir "$d" "$d/export" "$d/r212"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15608888154/zip" > "$d/export/original.zip"
+          echo "c99ee0d692808af481f186ac9264432edecf5b6699637cf32f0fa905a3eb839d  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "4d49a008e1e4e499509a231a0a4af5846c217091"
+          echo "dadd2d78eb98e6e1443c00b7bcda2c78d263fb0d629804cb489bf845e38a0721  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r212"
+          (cd "$d/r212" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r212/source.txt")" = "9446bed0b80b5d68c75ab4ae34de11ad2e4efbf1"
+          for n in custody-retention-registry.bin custody-retention-terminal.bin custody-retention-terminal-pin.bin custody-retention-registry-head.bin custody-retention-registry-identity.bin custody-retention-signed.bin; do cmp "$d/$n" "$d/r212/$n"; done
+          export R215_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution215 successor_transaction_tests::competing_writers -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile,threading,concurrent.futures
+          from pathlib import Path
+          d=Path(os.environ["R215_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          qualified=H((out/"original.zip").read_bytes());q=H(read("original.zip"))
+          before=read("custody-retention-registry.bin");assert len(before)==248
+          identity=read("custody-retention-registry-identity.bin");head=H(before)
+          assert head==read("custody-retention-registry-head.bin")
+          checkpoint=read("custody-retention-terminal.bin");terminal=H(checkpoint)
+          assert len(checkpoint)==336 and terminal==read("custody-retention-terminal-pin.bin")
+          assert checkpoint[304:]==H(D+b"RETENTION-TERMINAL/v1\0"+checkpoint[:304])
+          assert checkpoint[104:136]==identity and checkpoint[136:168]==head and checkpoint[168:200]==head
+          assert checkpoint[264:304]==b"".join(U(x) for x in (1,195,3,248,64))
+          old_signed=read("custody-retention-signed.bin");signed=read("custody-successor-signed.bin")
+          assert len(old_signed)==len(signed)==324
+          old_keys=[H(old_signed[i*108:i*108+44]) for i in range(3)]
+          keys=[H(signed[i*108:i*108+44]) for i in range(3)]
+          assert len(set(old_keys+keys))==6
+          assert b"".join(keys)==read("custody-successor-keys.bin")
+          assert b"".join(old_keys)==read("custody-retention-keys.bin")
+          fresh=[bytes([i])*32 for i in (224,225,226)]
+          old_fresh=[bytes([i])*32 for i in (221,222,223)]
+          assert b"".join(fresh)==read("custody-successor-fresh.bin")
+          assert b"".join(old_fresh)==read("custody-retention-fresh.bin")
+          assert U(196)==read("custody-successor-tick.bin")
+          assert U(195)==read("custody-retention-tick.bin")
+          assert before[88:184]==b"".join(old_fresh)
+          assert before[184:216]==H(old_signed)
+          assert before[:8]==b"R209CON1" and before[8:40]==identity and before[40:72]==identity
+          assert before[72:88]==U(1)+U(195)
+          assert before[216:]==H(D+b"RETENTION-CONSUME/v1\0"+before[:216])
+          enrollment=H(D+b"SUCCESSION-KEYS/v1\0"+terminal+q+b"".join(keys))
+          assert enrollment==read("custody-successor-enrollment.bin")
+          capsules=[read(f"custody-export-{i}.bin") for i in range(1,4)]
+          pins=list(map(H,capsules))
+          receipt=read("dual-external-trust-receipt.bin");rp=H(receipt)
+          assert rp==read("dual-external-trust-pin.bin")
+          export=bytes.fromhex("e74fd17940620f40472f29b6e0d961073ddfc8731703ef1aa908721944d44b16")
+          source=bytes.fromhex("d97a86023bedbdea4666144096a58b10f208ef1bdb541424a3788d2f3b78fba8")
+          assert identity==H(D+b"RETENTION-REGISTRY/v1\0"+source+b"".join(pins+old_keys))
+          assert checkpoint[200:232]==H(b"".join(old_fresh)) and checkpoint[232:264]==H(old_signed)
+          messages=[];old_messages=[]
+          for i,c in enumerate(capsules):
+              assert len(c)==593 and c[:8]==b"R205EXP1" and c[560]==i+1
+              assert c[:560]==capsules[0][:560] and c[8:40]==rp and c[72:272]==receipt
+              assert c[561:]==H(D+b"CUSTODY-EXPORT/v1\0"+c[:561])
+              assert pins[i]==read(f"custody-export-{i+1}-pin.bin")
+              assert not set(fresh+old_fresh)&{c[j:j+32] for j in range(464,560,32)}
+              b=b"R207ACK1"+pins[i]+export+rp+c[272+i*32:304+i*32]+c[368+i*32:400+i*32]+b"".join(old_keys+old_fresh)+U(195)+bytes([i+1])
+              old_messages.append(b+H(D+b"RETENTION-ACK/v1\0"+b))
+              b=b"R213SUC1"+terminal+q+enrollment+head+pins[i]+b"".join(keys+fresh)+U(2)+U(196)+bytes([i+1])
+              messages.append(b+H(D+b"RETENTION-SUCCESSION/v1\0"+b))
+          assert b"".join(messages)+signed==read("python-successor-evidence.bin")
+          assert b"".join(old_messages)==read("custody-retention-messages.bin")
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              scratch=Path(tmp)
+              for msgs,blob in ((old_messages,old_signed),(messages,signed)):
+                  for i,m in enumerate(msgs):
+                      key=blob[i*108:i*108+44];sig=blob[i*108+44:(i+1)*108]
+                      assert key[:12]==bytes.fromhex("302a300506032b6570032100")
+                      (scratch/"key").write_bytes(key);(scratch/"msg").write_bytes(m);(scratch/"sig").write_bytes(sig)
+                      assert subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(scratch/"key"),"-rawin","-in",str(scratch/"msg"),"-sigfile",str(scratch/"sig")],capture_output=True).returncode==0
+          b=b"R209CON1"+identity+head+U(2)+U(196)+b"".join(fresh)+H(signed)
+          frame=b+H(D+b"RETENTION-CONSUME/v1\0"+b);combined=before+frame;next_head=H(frame)
+          b=b"R215INT1"+qualified+terminal+enrollment+H(before)+H(signed)+frame
+          intent=b+H(D+b"SUCCESSOR-INTENT/v1\0"+b)
+          assert len(intent)==448 and len(combined)==496
+          assert frame==read("custody-successor-frame.bin") and combined==read("custody-successor-history.bin")
+          assert combined==read("python-successor-history.bin")
+          assert intent==read("custody-successor-transaction-intent.bin")
+          assert combined==read("custody-successor-transaction-registry.bin")
+          assert next_head==read("custody-successor-transaction-head.bin")==read("custody-successor-head.bin")
+          assert (d/"transaction215/writer.lock").is_file()
+          assert (d/"transaction215/registry.bin").read_bytes()==combined
+          assert (d/"transaction215/intent-002.bin").read_bytes()==intent
+          # Independent cooperative transaction model, same pinned authenticated bytes.
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              scratch=Path(tmp);reg=scratch/"registry.bin";lock=scratch/"writer.lock";ip=scratch/"intent-002.bin"
+              reg.write_bytes(before)
+              def syncdir():
+                  fd=os.open(scratch,os.O_RDONLY)
+                  try:os.fsync(fd)
+                  finally:os.close(fd)
+              def transact():
+                  try:
+                      with lock.open("xb") as f:f.flush();os.fsync(f.fileno())
+                  except FileExistsError:return False
+                  syncdir()
+                  if reg.read_bytes()!=before:return False
+                  with ip.open("xb") as f:f.write(intent);f.flush();os.fsync(f.fileno())
+                  syncdir()
+                  assert ip.read_bytes()==intent
+                  with reg.open("ab") as f:f.write(frame);f.flush();os.fsync(f.fileno())
+                  syncdir()
+                  assert reg.read_bytes()==combined
+                  lock.unlink();syncdir();return True
+              barrier=threading.Barrier(8)
+              def compete(_):
+                  barrier.wait();return transact()
+              with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                  outcomes=list(pool.map(compete,range(8)))
+              assert sum(outcomes)==1 and outcomes.count(False)==7
+              assert not transact() and lock.exists()
+              assert not transact()
+              assert reg.read_bytes()==combined and ip.read_bytes()==intent
+          evidence=intent+combined+next_head;assert len(evidence)==976
+          (out/"python-successor-transaction-evidence.bin").write_bytes(evidence)
+          for name in ["dual-external-trust-receipt.bin","dual-external-trust-pin.bin","custody-retention-signed.bin","custody-retention-messages.bin","custody-retention-keys.bin","custody-retention-fresh.bin","custody-retention-tick.bin","custody-retention-registry.bin","custody-retention-registry-head.bin","custody-retention-registry-identity.bin","custody-retention-terminal.bin","custody-retention-terminal-pin.bin"]+[f"custody-export-{i}{suffix}.bin" for i in range(1,4) for suffix in ("","-pin")]+[f"custody-successor-{n}.bin" for n in ("frame","history","head","enrollment","signed","messages","keys","fresh","tick","transaction-intent","transaction-registry","transaction-head")]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic persistent second-record cooperative transaction","native_writers":8,"native_commit_targets":1,"native_concurrent_rejection_targets":7,"native_replay_rejection_targets":2,"independent_writers":8,"independent_commits":sum(outcomes),"independent_concurrent_rejections":outcomes.count(False),"independent_replay_rejections":2,"reconstructed_bytes":976,"original_prefix_preserved":True,"quarantine_lock_retained":True,"physical_crash_qualified":False,"independent_custody":False,"settlement_enabled":False,"authority":"HOLD"},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution216-transaction
+          path: ${{ runner.temp }}/r216/export/
