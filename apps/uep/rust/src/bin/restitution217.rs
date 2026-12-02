@@ -1775,7 +1775,7 @@ fn successor217_classify(intent:&[u8],trusted:[u8;32],before:&[u8],observed:&[u8
  if intent!=successor215_intent(qualified,terminal,enrollment,before,&frame,signed)?{return Ok("INTENT_RECONSTRUCTION_MISMATCH_HOLD")}
  Ok(classify217_observed(before,&frame,observed))
 }
-#[cfg(test)]mod successor_interruption_tests{
+#[cfg(test)]mod retention217_interruption_tests{
  use super::*;
  #[test]fn all_boundaries(){
  let d=std::path::PathBuf::from(std::env::var("R217_DIR").unwrap());let read=|n:&str|std::fs::read(d.join(n)).unwrap();
