@@ -1,0 +1,31 @@
+name: AETHER-481 Signed HTTPS Nonce Consumption
+on:
+  push:
+    paths:
+      - 'aether/481/**'
+      - '.github/workflows/aether481-acquire.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  one-use-acquisition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned signature verification dependency
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 20 adversarial signed transport and replay cases
+        run: python -m unittest discover -s aether/481 -p 'test_*.py' -v
+      - name: Preserve HOLD and zero independently admitted witnesses
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          src=Path("aether/481/acquire.py").read_text()
+          for marker in ('"authority":"HOLD"', '"accepted_witnesses":0',
+                         '"external_custodian_independently_verified":False',
+                         '"original_archive_bytes_acquired":False',
+                         '"historical_repair_authorized":False'):
+              assert marker in src, marker
+          print("AETHER-481: reservation-first signed readback fixtures; authority HOLD")
+          PY
