@@ -32,7 +32,7 @@ jobs:
           for n in custody-retention-registry.bin custody-retention-terminal.bin custody-retention-terminal-pin.bin custody-successor-frame.bin custody-successor-history.bin custody-successor-head.bin custody-successor-signed.bin custody-successor-enrollment.bin; do cmp "$d/$n" "$d/r214/$n"; done
           export R217_DIR="$d"
           rustup toolchain install 1.100.0 --profile minimal
-          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution217 successor_interruption_tests::all_boundaries -- --exact --nocapture | tee "$d/export/native.txt"
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution217 retention217_interruption_tests::all_boundaries -- --exact --nocapture | tee "$d/export/native.txt"
           grep -q "1 passed; 0 failed" "$d/export/native.txt"
           python3 - <<'PY'
           import hashlib,json,os,subprocess,tempfile
