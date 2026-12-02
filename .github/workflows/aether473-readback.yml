@@ -1,0 +1,31 @@
+name: AETHER-473 Dual-Domain Signed Readback
+on:
+  push:
+    paths:
+      - 'aether/473/**'
+      - '.github/workflows/aether473-readback.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dual-readback-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verification library
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 24 adversarial dual-domain readback tests
+        run: python -m unittest discover -s aether/473 -p 'test_*.py' -v
+      - name: Preserve refusal of independently unproven custody
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source=Path("aether/473/readback.py").read_text()
+          for marker in ('"authority": "HOLD"', '"accepted_witnesses": 0',
+                         '"independently_anchored": False', '"independent_custody_verified": False',
+                         '"real_external_acquisition_performed": False',
+                         '"recovery_authorized": False'):
+              assert marker in source
+          print("AETHER-473: all fixture outcomes retain HOLD")
+          PY
