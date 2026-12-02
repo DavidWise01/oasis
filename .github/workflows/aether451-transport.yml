@@ -1,0 +1,36 @@
+name: AETHER-451 Original ZIP Transport Repair
+on:
+  push:
+    paths:
+      - 'aether/451/**'
+      - '.github/workflows/aether451-transport.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-reread:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test credential-safe artifact redirect
+        run: python3 -m unittest discover -s aether/451 -p 'test_*.py' -v
+      - name: Reacquire original 445 and 444 artifacts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether451-output
+          python3 aether/451/reacquire.py --out aether451-output/reconciliation.json
+      - name: Preserve original-byte evidence receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether451-original-byte-transport-hold
+          path: aether451-output/reconciliation.json
+          if-no-files-found: warn
+      - name: Preserve custody HOLD
+        if: always()
+        run: echo 'Single GitHub custody domain, no independent custody or physical authority.'
