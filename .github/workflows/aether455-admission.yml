@@ -1,0 +1,63 @@
+name: AETHER-455 External Witness Admission Preflight
+on:
+  push:
+    paths:
+      - 'aether/455/**'
+      - '.github/workflows/aether455-admission.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  witness-admission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 verification dependency
+        run: python3 -m pip install 'cryptography>=42,<48'
+      - name: Run cryptographic witness admission tests
+        run: python3 -m unittest discover -s aether/455 -p 'test_*.py' -v
+      - name: Reacquire exact AETHER-454 hosted receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether455-input aether455-output
+          python3 - <<'PY'
+          import io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15608583834/zip')
+          assert 0 < len(raw) <= 1048576, 'ZIP_BOUND'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              names=z.namelist()
+              assert names == ['reconciliation.json'], 'MEMBER_FORK'
+              data=z.read('reconciliation.json')
+              assert 0 < len(data) <= 65536, 'MEMBER_BOUND'
+          Path('aether455-input/reconciliation.json').write_bytes(data)
+          PY
+      - name: Verify qualified source and explicitly absent external witness
+        run: |
+          python3 aether/455/admission.py --source aether455-input/reconciliation.json --out aether455-output/witness.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path('aether455-output/witness.json').read_text())
+          assert d['classification']=='EXTERNAL_WITNESS_UNOBSERVED_HOLD'
+          assert d['independent_custody_verified'] is False
+          assert d['operational_authority']=='HOLD'
+          print('SOURCE_QUALIFIED_NO_EXTERNAL_WITNESS_HOLD')
+          PY
+      - name: Archive bounded witness admission receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether455-external-witness-unobserved-hold
+          path: aether455-output/witness.json
+          if-no-files-found: warn
+      - name: Preserve independent custody and operational HOLD
+        if: always()
+        run: echo 'Signature evidence is not independent retention. HOLD.'
