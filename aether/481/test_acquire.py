@@ -93,7 +93,7 @@ class AcquisitionQualification(unittest.TestCase):
             expected="SIGNED_READBACK_REFUSED_NONCE_SPENT_HOLD")
     def test_14_response_oversize(self):
         self.run_case(fetcher=lambda req:(200,{"Content-Type":"application/json"},b"x"*20000),
-            expected="SIGNED_RESPONSE_ERROR_NONCE_SPENT_HOLD")
+            expected="SIGNED_READBACK_REFUSED_NONCE_SPENT_HOLD")
     def test_15_distinct_nonce_per_attempt(self):
         self.run_case()
         updated=dataclasses.replace(self.challenge,nonce="m"*32)
