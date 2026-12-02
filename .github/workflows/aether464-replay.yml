@@ -1,0 +1,62 @@
+name: AETHER-464 Quarantine Replay and Fork Qualification
+on:
+  push:
+    paths:
+      - 'aether/464/**'
+      - '.github/workflows/aether464-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  quarantine-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Qualify replay, prefix extension, and competing branches
+        run: python3 -m unittest discover -s aether/464 -p 'test_*.py' -v
+      - name: Reacquire pinned original AETHER-463 quarantine
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether464-input aether464-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15626202571/zip')
+          assert hashlib.sha256(raw).hexdigest()=='42c7901cd7b4071e21e2247526e362414723dd30f9f24aa0c697f46fe7810a8a','PINNED_ZIP_DIGEST_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+              assert archive.namelist()==['quarantine.json'],'MEMBER_IDENTITY_FORK'
+              member=archive.read('quarantine.json')
+              assert 0<len(member)<=65536,'MEMBER_BOUND'
+          Path('aether464-input/quarantine.json').write_bytes(member)
+          PY
+      - name: Verify unchanged original quarantine head and zero accepted witnesses
+        run: |
+          python3 aether/464/replay.py --baseline aether464-input/quarantine.json --out aether464-output/replay.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('aether464-output/replay.json').read_text())
+          assert r['classification']=='QUARANTINE_GENESIS_REPLAYED_NO_PROPOSALS_HOLD',r
+          assert r['accepted_witness_count']==0
+          assert r['original_head_sha256']=='fe76a2539ddb855113d5bbfd700ee818cc6d53db86c0426fc68c2548f207a40c'
+          assert r['operational_authority']=='HOLD'
+          assert r['independent_custody_verified'] is False
+          print('PINNED_GENESIS_REPLAYED_0_WITNESSES_HOLD')
+          PY
+      - name: Preserve compact HOLD replay receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether464-quarantine-head-replay-hold
+          path: aether464-output/replay.json
+          if-no-files-found: warn
+      - name: Preserve immutable accepted registry
+        if: always()
+        run: echo 'No new proposals, zero accepted, no atomic external storage. HOLD.'
