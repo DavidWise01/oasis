@@ -1,0 +1,34 @@
+name: AETHER-449 Original Byte Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/449/**'
+      - '.github/workflows/aether449-acquire.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-reconciliation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact AETHER-449 regression
+        run: python3 -m unittest discover -s aether/449 -p 'test_*.py' -v
+      - name: Reacquire original archives and classify bytes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/449/acquire.py --out aether449-output/reconciliation.json
+      - name: Retain bounded HOLD result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether449-original-bytes-hold
+          path: aether449-output/reconciliation.json
+          if-no-files-found: warn
+      - name: Independent custody remains unverified
+        if: always()
+        run: echo 'GitHub-only comparison is one custody domain; authority HOLD.'
