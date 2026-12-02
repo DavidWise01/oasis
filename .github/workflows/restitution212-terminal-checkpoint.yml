@@ -1,0 +1,131 @@
+name: RESTITUTION-212 terminal checkpoint qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution212-terminal-checkpoint.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  checkpoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned registry evidence and qualify terminal checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r212"
+          mkdir "$d" "$d/export" "$d/r208"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15561862525/zip" > "$d/export/original.zip"
+          echo "71e9d34c6f6fd5a18f8ce6b210c513769caf7e1cf7356a5879b5f137713be4a2  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "619c5f0b9393fb8929d9e2a4e267317355f54c26"
+          echo "d97a86023bedbdea4666144096a58b10f208ef1bdb541424a3788d2f3b78fba8  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r208"
+          (cd "$d/r208" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r208/source.txt")" = "9f0916ea189434830e1d4371bd921cc21f7bd976"
+          for n in custody-retention-signed.bin custody-retention-messages.bin custody-retention-keys.bin custody-retention-fresh.bin custody-retention-tick.bin; do cmp "$d/$n" "$d/r208/$n"; done
+          export R211_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution211 retention_terminal_tests::fixed_checkpoint -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R211_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          q=H((out/"original.zip").read_bytes());source=H(read("original.zip"))
+          export=H((d/"r208/original.zip").read_bytes())
+          assert export.hex()=="e74fd17940620f40472f29b6e0d961073ddfc8731703ef1aa908721944d44b16"
+          capsules=[read(f"custody-export-{i}.bin") for i in range(1,4)]
+          pins=list(map(H,capsules))
+          signed=read("custody-retention-signed.bin");assert len(signed)==324
+          keys=[H(signed[i*108:i*108+44]) for i in range(3)]
+          fresh=[bytes([i])*32 for i in (221,222,223)]
+          tick=195
+          assert b"".join(keys)==read("custody-retention-keys.bin")
+          assert b"".join(fresh)==read("custody-retention-fresh.bin")
+          assert U(tick)==read("custody-retention-tick.bin")
+          assert len(set(keys))==len(set(fresh))==3 and bytes(32) not in keys+fresh
+          receipt=read("dual-external-trust-receipt.bin");rp=H(receipt)
+          assert len(receipt)==200 and receipt[:8]==b"R203EXT1" and rp==read("dual-external-trust-pin.bin")
+          assert receipt[168:]==H(D+b"EXTERNAL-TRUST-RECEIPT/v1\0"+receipt[:168])
+          msgs=[]
+          for i,c in enumerate(capsules):
+              assert len(c)==593 and c[:8]==b"R205EXP1" and c[560]==i+1
+              assert c[:560]==capsules[0][:560] and c[8:40]==rp and c[72:272]==receipt
+              assert c[561:]==H(D+b"CUSTODY-EXPORT/v1\0"+c[:561])
+              assert pins[i]==read(f"custody-export-{i+1}-pin.bin")
+              assert not set(fresh)&{c[j:j+32] for j in range(464,560,32)}
+              b=b"R207ACK1"+pins[i]+export+rp+c[272+i*32:304+i*32]+c[368+i*32:400+i*32]+b"".join(keys+fresh)+U(tick)+bytes([i+1])
+              msgs.append(b+H(D+b"RETENTION-ACK/v1\0"+b))
+          assert b"".join(msgs)==read("custody-retention-messages.bin")
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              scratch=Path(tmp)
+              for i,m in enumerate(msgs):
+                  key=signed[i*108:i*108+44];sig=signed[i*108+44:(i+1)*108]
+                  assert key[:12]==bytes.fromhex("302a300506032b6570032100")
+                  (scratch/"key").write_bytes(key);(scratch/"msg").write_bytes(m);(scratch/"sig").write_bytes(sig)
+                  assert subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(scratch/"key"),"-rawin","-in",str(scratch/"msg"),"-sigfile",str(scratch/"sig")],capture_output=True).returncode==0
+          identity=H(D+b"RETENTION-REGISTRY/v1\0"+source+b"".join(pins+keys))
+          body=b"R209CON1"+identity+identity+U(1)+U(tick)+b"".join(fresh)+H(signed)
+          history=body+H(D+b"RETENTION-CONSUME/v1\0"+body);head=H(history)
+          assert len(history)==248 and history==read("custody-retention-registry.bin")
+          assert identity==read("custody-retention-registry-identity.bin")
+          assert head==read("custody-retention-registry-head.bin")
+          assert identity+history+head==read("python-retention-registry-evidence.bin")
+          def build(h,hd,id_,qq,t):
+              if qq==bytes(32) or len(h)!=248 or hd==bytes(32) or H(h)!=hd:return None
+              if h!=history or id_!=identity or t!=tick:return None
+              b=b"R211CHK1"+qq+source+export+id_+H(h)+hd+H(b"".join(fresh))+H(signed)+b"".join(U(v) for v in (1,t,3,248,64))
+              return b+H(D+b"RETENTION-TERMINAL/v1\0"+b)
+          checkpoint=build(history,head,identity,q,tick);pin=H(checkpoint)
+          assert len(checkpoint)==336 and checkpoint==read("custody-retention-terminal.bin")
+          assert pin==read("custody-retention-terminal-pin.bin")
+          def verify(c,p,h,hd,id_,qq,t):
+              return len(c)==336 and p!=bytes(32) and H(c)==p and c==build(h,hd,id_,qq,t)
+          assert verify(checkpoint,pin,history,head,identity,q,tick)
+          rejects=0
+          def flip(b,i):return b[:i]+bytes([b[i]^1])+b[i+1:]
+          for i in range(336):
+              assert not verify(flip(checkpoint,i),pin,history,head,identity,q,tick)
+              assert not verify(checkpoint[:i],pin,history,head,identity,q,tick);rejects+=2
+          for i in range(248):
+              assert not verify(checkpoint,pin,flip(history,i),head,identity,q,tick)
+              assert not verify(checkpoint,pin,history[:i],head,identity,q,tick);rejects+=2
+          for i in range(32):
+              assert not verify(checkpoint,flip(pin,i),history,head,identity,q,tick)
+              assert not verify(checkpoint,pin,history,head,identity,flip(q,i),tick);rejects+=2
+          assert not verify(checkpoint,pin,b"",identity,identity,q,194)
+          assert build(b"",identity,identity,q,194) is None
+          assert build(history,head,identity,q,194) is None
+          assert build(history,head,identity,bytes(32),tick) is None
+          other_q=bytes([119])*32;other=build(history,head,identity,other_q,tick);other_pin=H(other)
+          assert not verify(other,pin,history,head,identity,other_q,tick)
+          rejects+=5
+          assert verify(other,other_pin,history,head,identity,other_q,tick)
+          assert rejects==1237
+          evidence=checkpoint+pin;assert len(evidence)==368
+          (out/"python-retention-terminal-evidence.bin").write_bytes(evidence)
+          (out/"replacement-terminal.bin").write_bytes(other)
+          (out/"replacement-terminal-pin.bin").write_bytes(other_pin)
+          for name in ["dual-external-trust-receipt.bin","dual-external-trust-pin.bin","custody-retention-signed.bin","custody-retention-messages.bin","custody-retention-keys.bin","custody-retention-fresh.bin","custody-retention-tick.bin","custody-retention-registry.bin","custody-retention-registry-head.bin","custody-retention-registry-identity.bin","custody-retention-terminal.bin","custody-retention-terminal-pin.bin"]+[f"custody-export-{i}{suffix}.bin" for i in range(1,4) for suffix in ("","-pin")]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"single synthetic authenticated consumption","checkpoint_bytes":336,"reference_bytes":32,"reconstructed_bytes":368,"native_rejection_targets":1237,"independent_rejections":rejects,"combined_rejection_targets":2474,"signatures_verified":3,"fixed_reference_rejects_rollback":True,"replacement_reference_consistency_only":True,"independent_custody":False,"settlement_enabled":False,"authority":"HOLD"},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution212-terminal-checkpoint
+          path: ${{ runner.temp }}/r212/export/
