@@ -1,0 +1,62 @@
+name: AETHER-459 Fresh Challenge and Retention Preflight
+on:
+  push:
+    paths:
+      - 'aether/459/**'
+      - '.github/workflows/aether459-challenge.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  challenge-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Ed25519 verifier
+        run: python3 -m pip install 'cryptography>=42,<48'
+      - name: Test bounded fresh challenge protocol
+        run: python3 -m unittest discover -s aether/459 -p 'test_*.py' -v
+      - name: Reacquire pinned AETHER-458 receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether459-input aether459-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15618036258/zip')
+          assert hashlib.sha256(raw).hexdigest()=='39d435264ac648bae7b0c7641c40751b1c546f24610530764531c39bca11d21c','ARTIFACT_HASH_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert z.namelist()==['registration.json'],'MEMBER_FORK'
+              body=z.read('registration.json')
+              assert 0<len(body)<=65536,'MEMBER_BOUND'
+          Path('aether459-input/registration.json').write_bytes(body)
+          PY
+      - name: Preserve absent external custodian without inventing challenge
+        run: |
+          python3 aether/459/challenge.py --source aether459-input/registration.json --out aether459-output/challenge.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          x=json.loads(Path('aether459-output/challenge.json').read_text())
+          assert x['classification']=='EXTERNAL_CUSTODIAN_STILL_UNREGISTERED_HOLD',x
+          assert x['independent_custody_verified'] is False
+          assert x['operational_authority']=='HOLD'
+          print('EXPECTED_EXTERNAL_CUSTODIAN_UNREGISTERED_HOLD')
+          PY
+      - name: Preserve compact HOLD receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether459-challenge-unissued-hold
+          path: aether459-output/challenge.json
+          if-no-files-found: warn
+      - name: Keep historical observations immutable
+        if: always()
+        run: echo 'No independent custodian, no fresh challenge issued, no retention verified. HOLD.'
