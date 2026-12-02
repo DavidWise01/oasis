@@ -1,0 +1,73 @@
+name: AETHER-461 Historical Digest Reproducibility
+on:
+  push:
+    paths:
+      - 'aether/461/**'
+      - '.github/workflows/aether461-reproduction.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-digests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run deterministic historical digest tests
+        run: python3 -m unittest discover -s aether/461 -p 'test_*.py' -v
+      - name: Reacquire exact prior and both historical archives
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether461-input aether461-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          artifacts=[
+              (15617878773,'aether460.zip','418e834b77699940489f34b3d0ec6ebb80a4e0f40be578b655f7788daf1266a2'),
+              (15551485592,'original444.zip','3652aae91be1f96b320385fbe21df931f870e975fdef44b51ae033709892a505'),
+              (15549768830,'original445.zip','f7567e10583da15be5581c254f636b4ec32f8946bba338047d21d9a0185512b8'),
+          ]
+          for artifact_id,name,digest in artifacts:
+              raw=safe_fetch('/artifacts/'+str(artifact_id)+'/zip')
+              assert hashlib.sha256(raw).hexdigest()==digest, 'PINNED_ARCHIVE_SHA_FORK_'+name
+              Path('aether461-input',name).write_bytes(raw)
+          with zipfile.ZipFile('aether461-input/aether460.zip') as z:
+              assert z.namelist()==['intake.json'],'PREDECESSOR_MEMBER_FORK'
+              body=z.read('intake.json')
+              assert 0<len(body)<=65536,'PREDECESSOR_MEMBER_BOUND'
+          Path('aether461-input/intake.json').write_bytes(body)
+          PY
+      - name: Reproduce four historical hashes and protect HOLD
+        run: |
+          python3 aether/461/reproduce.py \
+            --prior aether461-input/intake.json \
+            --zip444 aether461-input/original444.zip \
+            --zip445 aether461-input/original445.zip \
+            --out aether461-output/reproduction.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('aether461-output/reproduction.json').read_text())
+          assert r['classification']=='FOUR_HISTORICAL_DIGESTS_REPRODUCED_GITHUB_HOLD'
+          assert r['distinct_custody_domains']==1
+          assert r['historical_445_amended'] is False
+          assert r['independent_custody_verified'] is False
+          assert r['operational_authority']=='HOLD'
+          print('FOUR_SOURCE_DIGESTS_REPRODUCED_GITHUB_HOLD')
+          PY
+      - name: Archive bounded digest receipt only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether461-historical-digests-hold
+          path: aether461-output/reproduction.json
+          if-no-files-found: warn
+      - name: Preserve immutable historical and custody boundary
+        if: always()
+        run: echo 'Four source digests are GitHub rereads, not an independent external custodian. HOLD.'
