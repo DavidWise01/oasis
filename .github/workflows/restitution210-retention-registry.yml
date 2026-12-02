@@ -107,8 +107,8 @@ jobs:
                   return frame(prior,count+1,tick,n,H(signed))
               assert propose(b"",0,identity,tick,fresh)==first
               rejects=0
-              for h,c,p,t in [(first,1,head,tick),(first,1,head,tick+1),(first,0,identity,tick),(first,1,identity,tick),(b"",0,identity,194)]:
-                  assert propose(h,c,p,t,fresh) is None;rejects+=1
+              for h,c,p,presented_tick in [(first,1,head,tick),(first,1,head,tick+1),(first,0,identity,tick),(first,1,identity,tick),(b"",0,identity,194)]:
+                  assert propose(h,c,p,presented_tick,fresh) is None;rejects+=1
               def flip(b,i):return b[:i]+bytes([b[i]^1])+b[i+1:]
               for i in range(248):
                   assert propose(flip(first,i),1,head,tick+1,fresh) is None
