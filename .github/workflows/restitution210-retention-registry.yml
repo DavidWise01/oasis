@@ -1,0 +1,154 @@
+name: RESTITUTION-210 persistent retention registry qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution210-retention-registry.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  registry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned retention evidence and qualify persistent registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r210"
+          mkdir "$d" "$d/export" "$d/r206"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15553014626/zip" > "$d/export/original.zip"
+          echo "d97a86023bedbdea4666144096a58b10f208ef1bdb541424a3788d2f3b78fba8  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "9f0916ea189434830e1d4371bd921cc21f7bd976"
+          echo "e74fd17940620f40472f29b6e0d961073ddfc8731703ef1aa908721944d44b16  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r206"
+          (cd "$d/r206" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r206/source.txt")" = "b35bb3b98a29f1d99132acd43230a43ba42d51bb"
+          for i in 1 2 3; do
+            for suffix in "" "-pin"; do cmp "$d/custody-export-$i$suffix.bin" "$d/r206/custody-export-$i$suffix.bin"; done
+          done
+          export R209_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution209 retention_consumption_tests::persistent -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R209_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          U=lambda n:n.to_bytes(8,"big")
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          source=H((out/"original.zip").read_bytes());q=H(read("original.zip"))
+          capsules=[read(f"custody-export-{i}.bin") for i in range(1,4)]
+          pins=list(map(H,capsules))
+          receipt=read("dual-external-trust-receipt.bin");rp=H(receipt)
+          assert len(receipt)==200 and rp==read("dual-external-trust-pin.bin")
+          assert receipt[168:]==H(D+b"EXTERNAL-TRUST-RECEIPT/v1\0"+receipt[:168])
+          prev=H((d/"r206/original.zip").read_bytes())
+          recipients=[bytes([i])*32 for i in (181,182,183)]
+          admins=[bytes([i])*32 for i in (184,185,186)]
+          old=[bytes([i])*32 for i in (187,188,189)]
+          for i,c in enumerate(capsules):
+              b=b"R205EXP1"+rp+prev+receipt+b"".join(recipients+admins+old)+bytes([i+1])
+              assert len(c)==593 and c==b+H(D+b"CUSTODY-EXPORT/v1\0"+b)
+              assert pins[i]==read(f"custody-export-{i+1}-pin.bin")
+          signed=read("custody-retention-signed.bin");assert len(signed)==324
+          keys=[H(signed[i*108:i*108+44]) for i in range(3)]
+          fresh=[bytes([i])*32 for i in (221,222,223)]
+          tick=195
+          assert b"".join(keys)==read("custody-retention-keys.bin")
+          assert b"".join(fresh)==read("custody-retention-fresh.bin")
+          assert U(tick)==read("custody-retention-tick.bin")
+          assert len(set(keys))==len(set(fresh))==3 and bytes(32) not in keys+fresh and not set(fresh)&set(old)
+          def msg(i,n,t):
+              c=capsules[i]
+              b=b"R207ACK1"+pins[i]+q+rp+c[272+i*32:304+i*32]+c[368+i*32:400+i*32]+b"".join(keys+n)+U(t)+bytes([i+1])
+              return b+H(D+b"RETENTION-ACK/v1\0"+b)
+          messages=[msg(i,fresh,tick) for i in range(3)]
+          assert all(len(m)==401 for m in messages)
+          assert b"".join(messages)==read("custody-retention-messages.bin")
+          assert b"".join(messages)+signed==read("python-retention-evidence.bin")
+          identity=H(D+b"RETENTION-REGISTRY/v1\0"+source+b"".join(pins+keys))
+          def frame(prior,seq,t,n,e):
+              b=b"R209CON1"+identity+prior+U(seq)+U(t)+b"".join(n)+e
+              return b+H(D+b"RETENTION-CONSUME/v1\0"+b)
+          first=frame(identity,1,tick,fresh,H(signed));head=H(first)
+          assert len(first)==248
+          assert first==read("custody-retention-registry.bin")
+          assert identity==read("custody-retention-registry-identity.bin")
+          assert head==read("custody-retention-registry-head.bin")
+          assert (d/"custody-retention-registry.lock").is_file()
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              t=Path(tmp)
+              def authenticate(n,tick):
+                  if len(set(n))!=3 or bytes(32) in n or set(n)&set(old) or tick<=194:return False
+                  for i in range(3):
+                      key=signed[i*108:i*108+44];sig=signed[i*108+44:(i+1)*108]
+                      if key[:12]!=bytes.fromhex("302a300506032b6570032100"):return False
+                      (t/"key").write_bytes(key);(t/"msg").write_bytes(msg(i,n,tick));(t/"sig").write_bytes(sig)
+                      if subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(t/"key"),"-rawin","-in",str(t/"msg"),"-sigfile",str(t/"sig")],capture_output=True).returncode!=0:return False
+                  return True
+              def propose(history,count,expected,tick,n):
+                  if count>=64 or len(history)!=count*248:return None
+                  prior=identity;last=194;used=set()
+                  for i in range(count):
+                      r=history[i*248:(i+1)*248]
+                      seq=int.from_bytes(r[72:80],"big");t=int.from_bytes(r[80:88],"big")
+                      ns=[r[j:j+32] for j in range(88,184,32)];e=r[184:216]
+                      if seq!=i+1 or t<=last or e==bytes(32) or r!=frame(prior,seq,t,ns,e) or len(set(ns))!=3 or bytes(32) in ns or used.intersection(ns):return None
+                      used.update(ns);prior=H(r);last=t
+                  if prior!=expected or tick<=last or used.intersection(n) or not authenticate(n,tick):return None
+                  return frame(prior,count+1,tick,n,H(signed))
+              assert propose(b"",0,identity,tick,fresh)==first
+              rejects=0
+              for h,c,p,t in [(first,1,head,tick),(first,1,head,tick+1),(first,0,identity,tick),(first,1,identity,tick),(b"",0,identity,194)]:
+                  assert propose(h,c,p,t,fresh) is None;rejects+=1
+              def flip(b,i):return b[:i]+bytes([b[i]^1])+b[i+1:]
+              for i in range(248):
+                  assert propose(flip(first,i),1,head,tick+1,fresh) is None
+                  assert propose(first[:i],1,head,tick+1,fresh) is None;rejects+=2
+              for i in range(32):
+                  assert propose(first,1,flip(head,i),tick+1,fresh) is None;rejects+=1
+              full=b"";prior=identity
+              for i in range(64):
+                  ns=[b"\x01"+U(3*i+j)+bytes(23) for j in range(3)]
+                  r=frame(prior,i+1,195+i,ns,bytes([77])*32);full+=r;prior=H(r)
+              assert len(full)==15872 and propose(full,64,prior,259,fresh) is None;rejects+=1
+              # Independent cooperative filesystem model: preserve bytes on replay, retain lock on failure.
+              reg=t/"registry.bin";lock=t/"registry.lock"
+              def append(count,expected,tick,n):
+                  try:
+                      with lock.open("xb") as f: f.flush();os.fsync(f.fileno())
+                  except FileExistsError:return False
+                  before=reg.read_bytes() if reg.exists() else b""
+                  r=propose(before,count,expected,tick,n)
+                  if r is None:return False
+                  with reg.open("ab") as f:f.write(r);f.flush();os.fsync(f.fileno())
+                  assert reg.read_bytes()==before+r
+                  lock.unlink();return True
+              assert append(0,identity,tick,fresh)
+              assert reg.read_bytes()==first
+              assert not append(1,head,tick,fresh) and lock.exists();rejects+=1
+              assert not append(0,identity,tick,fresh);rejects+=1
+              assert reg.read_bytes()==first
+          assert rejects==536
+          evidence=identity+first+head;assert len(evidence)==312
+          (out/"python-retention-registry-evidence.bin").write_bytes(evidence)
+          for name in ["dual-external-trust-receipt.bin","dual-external-trust-pin.bin","custody-retention-signed.bin","custody-retention-messages.bin","custody-retention-keys.bin","custody-retention-fresh.bin","custody-retention-tick.bin","custody-retention-registry.bin","custody-retention-registry-head.bin","custody-retention-registry-identity.bin"]+[f"custody-export-{i}{suffix}.bin" for i in range(1,4) for suffix in ("","-pin")]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic persistent retention consumption","authenticated_consumptions":1,"consumed_nonces":3,"frame_bytes":248,"reconstructed_bytes":312,"capacity_records":64,"capacity_bytes":15872,"capacity_fixture_authenticated":False,"native_rejection_targets":536,"independent_rejections":rejects,"combined_rejection_targets":1072,"replay_preserves_bytes":True,"quarantine_lock_retained":True,"independent_rollback_protection":False,"independent_custody":False,"settlement_enabled":False,"authority":"HOLD"},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution210-retention-registry
+          path: ${{ runner.temp }}/r210/export/
