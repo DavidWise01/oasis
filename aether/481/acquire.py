@@ -11,9 +11,9 @@ import os
 import sys
 
 HERE=Path(__file__).resolve().parent
-sys.path.insert(0,str(HERE.parent/"478"))
+sys.path.insert(0,str(HERE.parent/"479"))
 sys.path.insert(0,str(HERE.parent/"480"))
-from remote import EndpointPin, Challenge, qualify as signed_qualify
+from transport import EndpointPin, Challenge, qualify as signed_qualify
 from https import Request, fetch as https_fetch, TransportRejected
 
 @dataclass(frozen=True)
