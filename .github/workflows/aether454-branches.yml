@@ -1,0 +1,44 @@
+name: AETHER-454 Historical Dual-Branch Reconciliation
+on:
+  push:
+    paths:
+      - 'aether/454/**'
+      - '.github/workflows/aether454-branches.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  dual-branch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run deterministic branch reconciliation tests
+        run: python3 -m unittest discover -s aether/454 -p 'test_*.py' -v
+      - name: Reacquire both pinned historical GitHub archives
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether454-input aether454-output
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          for aid,name in [(15549768830,'original445.zip'),(15551485592,'original444.zip')]:
+              Path('aether454-input',name).write_bytes(safe_fetch('/artifacts/'+str(aid)+'/zip'))
+          PY
+          python3 aether/454/reconcile_branches.py --archive-445 aether454-input/original445.zip --archive-444 aether454-input/original444.zip --out aether454-output/reconciliation.json
+      - name: Preserve HOLD receipt only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether454-dual-branch-hold
+          path: aether454-output/reconciliation.json
+          if-no-files-found: warn
+      - name: Never merge evidence provenance or custody domains
+        if: always()
+        run: echo 'Two temporal observations, one GitHub custody domain, no retrospective rewrite. HOLD.'
