@@ -1,0 +1,31 @@
+name: AETHER-450 Independent Custody Admission Preflight
+on:
+  push:
+    paths:
+      - 'aether/450/**'
+      - '.github/workflows/aether450-custody.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  custody-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run fail-closed custody tests
+        run: python3 -m unittest discover -s aether/450 -p 'test_*.py' -v
+      - name: Preserve current unqualified source HOLD
+        run: |
+          mkdir -p aether450-output
+          python3 aether/450/custody.py --out aether450-output/custody.json
+          test $? -eq 0
+      - name: Archive bounded HOLD evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether450-independent-custody-hold
+          path: aether450-output/custody.json
+          if-no-files-found: warn
