@@ -1,0 +1,92 @@
+name: AETHER-466 Crash Window and WAL Recovery
+on:
+  push:
+    paths:
+      - 'aether/466/**'
+      - '.github/workflows/aether466-recovery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  crash-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test process crashes, WAL recovery, fault rollback and historical corruption
+        run: python3 -m unittest discover -s aether/466 -p 'test_*.py' -v
+      - name: Reacquire exact AETHER-465 original hosted receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether466-input aether466-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15633242795/zip')
+          assert hashlib.sha256(raw).hexdigest()=='6a4fd9fe4760d06badad02bac9c83f98214129b1dd856b6d64877d6c6cb968bd','SOURCE_ZIP_SHA_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+              assert archive.namelist()==['transaction.json'],'MEMBER_FORK'
+              data=archive.read('transaction.json')
+              assert 0<len(data)<=65536,'MEMBER_BOUND'
+          Path('aether466-input/transaction.json').write_bytes(data)
+          PY
+      - name: Revalidate predecessor local transaction qualification
+        run: |
+          python3 - <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/465')
+          import persistent as p
+          source=json.loads(Path('aether466-input/transaction.json').read_text())
+          assert source['classification']=='LOCAL_TRANSACTION_HISTORY_VALID_HOLD'
+          assert source['head_sha256']==p.GENESIS
+          assert source['quarantined_count']==0
+          assert source['accepted_witness_count']==0
+          assert source['operational_authority']=='HOLD'
+          print('EXACT_AETHER465_ORIGINAL_READBACK_VALID_HOLD')
+          PY
+      - name: Cross-process restart qualification on a fresh local database
+        run: |
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/465')
+          import persistent as p
+          original={**p.HOLD,'classification':p.PREVIOUS,
+            'original_head_sha256':p.GENESIS,'source_manifest_sha256':p.MANIFEST,
+            'accepted_registry_sha256':p.REGISTRY,'accepted_witness_count':0,
+            'independently_atomic_storage_verified':False}
+          db=p.connect('aether466-output/recovery.sqlite')
+          assert p.setup(db,original)['classification']=='LOCAL_TRANSACTION_DB_INITIALIZED_HOLD'
+          db.close()
+          PY
+          python3 aether/466/recover.py recover \
+            --database aether466-output/recovery.sqlite \
+            --expected-count 0 \
+            --out aether466-output/recovery.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          result=json.loads(Path('aether466-output/recovery.json').read_text())
+          assert result['classification']=='CROSS_PROCESS_LOCAL_RECOVERY_QUALIFIED_HOLD'
+          assert result['accepted_witness_count']==0
+          assert result['independent_custody_verified'] is False
+          assert result['operational_authority']=='HOLD'
+          print('SEPARATE_PROCESS_RECOVERY_HOLD')
+          PY
+      - name: Retain only bounded crash-recovery HOLD receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether466-crash-recovery-hold
+          path: aether466-output/recovery.json
+          if-no-files-found: warn
+      - name: Preserve no external custody
+        if: always()
+        run: echo 'Local SQLite crash and restart tests do not prove external custody or off-machine WAL durability. HOLD.'
