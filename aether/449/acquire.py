@@ -30,7 +30,7 @@ def acquire(probe=d.probe, api=old.api, fetch=old.fetch, fresh=old.live):
         run=api("/runs/"+str(run_id))
         attempt=run.get("run_attempt")
         if type(attempt) is not int or attempt!=discovery["run_445_attempt"]:
-            raise q.ValueError("SOURCE_445_ATTEMPT_FORK")
+            raise ValueError("SOURCE_445_ATTEMPT_FORK")
         jobs=api("/runs/"+str(run_id)+"/attempts/"+str(attempt)+"/jobs?per_page=100")
         arts=api("/runs/"+str(run_id)+"/artifacts?per_page=100")
         if not d.page_complete(jobs,"jobs") or not d.page_complete(arts,"artifacts"):
