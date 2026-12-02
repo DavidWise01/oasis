@@ -102,6 +102,6 @@ def acquire(admission, *, fetcher=None):
     except (ValueError,TypeError,AttributeError):
         return hold("SIGNED_RESPONSE_ERROR_NONCE_SPENT_HOLD",receipt)
     verdict=signed["classification"]
-    if verdict!="KEY_PINNED_CLAIM_PARITY_CUSTODY_UNPROVEN_HOLD":
+    if verdict!="SIGNED_REMOTE_RESPONSE_CUSTODY_UNPROVEN_HOLD":
         return hold("SIGNED_READBACK_REFUSED_NONCE_SPENT_HOLD",receipt,verdict)
     return hold("SIGNED_HTTPS_READBACK_CUSTODY_UNPROVEN_HOLD",receipt,verdict)
