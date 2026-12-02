@@ -1,0 +1,32 @@
+name: AETHER-476 Frozen Head and Revocation Chronology
+on:
+  push:
+    paths:
+      - 'aether/476/**'
+      - '.github/workflows/aether476-frozen.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frozen-history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 dependency
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 23 frozen-history adversarial tests
+        run: python -m unittest discover -s aether/476 -p 'test_*.py' -v
+      - name: Assert independent custody remains unverified
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s=Path("aether/476/frozen.py").read_text()
+          for marker in ('"authority": "HOLD"',
+                         '"accepted_witnesses": 0',
+                         '"external_anchor_independently_verified": False',
+                         '"independent_custody_verified": False',
+                         '"historical_repair_authorized": False'):
+              assert marker in s
+          print("AETHER-476: bounded historical-prefix reconciliation, HOLD")
+          PY
