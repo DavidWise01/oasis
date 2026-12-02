@@ -1,0 +1,34 @@
+name: AETHER-448 Pinned Archive Diagnostics
+on:
+  push:
+    paths:
+      - 'aether/448/**'
+      - '.github/workflows/aether448-diagnostics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run deterministic diagnostic regression
+        run: python3 -m unittest discover -s aether/448 -p 'test_*.py' -v
+      - name: Discover pinned AETHER-445 archive metadata
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 aether/448/diagnose.py --out aether448-output/diagnostic.json
+      - name: Preserve HOLD receipt even when discovery fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether448-archive-discovery-hold
+          path: aether448-output/diagnostic.json
+          if-no-files-found: warn
+      - name: Custody authority remains HOLD
+        if: always()
+        run: echo 'Metadata is not original bytes; GitHub is one custody domain; HOLD.'
