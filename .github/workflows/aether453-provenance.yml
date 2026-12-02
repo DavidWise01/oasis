@@ -1,0 +1,44 @@
+name: AETHER-453 Original 444 Separate Provenance
+on:
+  push:
+    paths:
+      - 'aether/453/**'
+      - '.github/workflows/aether453-provenance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  historical-444:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run AETHER-453 deterministic tests
+        run: python3 -m unittest discover -s aether/453 -p 'test_*.py' -v
+      - name: Retrieve pinned original AETHER-444 artifact ZIP
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether453-input aether453-output
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15551485592/zip')
+          Path('aether453-input/original444.zip').write_bytes(raw)
+          PY
+          python3 aether/453/qualify.py --zip aether453-input/original444.zip --out aether453-output/receipt.json
+      - name: Archive HOLD receipt, never original ZIP
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether453-original444-provenance-hold
+          path: aether453-output/receipt.json
+          if-no-files-found: warn
+      - name: Preserve single-domain custody
+        if: always()
+        run: echo 'An original GitHub archive was reread; no independent custody established. HOLD.'
