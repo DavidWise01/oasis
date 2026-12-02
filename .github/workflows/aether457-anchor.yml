@@ -1,0 +1,62 @@
+name: AETHER-457 Independent Anchor Inspection
+on:
+  push:
+    paths:
+      - 'aether/457/**'
+      - '.github/workflows/aether457-anchor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect-anchor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install verification dependency
+        run: python3 -m pip install 'cryptography>=42,<48'
+      - name: Execute anchor and cryptography regression tests
+        run: python3 -m unittest discover -s aether/457 -p 'test_*.py' -v
+      - name: Fetch original AETHER-456 HOLD receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p aether457-input aether457-output
+          python3 - <<'PY'
+          import hashlib,io,sys,zipfile
+          from pathlib import Path
+          sys.path.insert(0,'aether/451')
+          from reacquire import safe_fetch
+          raw=safe_fetch('/artifacts/15610283394/zip')
+          assert hashlib.sha256(raw).hexdigest()=='6fb2f04dbc1c9dc19d6c708474b1a0f50bbf84fe369c51826fd366d0d5db943e', 'PINNED_ARTIFACT_HASH_FORK'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert z.namelist()==['retention.json'], 'MEMBER_IDENTITY_FORK'
+              data=z.read('retention.json')
+              assert 0<len(data)<=65536, 'MEMBER_BOUND'
+          Path('aether457-input/retention.json').write_bytes(data)
+          PY
+      - name: Establish missing external anchor without fabricating witness
+        run: |
+          python3 aether/457/anchor.py --source aether457-input/retention.json --out aether457-output/anchor.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          record=json.loads(Path('aether457-output/anchor.json').read_text())
+          assert record['classification']=='INDEPENDENT_ANCHOR_UNOBSERVED_HOLD'
+          assert record['independent_custody_verified'] is False
+          assert record['operational_authority']=='HOLD'
+          print('EXPECTED_EXTERNAL_ANCHOR_ABSENT_HOLD')
+          PY
+      - name: Archive compact anchor HOLD
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether457-anchor-unobserved-hold
+          path: aether457-output/anchor.json
+          if-no-files-found: warn
+      - name: Preserve one custody domain
+        if: always()
+        run: echo 'No independent anchor or retention verified; HOLD.'
