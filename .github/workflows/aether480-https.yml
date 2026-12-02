@@ -1,0 +1,29 @@
+name: AETHER-480 Pinned DNS Direct HTTPS Boundary
+on:
+  push:
+    paths:
+      - 'aether/480/**'
+      - '.github/workflows/aether480-https.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transport-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run 25 DNS/TLS/transport boundary tests (no live network)
+        run: python -m unittest discover -s aether/480 -p 'test_*.py' -v
+      - name: Assert fail-closed governance
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          text=Path('aether/480/https.py').read_text()
+          for assertion in ('"authority": "HOLD"', '"accepted_witnesses": 0',
+                            '"real_external_custody_verified": False',
+                            '"independently_retained_head_verified": False',
+                            '"historical_repair_authorized": False'):
+              assert assertion in text, assertion
+          print("AETHER-480: tests are mocked; real independent custody HOLD")
+          PY
