@@ -1,0 +1,128 @@
+name: RESTITUTION-208 authenticated retention qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restitution208-retention.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retention:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned custody exports and qualify fresh responses
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r208"
+          mkdir "$d" "$d/export" "$d/r204"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15554625302/zip" > "$d/export/original.zip"
+          echo "e74fd17940620f40472f29b6e0d961073ddfc8731703ef1aa908721944d44b16  $d/export/original.zip" | sha256sum -c -
+          unzip -q "$d/export/original.zip" -d "$d"
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/source.txt")" = "b35bb3b98a29f1d99132acd43230a43ba42d51bb"
+          echo "b83c6481c84b91c23c9b372a6f416c320a1170c6e879f16ca0067da81c23d44e  $d/original.zip" | sha256sum -c -
+          unzip -q "$d/original.zip" -d "$d/r204"
+          (cd "$d/r204" && sha256sum -c SHA256SUMS)
+          test "$(cat "$d/r204/source.txt")" = "cc1a2aab54bb59b944ba234ebc015d97b0278235"
+          for n in dual-external-trust-receipt.bin dual-external-trust-pin.bin; do cmp "$d/$n" "$d/r204/$n"; done
+          export R207_DIR="$d"
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 test --locked --release --manifest-path apps/uep/rust/Cargo.toml --bin restitution207 retention_ack_tests::fresh_responses -- --exact --nocapture | tee "$d/export/native.txt"
+          grep -q "1 passed; 0 failed" "$d/export/native.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile
+          from pathlib import Path
+          d=Path(os.environ["R207_DIR"]);out=d/"export"
+          H=lambda b:hashlib.sha256(b).digest()
+          D=b"OASIS/RESTITUTION/CUSTODY-QUARANTINE/"
+          read=lambda n:(d/n).read_bytes()
+          q=H((out/"original.zip").read_bytes());prev=H(read("original.zip"))
+          receipt=read("dual-external-trust-receipt.bin");rp=H(receipt)
+          assert len(receipt)==200 and receipt[:8]==b"R203EXT1"
+          assert receipt[168:]==H(D+b"EXTERNAL-TRUST-RECEIPT/v1\0"+receipt[:168])
+          assert rp==read("dual-external-trust-pin.bin")
+          recipients=[bytes([i])*32 for i in (181,182,183)]
+          admins=[bytes([i])*32 for i in (184,185,186)]
+          old=[bytes([i])*32 for i in (187,188,189)]
+          for f,name in [(recipients,"recipients"),(admins,"admins"),(old,"challenges")]:
+              assert b"".join(f)==read("custody-export-"+name+".bin")
+          capsules=[]
+          for i in range(3):
+              b=b"R205EXP1"+rp+prev+receipt+b"".join(recipients+admins+old)+bytes([i+1])
+              c=b+H(D+b"CUSTODY-EXPORT/v1\0"+b)
+              assert len(c)==593 and c==read(f"custody-export-{i+1}.bin")
+              assert H(c)==read(f"custody-export-{i+1}-pin.bin")
+              capsules.append(c)
+          assert b"".join(capsules)==read("python-custody-export.bin")
+          pins=list(map(H,capsules))
+          signed=read("custody-retention-signed.bin");assert len(signed)==324
+          keys=[H(signed[i*108:i*108+44]) for i in range(3)]
+          fresh=[bytes([i])*32 for i in (221,222,223)]
+          tick=195
+          assert b"".join(keys)==read("custody-retention-keys.bin")
+          assert b"".join(fresh)==read("custody-retention-fresh.bin")
+          assert tick.to_bytes(8,"big")==read("custody-retention-tick.bin")
+          def message(c,p,k,n,t,i):
+              if len(c)!=593 or c[:8]!=b"R205EXP1" or c[560]!=i+1 or H(c)!=p or t<=194:return None
+              if c[561:]!=H(D+b"CUSTODY-EXPORT/v1\0"+c[:561]):return None
+              if any(len(set(f))!=3 or bytes(32) in f for f in (k,n)):return None
+              if set(n)&{c[j:j+32] for j in range(464,560,32)}:return None
+              b=b"R207ACK1"+p+q+c[8:40]+c[272+i*32:304+i*32]+c[368+i*32:400+i*32]+b"".join(k+n)+t.to_bytes(8,"big")+bytes([i+1])
+              return b+H(D+b"RETENTION-ACK/v1\0"+b)
+          msgs=[message(capsules[i],pins[i],keys,fresh,tick,i) for i in range(3)]
+          assert all(len(m)==401 for m in msgs)
+          assert b"".join(msgs)==read("custody-retention-messages.bin")
+          with tempfile.TemporaryDirectory(dir=d) as tmp:
+              t=Path(tmp)
+              def sigverify(key,msg,sig):
+                  if len(key)!=44 or key[:12]!=bytes.fromhex("302a300506032b6570032100") or len(sig)!=64:return False
+                  (t/"key").write_bytes(key);(t/"msg").write_bytes(msg);(t/"sig").write_bytes(sig)
+                  return subprocess.run(["openssl","pkeyutl","-verify","-pubin","-keyform","DER","-inkey",str(t/"key"),"-rawin","-in",str(t/"msg"),"-sigfile",str(t/"sig")],capture_output=True).returncode==0
+              def verify(c,p,k,n,tick,s):
+                  if len(s)!=324 or any(len(x)!=593 or x[:560]!=c[0][:560] for x in c):return False
+                  for i in range(3):
+                      key=s[i*108:i*108+44];sig=s[i*108+44:(i+1)*108]
+                      m=message(c[i],p[i],k,n,tick,i)
+                      if m is None or H(key)!=k[i] or not sigverify(key,m,sig):return False
+                  return True
+              assert verify(capsules,pins,keys,fresh,tick,signed)
+              rejects=0
+              def flip(b,i):return b[:i]+bytes([b[i]^1])+b[i+1:]
+              for i in range(324):
+                  assert not verify(capsules,pins,keys,fresh,tick,flip(signed,i))
+                  assert not verify(capsules,pins,keys,fresh,tick,signed[:i]);rejects+=2
+              for i in range(3):
+                  for j in range(3):
+                      if i!=j:
+                          x=signed[:i*108]+signed[j*108:(j+1)*108]+signed[(i+1)*108:]
+                          assert not verify(capsules,pins,keys,fresh,tick,x)
+                          c=capsules.copy();c[i]=c[j];assert not verify(c,pins,keys,fresh,tick,signed);rejects+=2
+                      n=fresh.copy();n[i]=old[j];assert not verify(capsules,pins,keys,n,tick,signed);rejects+=1
+              for i in range(32):
+                  p=pins.copy();p[0]=flip(p[0],i);assert not verify(capsules,p,keys,fresh,tick,signed)
+                  n=fresh.copy();n[0]=flip(n[0],i);assert not verify(capsules,pins,keys,n,tick,signed);rejects+=2
+              assert not verify(capsules,pins,keys,fresh,194,signed)
+              assert not verify(capsules,pins,keys,fresh,196,signed)
+              assert not verify(capsules,pins,[keys[0]]*3,fresh,tick,signed)
+              assert not verify(capsules,pins,keys,[fresh[0]]*3,tick,signed);rejects+=4
+          assert rejects==737
+          evidence=b"".join(msgs)+signed
+          assert len(evidence)==1527
+          (out/"python-retention-evidence.bin").write_bytes(evidence)
+          for name in ["dual-external-trust-receipt.bin","dual-external-trust-pin.bin","custody-export-recipients.bin","custody-export-admins.bin","custody-export-challenges.bin","custody-retention-signed.bin","custody-retention-messages.bin","custody-retention-keys.bin","custody-retention-fresh.bin","custody-retention-tick.bin"]+[f"custody-export-{i}{suffix}.bin" for i in range(1,4) for suffix in ("","-pin")]:
+              (out/name).write_bytes(read(name))
+          (out/"result.json").write_text(json.dumps({"scope":"synthetic authenticated retention responses","capsules":3,"signature_targets":3,"signatures_verified":3,"message_bytes":401,"reconstructed_bytes":1527,"native_rejection_targets":737,"independent_rejections":rejects,"combined_rejection_targets":1474,"logical_tick":195,"external_acknowledgments":0,"persistent_consumption":False,"independent_custody":False,"settlement_enabled":False,"authority":"HOLD"},indent=2)+"\n")
+          PY
+          (cd "$d" && sha256sum -c SHA256SUMS)
+          git rev-parse HEAD > "$d/export/source.txt"
+          (cd "$d/export" && sha256sum *.bin *.zip *.txt result.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: restitution208-retention
+          path: ${{ runner.temp }}/r208/export/
