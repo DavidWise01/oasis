@@ -1,0 +1,29 @@
+name: AETHER-469 Original Artifact Availability
+
+on:
+  push:
+    paths:
+      - 'aether/469/**'
+      - '.github/workflows/aether469-availability.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-availability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python adversarial qualification
+        run: python -m unittest discover -s aether/469 -p 'test_*.py' -v
+      - name: Check classification remains read-only
+        run: |
+          python - <<'PY'
+          import pathlib
+          x = pathlib.Path('aether/469/availability.py').read_text()
+          assert 'recovery_authorized": False' in x
+          assert 'original_reissued": False' in x
+          print('AETHER-469: source availability qualification only; AUTHORITY HOLD')
+          PY
