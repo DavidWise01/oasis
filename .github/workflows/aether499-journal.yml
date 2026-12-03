@@ -1,0 +1,32 @@
+name: AETHER-499 Durable Prepare Commit and Crash Quarantine
+on:
+  push:
+    paths:
+      - 'aether/499/**'
+      - '.github/workflows/aether499-journal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  receipt-journal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test 25 crash, rollback, CAS and append-only journal cases
+        run: python -m unittest discover -s aether/499 -p 'test_*.py' -v
+      - name: Check immutable HOLD classification
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/499')
+          from journal import hold
+          value=hold("SIMULATED_QUARANTINE")
+          assert value['authority']=="HOLD"
+          assert value['accepted_witnesses']==0
+          assert value['independent_tip_readback'] is False
+          assert value['external_custody_verified'] is False
+          assert value['recovery_authorized'] is False
+          assert value['historical_repair_authorized'] is False
+          print("AETHER-499: incomplete PREPARE is retained; external authority HOLD")
+          PY
