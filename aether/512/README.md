@@ -10,6 +10,8 @@ The original [AETHER-512 hosted run 47203585414](https://github.com/DavidWise01/
 
 The subsequent [hosted run 47203697165](https://github.com/DavidWise01/oasis/actions/runs/47203697165) still failed because AETHER-506's older fixture imported the generic name `test_readback`, now owned by AETHER-512 under unittest discovery. All 35 tests errored in inherited fixture setup. Commit `f5ee6ad1bbb05b403fbc5105f55c9013b6153bd5` explicitly binds that predecessor fixture to the exact AETHER-505 test module, without modifying earlier phases. Both unsuccessful runs remain visible and unreclassified.
 
+The further [hosted run 47203862086](https://github.com/DavidWise01/oasis/actions/runs/47203862086) failed during setup because AETHER-512 referenced the nested operator fixture one level too shallow. Commit `6a49687533e268df7983096ec808d2d28496d540` corrected the fixture owner path. This failure also remains in the historical record; successful qualification requires a new passing run.
+
 ## Implemented boundary
 
 `aether/512/readback.py` implements an append-only SHA-256-linked **frozen receipt readback journal** over exact AETHER-511 signed checkpoint/revocation bytes. Two pinned, differently identified **nominal** keeper keys sign the exact SHA-256, byte count, historical record count, source head, original ZIP and frozen historical commitments, a canonical digest of all revoked operator identities, a fresh epoch and nonce.
