@@ -1,0 +1,31 @@
+name: AETHER-488 Three-Witness Arbitration Qualification
+on:
+  push:
+    paths:
+      - 'aether/488/**'
+      - '.github/workflows/aether488-arbitration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  arbitration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned signature verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 28 adversarial three-witness scenarios
+        run: python -m unittest discover -s aether/488 -p 'test_*.py' -v
+      - name: Preserve HOLD boundary
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s=Path("aether/488/arbitration.py").read_text()
+          for value in ('"authority":"HOLD"', '"accepted_witnesses":0',
+                        '"actual_remote_readback":False',
+                        '"separately_controlled_keys_verified":False',
+                        '"historical_repair_authorized":False'):
+              assert value in s, value
+          print("AETHER-488: three simulated signatures, no independent custody")
+          PY
