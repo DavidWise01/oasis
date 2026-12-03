@@ -12,6 +12,8 @@ The subsequent [hosted run 47203697165](https://github.com/DavidWise01/oasis/act
 
 The further [hosted run 47203862086](https://github.com/DavidWise01/oasis/actions/runs/47203862086) failed during setup because AETHER-512 referenced the nested operator fixture one level too shallow. Commit `6a49687533e268df7983096ec808d2d28496d540` corrected the fixture owner path. This failure also remains in the historical record; successful qualification requires a new passing run.
 
+The next [hosted run 47203960461](https://github.com/DavidWise01/oasis/actions/runs/47203960461) ran all 35 cases: 33 passed and two malformed-source negative tests failed during fixture signing, before reaching the readback verifier. Commits `3467df17c6c601b21c8d5f3c0d5ebca2ad963026` and `0b226da9b190cf902fe76a2d670d7e7d1ba6dc9d` fixed the two cases to present malformed bytes alongside otherwise legitimate signed claims. All prior failed runs remain intact.
+
 ## Implemented boundary
 
 `aether/512/readback.py` implements an append-only SHA-256-linked **frozen receipt readback journal** over exact AETHER-511 signed checkpoint/revocation bytes. Two pinned, differently identified **nominal** keeper keys sign the exact SHA-256, byte count, historical record count, source head, original ZIP and frozen historical commitments, a canonical digest of all revoked operator identities, a fresh epoch and nonce.
