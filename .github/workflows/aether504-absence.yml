@@ -1,0 +1,37 @@
+name: AETHER-504 Dual Signed Absence Certificate and Historical Admission Hold
+on:
+  push:
+    paths:
+      - 'aether/504/**'
+      - '.github/workflows/aether504-absence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  absence-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 30 adversarial signed absence certificate tests
+        run: python -m unittest discover -s aether/504 -p 'test_*.py' -v
+      - name: Assert absence is never authority
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/504')
+          from certificates import hold,GAPS
+          r=hold('QUALIFICATION_ONLY_HOLD')
+          assert r['authority']=='HOLD'
+          assert r['external_custody_admitted'] is False
+          assert r['independently_retained_anchor_verified'] is False
+          assert r['independent_custodians_verified']==0
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert r['unresolved_evidence_gaps']==list(GAPS)
+          print('AETHER-504: signed absence retains evidence gaps and authority HOLD')
+          PY
