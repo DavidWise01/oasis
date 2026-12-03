@@ -60,7 +60,7 @@ def fixture(endpoint,payload,**changes):
  """Explicitly untrusted fixture; never labels observations real TLS."""
  r=Observation(endpoint.witness_id,endpoint.hostname,endpoint.path,payload,
      "INJECTED_FIXTURE",False,200,False,False)
- return Observation(**{**r.__dict__,**changes})
+ return Observation(**{**r.__dict__,**{k:v for k,v in changes.items() if k not in ("transport","tls_verified")}})
 
 def real_tls_get(endpoint,*,timeout=5.0,max_bytes=MAX_SOURCE):
  """Opt-in real OS TLS; strict HTTPS/443, no redirects, no proxy or chunking.
