@@ -4,6 +4,10 @@
 
 AETHER-515's [34-test hosted qualification](https://github.com/DavidWise01/oasis/actions/runs/47217067038) and [Pages deployment](https://github.com/DavidWise01/oasis/actions/runs/47217067005) passed on exact final commit `e8486879456ad2de3364f2cf9f9a4faca46a6a21`. Its first failed regression remained recorded and its fixture-only source never established independent custody. The unrelated AETHER-332 administrator-challenge workflow failed.
 
+## Hosted failure preservation
+
+The first [AETHER-516 hosted run 47221745660](https://github.com/DavidWise01/oasis/actions/runs/47221745660) failed during unittest collection: AETHER-506 had already registered a generic Python module named `inventory` and the new AETHER-516 test imported that predecessor instead of the phase-local verifier. The new test was changed to load its `inventory.py` under an explicit unique module name in commit `75971fcd2a5927646a2f070f053833bb64ab6497`. The separately executed HOLD invariant was likewise isolated in workflow commit `d4bda99a8562423e68eac785728ae524d2bc6fa4`. The failed hosted run is retained as evidence; a fresh hosted PASS is required.
+
 ## New cryptographic boundary
 
 `aether/516/inventory.py` extends the AETHER-515 signed acquisition-envelope journal with separately enrolled, **locally simulated** Ed25519 operator attestations. Each operator signature binds the operator identity, enrolled key identifier, claimed endpoint, fresh epoch, session, challenge nonce, original keeper identity, complete AETHER-515 journal bytes SHA-256 and length, historical head, record count, retained disputes, inherited keeper epoch and the pinned original/frozen historical commitments.
