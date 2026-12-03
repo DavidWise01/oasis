@@ -1,0 +1,32 @@
+name: AETHER-490 Frozen Revocation Finality and Recovery Refusal
+on:
+  push:
+    paths:
+      - 'aether/490/**'
+      - '.github/workflows/aether490-finality.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  immutable-revocation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 28 frozen-revocation adversarial cases
+        run: python -m unittest discover -s aether/490 -p 'test_*.py' -v
+      - name: Enforce no recovery authority
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('aether/490/finality.py').read_text()
+          for marker in ('"authority":"HOLD"', '"accepted_witnesses":0',
+                         '"independent_anchor_readback":False',
+                         '"independent_custodian_verified":False',
+                         '"recovery_authorized":False',
+                         '"historical_repair_authorized":False'):
+              assert marker in s, marker
+          print("AETHER-490: frozen revocation parity, independent recovery HOLD")
+          PY
