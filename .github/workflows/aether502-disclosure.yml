@@ -1,0 +1,34 @@
+name: AETHER-502 Cross-Process Signed Fork Disclosure
+on:
+  push:
+    paths:
+      - 'aether/502/**'
+      - '.github/workflows/aether502-disclosure.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disclosure-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 27 offline signed disclosure and persisted challenge cases
+        run: python -m unittest discover -s aether/502 -p 'test_*.py' -v
+      - name: Verify no independent authority is inferred
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/502')
+          from disclosure import hold
+          r=hold('QUALIFICATION_ONLY_HOLD')
+          assert r['authority']=='HOLD'
+          assert r['accepted_witnesses']==0
+          assert r['independently_retained_checkpoint'] is False
+          assert r['external_custodians_verified']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          print('AETHER-502: local signed disclosures are not independent custody')
+          PY
