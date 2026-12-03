@@ -1,0 +1,31 @@
+name: AETHER-483 External Consumption History Challenge
+on:
+  push:
+    paths:
+      - 'aether/483/**'
+      - '.github/workflows/aether483-external.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  external-claim-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 28 adversarial external-consumption history cases
+        run: python -m unittest discover -s aether/483 -p 'test_*.py' -v
+      - name: Confirm immutable authority HOLD
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source=Path('aether/483/external.py').read_text()
+          for item in ('"authority":"HOLD"', '"accepted_witnesses":0',
+                       '"external_retention_verified":False',
+                       '"independent_custody_verified":False',
+                       '"historical_repair_authorized":False'):
+              assert item in source, item
+          print('AETHER-483: signed claims only, no independently acquired custody')
+          PY
