@@ -4,6 +4,10 @@
 
 AETHER-508's [28-test hosted qualification](https://github.com/DavidWise01/oasis/actions/runs/47170525193) passed on commit `6146193c6c564b72f2b9c39d34c343a4b1d07e5d`. Its [Pages deployment](https://github.com/DavidWise01/oasis/actions/runs/47170525454) **failed**. The unrelated AETHER-332 administrator challenge also failed. Neither failure has been altered or represented as a PASS.
 
+## Original hosted regression and correction
+
+The original [AETHER-509 hosted run 47197460013](https://github.com/DavidWise01/oasis/actions/runs/47197460013) failed with 15 failing cases and one error: fixture endpoint pins referenced predecessor AETHER-507 witness-journal bytes while the tests supplied the subsequent AETHER-508 acquisition-journal bytes. This prevented expected fixture observations from being admitted. Corrective commit `13008fa07caeda1a3b5ca2af9ca1179ef2fbaabc` binds the test endpoint pins to the exact submitted AETHER-508 bytes. The first hosted failure remains visible. A corrected qualification requires an independently observed hosted PASS; no earlier failed history is rewritten.
+
 ## Bounded provenance implementation
 
 `aether/509/transcripts.py` extends the AETHER-508 local source-acquisition chain with a dual-operator, append-only signed capture-transcript journal.
