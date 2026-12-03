@@ -117,7 +117,7 @@ class ConvergenceTests(unittest.TestCase):
         r=self.receipt(1,*list(self.challenges["keeper-1"].items())[1],commits=2)
         self.check("SIGNED_SPLIT_HISTORY_QUARANTINE_HOLD",receipts=[*self.receipts[:3],r])
     def test_23_old_nonce_replay(self):
-        r=self.receipt(1,*list(self.challenges["keeper-1"].items())[1],nonce="old-nonce-abcdefghijklmnop")
+        r=self.receipt(1,list(self.challenges["keeper-1"].items())[1][0],"old-nonce-abcdefghijklmnop")
         self.check("STALE_SESSION_OR_NONCE_HOLD",receipts=[*self.receipts[:3],r])
     def test_24_wrong_key_id(self):
         r=self.receipt(1,*list(self.challenges["keeper-1"].items())[1],key_id="unrecognized")
