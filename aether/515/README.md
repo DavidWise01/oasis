@@ -16,6 +16,10 @@ Two valid but inconsistent signed source readbacks are appended as a durable `DI
 
 **All test identities and source copies are caller-owned fixtures.** The acquisition envelope is a cryptographic statement about *supplied* bytes, not evidence that an endpoint independently retained them. There are zero observed real network readbacks, zero authenticated independently governed operators, zero independently accepted witnesses, and no observed original AETHER-444 ZIP. Even a matching pair of Ed25519-signed envelopes cannot authorize recovery or historical reconstruction. The five unresolved evidence gaps continue. Every result is `authority: HOLD`.
 
+## Hosted regression reconciliation
+
+The original [AETHER-515 hosted run 47216963898](https://github.com/DavidWise01/oasis/actions/runs/47216963898) executed all 34 cases and failed one assertion in `test_09_replayed_old_source_population`. The stale source was correctly rejected by inherited high-water enforcement before reaching the weaker source-population rollback check. The test incorrectly expected `SOURCE_HISTORY_ROLLBACK_HOLD` instead of `ALIASED_ENDPOINT_OR_REPLAYED_HIGHWATER_HOLD`. Corrective commit `68b8130d4e23049196d28687234dcfcf86607461` updated that expected classification without changing the verifier. The earlier hosted failure remains intact.
+
 ## Qualification
 
 34 authored adversarial cases cover initial signed envelopes, restarts, genuine high-water growth, epoch and nonce replay, session reuse after restart, lower claimed high-water, old-source rollback, historical prefix substitution, cloned identities, mirrored endpoint labels, signature forgeries, original/frozen archive substitutions, wrong source hash/byte length/tip/dispute count, two competing signed histories and persistent dispute across restart and subsequent matching evidence, missing/corrupt/truncated source copies, missing/stale caller-held tip, truncated/malformed/tampered local journal, immutable failure, unavailable storage, cloned keeper enrollment and deterministic replay.
