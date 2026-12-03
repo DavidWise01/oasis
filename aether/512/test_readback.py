@@ -172,7 +172,7 @@ class ReadbackTests(unittest.TestCase):
  def test_26_corrupted_source(self):
   self.check(self.append(copies=[self.source,b"corrupt\n"]),"CORRUPTED_SIGNED_SOURCE_HISTORY_HOLD")
  def test_27_truncated_source(self):
-  self.check(self.append(copies=[self.source,self.source[:-1]]),"CORRUPTED_SIGNED_SOURCE_HISTORY_HOLD")
+  self.check(self.append(claims=self.pair(),copies=[self.source,self.source[:-1]]),"CORRUPTED_SIGNED_SOURCE_HISTORY_HOLD")
  def test_28_stale_expected_tip(self):
   self.append()
   self.check(self.r.record(self.pair(2),[self.source,self.source],expected_head=ZERO),
