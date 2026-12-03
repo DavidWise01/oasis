@@ -83,7 +83,7 @@ class InventoryCases(unittest.TestCase):
   claims=self.claims();claims[0]=dataclasses.replace(claims[0],source_bytes_sha256=h("wrong"))
   claims[0]=dataclasses.replace(claims[0],signature=self.keys[0].sign(canonical(claims[0].payload())))
   r=self.check(self.append(claims),"RETAINED_SIGNED_INVENTORY_FORK_HOLD")
-  self.assertEqual(r["forks"],1)
+  self.assertEqual(r["source_forks"],1)
  def test_09_fork_retained_across_restart(self):
   c=self.claims();c[0]=dataclasses.replace(c[0],source_tip=h("other"))
   c[0]=dataclasses.replace(c[0],signature=self.keys[0].sign(canonical(c[0].payload())))
