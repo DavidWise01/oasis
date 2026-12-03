@@ -1,0 +1,36 @@
+name: AETHER-510 Signed Peer-Certificate Pin Succession and Frozen Transcript Replay
+on:
+  push:
+    paths:
+      - 'aether/510/**'
+      - '.github/workflows/aether510-succession.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pin-succession:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 31 signed certificate succession and historical fork cases
+        run: python -m unittest discover -s aether/510 -p 'test_*.py' -v
+      - name: Enforce no inferred independent custody
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, 'aether/510')
+          from succession import hold
+          v = hold('LOCAL_FIXTURE_ONLY')
+          assert v['authority'] == 'HOLD'
+          assert v['independent_operator_verified'] is False
+          assert v['external_anchor_readback_verified'] is False
+          assert v['original_444_zip_observed'] is False
+          assert v['accepted_witnesses'] == 0
+          assert v['recovery_authorized'] is False
+          assert v['historical_repair_authorized'] is False
+          assert len(v['unresolved_evidence_gaps']) == 5
+          print('AETHER-510: signed certificate rotation never grants independent custody')
+          PY
