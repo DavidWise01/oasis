@@ -18,6 +18,10 @@ The keeper key pairs and source copies in regression tests are generated inside 
 
 A locally held checkpoint can detect divergence only while that checkpoint survives; a filesystem owner able to replace all journal and caller-held tip copies can still perform coordinated rollback. Neither atomic distributed transactions, real off-host acquisition nor independent historical archive retention is qualified by this offline test suite.
 
+## Import-identity reconciliation
+
+The predecessor module is imported under its canonical `offhost` name instead of re-evaluating the same Python source under a second dynamic module identity. This preserves the original AETHER-513 Keeper class during cryptographic replay and regression fixture construction. Corrective source commit: `d7c2cd312c74d8d0a0a14fb02baaed0626a0ce08`.
+
 ## Qualification
 
 35 authored adversarial tests cover initial and successive parity, durable high-water on restart, repeated/lower rounds, replayed nonces, duplicate keeper identity/key, forged signatures and frozen original commitments, incorrect source bytes/count/tip/length, conflicting anchor and source histories with persistent dispute, source lineage growth, replayed older source or substituted history prefix, missing/invalid/truncated sources, stale or absent caller-held tip, corrupt/truncated hash-linked journal, nonrepair of corrupted source, missing storage, and deterministic full replay.
