@@ -62,7 +62,7 @@ def replay(raw,pins,artifact,original,frozen):
  if raw and not raw.endswith(b"\n"):raise Quarantine("TRUNCATED_DISCLOSURE_LINE_HOLD")
  rows=raw[:-1].split(b"\n") if raw else []
  if len(rows)>CAP:raise Quarantine("DISCLOSURE_CAPACITY_HOLD")
- previous=ZERO;consumed=set();forks=0
+ previous=ZERO;consumed=set();nonces=set();forks=0
  for i,line in enumerate(rows):
   if not line or len(line)>8192:raise Quarantine("INVALID_DISCLOSURE_SIZE_HOLD")
   try:
@@ -75,8 +75,8 @@ def replay(raw,pins,artifact,original,frozen):
    c=Claim(**{k:v for k,v in payload.items() if k!="protocol"},signature=bytes.fromhex(r["signature_hex"]))
    if not verify_claim(c,pins,artifact,original,frozen):raise Quarantine("INVALID_SIGNED_DISCLOSURE_HOLD")
    identity=(c.custodian,c.session)
-   if identity in consumed or any(n==c.nonce for _,n in consumed):raise Quarantine("REPLAYED_DISCLOSURE_CHALLENGE_HOLD")
-   consumed.add((c.custodian,c.session))
+   if identity in consumed or c.nonce in nonces:raise Quarantine("REPLAYED_DISCLOSURE_CHALLENGE_HOLD")
+   consumed.add((c.custodian,c.session));nonces.add(c.nonce)
    if r["kind"] not in ("MATCH","FORK"):raise ValueError("kind")
    if r["kind"]=="FORK":forks+=1
    body={k:r[k] for k in ("index","previous","kind","claim","signature_hex")}
@@ -85,7 +85,7 @@ def replay(raw,pins,artifact,original,frozen):
   except Quarantine:raise
   except (ValueError,TypeError,KeyError,UnicodeError,OverflowError):
    raise Quarantine("CORRUPTED_DISCLOSURE_HOLD")
- return len(rows),previous,consumed,forks
+ return len(rows),previous,consumed,nonces,forks
 class Disclosure:
  def __init__(self,path,pins,*,artifact_id,original_sha256,frozen_sha256):
   if not pins_valid(pins) or type(artifact_id) is not int or artifact_id<1 or not all(isinstance(v,str) and HEX.fullmatch(v) for v in (original_sha256,frozen_sha256)):raise ValueError("immutable pins")
@@ -104,13 +104,13 @@ class Disclosure:
   try:
    fd=os.open(self.path,os.O_RDWR|os.O_CREAT,0o600)
    fcntl.flock(fd,fcntl.LOCK_EX if claim is not None else fcntl.LOCK_SH)
-   count,head,consumed,forks=replay(self._read(fd),self.pins,self.artifact,self.original,self.frozen)
+   count,head,consumed,nonces,forks=replay(self._read(fd),self.pins,self.artifact,self.original,self.frozen)
    if expected_head is not None and expected_head!=head:return hold("EXPECTED_DISCLOSURE_TIP_FORK_HOLD",count,head,forks)
    if claim is None:return hold("HISTORICAL_FORK_DISCLOSED_HOLD" if forks else "LOCAL_DISCLOSURE_REPLAY_HOLD",count,head,forks)
    if expected_head is None:return hold("EXPECTED_DISCLOSURE_TIP_REQUIRED_HOLD",count,head,forks)
    if count>=CAP:return hold("DISCLOSURE_CAPACITY_HOLD",count,head,forks)
    if not verify_claim(claim,self.pins,self.artifact,self.original,self.frozen):return hold("INVALID_SIGNED_DISCLOSURE_HOLD",count,head,forks)
-   if (claim.custodian,claim.session) in consumed or any(n==claim.nonce for _,n in consumed):
+   if (claim.custodian,claim.session) in consumed or claim.nonce in nonces:
     return hold("CONSUMED_DISCLOSURE_REPLAY_HOLD",count,head,forks)
    if not isinstance(registry_bytes,bytes):return hold("REGISTRY_BYTES_REQUIRED_HOLD",count,head,forks)
    try:
