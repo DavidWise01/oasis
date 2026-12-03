@@ -1,0 +1,31 @@
+name: AETHER-486 Monotonic Epoch Replay Challenge
+on:
+  push:
+    paths:
+      - 'aether/486/**'
+      - '.github/workflows/aether486-epoch.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  epoch-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 25 signed epoch adversarial cases
+        run: python -m unittest discover -s aether/486 -p 'test_*.py' -v
+      - name: Assert no independent authority
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s=Path("aether/486/epoch.py").read_text()
+          for phrase in ('"authority":"HOLD"', '"accepted_witnesses":0',
+                         '"external_key_custody_verified":False',
+                         '"independent_historical_finality_verified":False',
+                         '"historical_repair_authorized":False'):
+              assert phrase in s, phrase
+          print("AETHER-486: signed claimed epochs, independent authority HOLD")
+          PY
