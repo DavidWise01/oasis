@@ -5,7 +5,13 @@ from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"511"))
 import test_revocation as prior
 from revocation import scan as scan511
-from readback import Keeper,Claim,CustodyReadback,canonical,digest,ZERO,revocation_digest
+import importlib.util
+_spec=importlib.util.spec_from_file_location("aether512_frozen_readback",Path(__file__).with_name("readback.py"))
+_mod=importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name]=_mod
+_spec.loader.exec_module(_mod)
+Keeper,Claim,CustodyReadback=_mod.Keeper,_mod.Claim,_mod.CustodyReadback
+canonical,digest,ZERO,revocation_digest=_mod.canonical,_mod.digest,_mod.ZERO,_mod.revocation_digest
 
 def h(s):return hashlib.sha256(s.encode()).hexdigest()
 class ReadbackTests(unittest.TestCase):
