@@ -20,9 +20,12 @@ jobs:
       - name: Assert local operator signatures never establish custody
         run: |
           python - <<'PY'
-          import sys
-          sys.path.insert(0,'aether/516')
-          from inventory import verdict
+          import sys,importlib.util
+          spec=importlib.util.spec_from_file_location('aether516_guard','aether/516/inventory.py')
+          module=importlib.util.module_from_spec(spec)
+          sys.modules[spec.name]=module
+          spec.loader.exec_module(module)
+          verdict=module.verdict
           r=verdict('SYNTHETIC_FIXTURE_ONLY')
           assert r['authority']=='HOLD'
           assert r['live_external_acquisitions']==0
