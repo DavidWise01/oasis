@@ -75,7 +75,7 @@ class EnvelopeTests(unittest.TestCase):
   self.grow();self.append()
   # A valid claim with a lower source highwater cannot match the bytes.
   c=self.pair(2);c[0]=self.envelope(0,2,nonce_highwater=1)
-  self.check(self.append(c),"SIGNED_ENVELOPE_SOURCE_MISMATCH_HOLD")
+  self.check(self.append(c),"ALIASED_ENDPOINT_OR_REPLAYED_HIGHWATER_HOLD")
  def test_09_replayed_old_source_population(self):
   old=self.source
   self.grow();self.append()
