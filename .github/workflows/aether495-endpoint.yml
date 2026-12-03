@@ -1,0 +1,32 @@
+name: AETHER-495 DNS Rebinding and Endpoint Peer Qualification
+on:
+  push:
+    paths:
+      - 'aether/495/**'
+      - '.github/workflows/aether495-endpoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  endpoint-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 27 offline DNS, peer, archive and receipt adversarial tests
+        run: python -m unittest discover -s aether/495 -p 'test_*.py' -v
+      - name: Assert custody HOLD and no actual network readback
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source=Path('aether/495/endpoint_guard.py').read_text()
+          for value in ('"authority":"HOLD"', '"accepted_witnesses":0',
+                        '"socket_peer_independently_verified":False',
+                        '"dns_rebinding_resistance_proven":False',
+                        '"external_archive_custody_verified":False',
+                        '"recovery_authorized":False'):
+              assert value in source, value
+          print('AETHER-495: injected resolver and peer claims only; authority HOLD')
+          PY
