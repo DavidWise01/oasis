@@ -71,7 +71,7 @@ class Qualification(unittest.TestCase):
  def test_20_modified_zip(self):
   self.check("ORIGINAL_BYTES_FORK_HOLD",transport=lambda e,p,n:self.transport(e,p,n,zip_bytes=self.data+b"changed"))
  def test_21_stale_nonce(self):
-  self.check("CHALLENGE_NONCE_REPLAY_HOLD",transport=lambda e,p,n:self.transport(e,p,n,nonce="old"))
+  self.check("CHALLENGE_NONCE_REPLAY_HOLD",transport=lambda e,p,n:self.transport(e,p,"old"))
  def test_22_archive_fork(self):
   self.check("SIGNED_ORIGINAL_ANCESTRY_FORK_HOLD",transport=lambda e,p,n:self.transport(e,p,n,original_sha256=h("fork")))
  def test_23_frozen_head_fork(self):
