@@ -1,0 +1,36 @@
+name: AETHER-514 Signed Manifest, Nonce High-Water and Dispute Qualification
+on:
+  push:
+    paths:
+      - 'aether/514/**'
+      - '.github/workflows/aether514-manifest.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  manifest-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 35 high-water and dispute adversarial tests
+        run: python -m unittest discover -s aether/514 -p 'test_*.py' -v
+      - name: Verify HOLD invariant without prior-module namespace collision
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/514')
+          from manifest import hold
+          v=hold('FIXTURE_ONLY_HOLD')
+          assert v['authority']=='HOLD'
+          assert v['external_independent_receipts']==0
+          assert v['independent_custody_verified'] is False
+          assert v['original_444_zip_observed'] is False
+          assert v['accepted_witnesses']==0
+          assert v['recovery_authorized'] is False
+          assert v['historical_repair_authorized'] is False
+          assert len(v['unresolved_evidence_gaps'])==5
+          print('AETHER-514: simulated custody manifest remains HOLD')
+          PY
