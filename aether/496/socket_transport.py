@@ -35,11 +35,17 @@ class Transfer:
  signature:bytes
  def payload(self,endpoint,artifact):
   return dict(protocol="AETHER-496-TRANSFER-v1",custodian=endpoint.custodian,host=endpoint.host,path=endpoint.path,key_id=endpoint.key_id,artifact=artifact,peer_ip=self.peer_ip,nonce=self.nonce,original_sha256=self.original_sha256,frozen_sha256=self.frozen_sha256,length=len(self.zip_bytes))
+def ip_literal(v):
+ try:
+  ipaddress.ip_address(v)
+  return True
+ except (ValueError,TypeError):
+  return False
 def endpoint_valid(e):
  if not isinstance(e,Endpoint):return False
  if not all(isinstance(x,str) and x for x in (e.custodian,e.host,e.path,e.key_id)):return False
  if not isinstance(e.public_key,bytes) or len(e.public_key)!=32:return False
- if not re.fullmatch(r"[a-z0-9.-]+",e.host) or ".." in e.host or public_ip(e.host) or e.host in ("localhost","localhost.localdomain") or e.host.endswith((".local",".internal")):return False
+ if not re.fullmatch(r"[a-z0-9.-]+",e.host) or ".." in e.host or ip_literal(e.host) or e.host in ("localhost","localhost.localdomain") or e.host.endswith((".local",".internal")):return False
  if not e.path.startswith("/") or len(e.path)>1024 or any(x in e.path for x in ("\r","\n","?","#")):return False
  return e.enrollment_hash==e.digest()
 def resolve_public(host):
