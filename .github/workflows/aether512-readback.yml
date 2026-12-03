@@ -20,9 +20,12 @@ jobs:
       - name: Qualify without promoting synthetic custody
         run: |
           python - <<'PY'
-          import sys
-          sys.path.insert(0,'aether/512')
-          from readback import hold
+          import sys, importlib.util
+          spec=importlib.util.spec_from_file_location('aether512_hold_guard','aether/512/readback.py')
+          module=importlib.util.module_from_spec(spec)
+          sys.modules[spec.name]=module
+          spec.loader.exec_module(module)
+          hold=module.hold
           receipt=hold('FIXTURE_ONLY_HOLD')
           assert receipt['authority']=='HOLD'
           assert receipt['independently_acquired_readbacks']==0
