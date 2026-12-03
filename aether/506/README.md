@@ -4,6 +4,10 @@
 
 AETHER-505 [27-case hosted qualification](https://github.com/DavidWise01/oasis/actions/runs/47155590800) and [GitHub Pages deployment](https://github.com/DavidWise01/oasis/actions/runs/47155591218) passed on exact final commit `f9f93a4add056268ce3584dba3ade69289977c91`. The separate AETHER-332 administrator-challenge workflow remained failed.
 
+## Hosted regression reconciliation (preserved)
+
+The first hosted qualification on commit `0ffa56cf` failed **one of 24** tests: `test_08_signed_claim_byte_hash_fork` accessed result key `forks` although the verifier explicitly returns `source_forks`. The other 23 tests passed. This was a test assertion bug, not a recovered independent witness. The test was corrected in commit `8aa323281f6de90162e0218757f542c74e1203d6`; the original [failed hosted run 47158486106](https://github.com/DavidWise01/oasis/actions/runs/47158486106) remains part of the historical evidence. The corrected hosted result must be checked separately; no result is upgraded by rewriting its history.
+
 ## Implementation
 
 `inventory.py` implements an append-only, canonical JSONL historical inventory over the prior AETHER-505 signed readback journal. Two separately declared **synthetic** Ed25519 checkpoint attestors sign the source journal's exact SHA-256 head, record count, retained signed fork count, complete source byte SHA-256, frozen original archive commitments, artifact ID, distinct epoch and fresh nonce. The verifier validates both pins, signatures, source replay, immutable original archive ancestry, and the exact byte representation of the supplied source history.
