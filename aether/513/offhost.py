@@ -183,7 +183,7 @@ class ExternalCheckpoint:
      return hold("EXACT_READBACK_BYTES_REQUIRED_HOLD",n,head,forks,len(revoked))
     try:count,tip,source_forks,*rest=scan512(b,self.keepers,self.original,self.frozen)
     except Exception:return hold("INVALID_SIGNED_READBACK_SOURCE_HOLD",n,head,forks,len(revoked))
-    inherited=tuple(sorted(rest[3])) # scan512 rest: epochs,nonces,revoked,old_count,old_head
+    inherited=tuple(sorted(rest[2])) # scan512 rest: epochs,nonces,revoked,old_count,old_head
     observed=(sha256(b).hexdigest(),len(b),count,tip,inherited)
     declared=(c.readback_sha256,c.readback_length,c.readback_count,
       c.readback_head,c.inherited_revocations)
