@@ -1,0 +1,33 @@
+name: AETHER-493 ZIP Double-Read and Interrupted Transfer Quarantine
+on:
+  push:
+    paths:
+      - 'aether/493/**'
+      - '.github/workflows/aether493-double-read.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  double-read-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 26 adversarial ZIP stream and double-read cases
+        run: python -m unittest discover -s aether/493 -p 'test_*.py' -v
+      - name: Assert independent-custody HOLD
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('aether/493/double_read.py').read_text()
+          for marker in ('"authority":"HOLD"',
+                         '"accepted_witnesses":0',
+                         '"independently_retained_archive_verified":False',
+                         '"independent_custodians_verified":False',
+                         '"recovery_authorized":False',
+                         '"historical_repair_authorized":False'):
+              assert marker in s, marker
+          print('AETHER-493: double read fixture; external custody not established')
+          PY
