@@ -1,0 +1,37 @@
+name: AETHER-507 Signed Custody Inventory Challenge and Fork Succession
+on:
+  push:
+    paths:
+      - 'aether/507/**'
+      - '.github/workflows/aether507-challenge.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  witness-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verification dependency
+        run: python -m pip install cryptography==44.0.3
+      - name: Qualify 27 witness challenge and historical fork tests
+        run: python -m unittest discover -s aether/507 -p 'test_*.py' -v
+      - name: Refuse simulated custody elevation
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/507')
+          from challenge import verdict
+          result=verdict('QUALIFICATION_ONLY_HOLD')
+          assert result['authority']=='HOLD'
+          assert result['actual_external_acquisitions']==0
+          assert result['independently_operated_witnesses']==0
+          assert result['accepted_witnesses']==0
+          assert result['independent_archive_custody_verified'] is False
+          assert result['original_444_zip_observed'] is False
+          assert result['recovery_authorized'] is False
+          assert result['historical_repair_authorized'] is False
+          assert len(result['unresolved_evidence_gaps'])==5
+          print('AETHER-507: test-fixture witness agreement does not grant custody')
+          PY
