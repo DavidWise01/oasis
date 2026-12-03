@@ -4,7 +4,13 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"515"))
 import test_envelope as fixture515
-from inventory import Operator,Attestation,Inventory,state,canonical,ZERO
+import importlib.util
+_spec=importlib.util.spec_from_file_location("aether516_operator_inventory",Path(__file__).with_name("inventory.py"))
+_mod=importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name]=_mod
+_spec.loader.exec_module(_mod)
+Operator,Attestation,Inventory=_mod.Operator,_mod.Attestation,_mod.Inventory
+state,canonical,ZERO=_mod.state,_mod.canonical,_mod.ZERO
 def h(s):return hashlib.sha256(s.encode()).hexdigest()
 class OperatorTests(unittest.TestCase):
  def setUp(self):
