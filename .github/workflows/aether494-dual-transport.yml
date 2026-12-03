@@ -1,0 +1,40 @@
+name: AETHER-494 Bounded HTTPS ZIP Dual-Source Qualification
+on:
+  push:
+    paths:
+      - 'aether/494/**'
+      - '.github/workflows/aether494-dual-transport.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 27 adversarial HTTPS source and receipt cases
+        run: python -m unittest discover -s aether/494 -p 'test_*.py' -v
+      - name: Assert custody HOLD and default network disabled
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0,'aether/494')
+          from dual_transport import network_fetch
+          code=Path('aether/494/dual_transport.py').read_text()
+          for marker in ('"authority":"HOLD"', '"accepted_witnesses":0',
+                         '"independently_controlled_endpoints_verified":False',
+                         '"independently_retained_original_zip_verified":False',
+                         '"recovery_authorized":False',
+                         '"historical_repair_authorized":False'):
+              assert marker in code, marker
+          try:
+              network_fetch(None)
+              raise AssertionError("network unexpectedly enabled")
+          except RuntimeError as error:
+              assert str(error)=='NETWORK_DISABLED'
+          print('AETHER-494: fixture-only CI; default network off; authority HOLD')
+          PY
