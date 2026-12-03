@@ -1,0 +1,36 @@
+name: AETHER-505 Signed External-Readback Fixture Qualification
+on:
+  push:
+    paths:
+      - 'aether/505/**'
+      - '.github/workflows/aether505-readback.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readback-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 27 exact certificate byte readback and fork tests
+        run: python -m unittest discover -s aether/505 -p 'test_*.py' -v
+      - name: Assert simulated parity cannot establish independent provenance
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/505')
+          from readback import outcome
+          result=outcome('SIMULATED_PARITY')
+          assert result['authority']=='HOLD'
+          assert result['accepted_witnesses']==0
+          assert result['independent_endpoint_custody_verified'] is False
+          assert result['external_network_readbacks']==0
+          assert result['original_444_zip_observed'] is False
+          assert result['recovery_authorized'] is False
+          assert result['historical_repair_authorized'] is False
+          assert len(result['unresolved_evidence_gaps'])==5
+          print('AETHER-505: offline evidence remains HOLD')
+          PY
