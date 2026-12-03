@@ -139,4 +139,21 @@ class WitnessTests(unittest.TestCase):
   self.check(d.inspect(),"STORAGE_OR_INPUT_QUARANTINE_HOLD")
  def test_25_deterministic(self):
   self.append();self.assertEqual(self.open().inspect(),self.c.inspect())
+ def test_26_valid_competing_custody_copies(self):
+  self.fixture.fixture.commit(self.fixture.fixture.pair(2))
+  newer_source=self.fixture.fixture.path.read_bytes()
+  self.fixture.source_bytes=newer_source
+  self.fixture.append(self.fixture.claims(2))
+  different=self.fixture.path.read_bytes()
+  copies=[self.bytes,different]
+  r=self.check(self.append(self.pair(copies=copies),copies),"RETAINED_SIGNED_WITNESS_FORK_HOLD")
+  self.assertEqual(r["preserved_forks"],1)
+ def test_27_fork_survives_restart_and_matching_continuation(self):
+  self.fixture.fixture.commit(self.fixture.fixture.pair(2))
+  self.fixture.source_bytes=self.fixture.fixture.path.read_bytes()
+  self.fixture.append(self.fixture.claims(2))
+  copies=[self.bytes,self.fixture.path.read_bytes()]
+  self.append(self.pair(copies=copies),copies)
+  self.append(self.pair(2))
+  self.check(self.open().inspect(),"RETAINED_SIGNED_WITNESS_FORK_HOLD")
 if __name__=="__main__":unittest.main()
