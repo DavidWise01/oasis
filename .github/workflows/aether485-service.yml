@@ -1,0 +1,31 @@
+name: AETHER-485 Persistent Admission and Denial
+on:
+  push:
+    paths:
+      - 'aether/485/**'
+      - '.github/workflows/aether485-service.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  persistent-denial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 library
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 24 adversarial admission and replay tests
+        run: python -m unittest discover -s aether/485 -p 'test_*.py' -v
+      - name: Check custody authority invariants
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s=Path("aether/485/service.py").read_text()
+          for v in ('"authority":"HOLD"', '"accepted_witnesses":0',
+                    '"independent_external_custody_verified":False',
+                    '"external_atomic_admission_verified":False',
+                    '"historical_repair_authorized":False'):
+              assert v in s, v
+          print("AETHER-485: persistent local API simulation only; HOLD")
+          PY
