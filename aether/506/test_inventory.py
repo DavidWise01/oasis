@@ -3,13 +3,13 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"505"))
-from test_readback import Checks
+import test_readback as source_fixtures
 from inventory import Inventory,Attestor,Checkpoint,canonical,hashobj,ZERO
 
 def h(x):return hashlib.sha256(x.encode()).hexdigest()
 class InventoryCases(unittest.TestCase):
  def setUp(self):
-  fixture=Checks("test_01_empty");fixture.setUp();self.addCleanup(fixture.doCleanups)
+  fixture=source_fixtures.Checks("test_01_empty");fixture.setUp();self.addCleanup(fixture.doCleanups)
   self.fixture=fixture;fixture.commit()
   self.source_bytes=fixture.path.read_bytes()
   self.original=fixture.registry.original;self.frozen=fixture.registry.frozen
