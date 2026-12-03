@@ -85,7 +85,7 @@ class Quarantine(Exception):
 def _scan(raw,pins,artifact_id,original_zip_sha256,frozen_head_sha256):
     if raw and not raw.endswith(b"\n"):
         raise Quarantine("INTERRUPTED_OR_TRUNCATED_LINE_HOLD")
-    lines=raw.splitlines()
+    lines=raw[:-1].split(b"\n") if raw else []
     if len(lines)>MAX_RECORDS:raise Quarantine("LEDGER_CAPACITY_HOLD")
     parent=ZERO;nonces=set();sessions=set();custodians=set()
     for index,line in enumerate(lines):
@@ -100,7 +100,12 @@ def _scan(raw,pins,artifact_id,original_zip_sha256,frozen_head_sha256):
             if record["previous"]!=parent:raise Quarantine("HISTORICAL_PARENT_FORK_HOLD")
             payload=record["receipt"]
             if not isinstance(payload,dict):raise ValueError("payload")
-            receipt=SignedReceipt(**payload,signature=bytes.fromhex(record["signature_hex"]))
+            if set(payload)!={"protocol","custodian","key_id","artifact_id",
+                             "original_zip_sha256","byte_count","frozen_head_sha256",
+                             "session_id","nonce"} or payload["protocol"]!="AETHER-498-RECEIPT-v1":
+                raise ValueError("receipt protocol or fields")
+            signed_fields={k:v for k,v in payload.items() if k!="protocol"}
+            receipt=SignedReceipt(**signed_fields,signature=bytes.fromhex(record["signature_hex"]))
             if not signed_valid(receipt,pins,artifact_id,original_zip_sha256,frozen_head_sha256):
                 raise Quarantine("INVALID_HISTORICAL_SIGNATURE_HOLD")
             identity=(receipt.custodian,receipt.session_id)
