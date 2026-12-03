@@ -1,0 +1,34 @@
+name: AETHER-501 Persistent Signed Tip Consumption and Fork Retention
+on:
+  push:
+    paths:
+      - 'aether/501/**'
+      - '.github/workflows/aether501-registry.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  registry-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 27 restart, signed challenge, enrollment and fork-retention cases
+        run: python -m unittest discover -s aether/501 -p 'test_*.py' -v
+      - name: Assert immutable custody HOLD
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/501')
+          from registry import hold
+          r=hold('QUALIFICATION_ONLY_HOLD')
+          assert r['authority']=='HOLD'
+          assert r['accepted_witnesses']==0
+          assert r['external_readback_verified'] is False
+          assert r['independent_custodian_verified'] is False
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          print('AETHER-501: caller-controlled ledger remains local custody, HOLD')
+          PY
