@@ -23,11 +23,11 @@ class ReadbackTests(unittest.TestCase):
    self.keepers.append(dataclasses.replace(k,enrollment_sha256=k.enrollment()))
   self.r=self.open()
  def open(self):
-  return CustodyReadback(self.path,self.keepers,self.f.f.f.operators,self.f.anchor,
+  return CustodyReadback(self.path,self.keepers,self.f.f.operators,self.f.anchor,
     original_sha256=self.f.registry.original,frozen_sha256=self.f.registry.frozen)
  def claim(self,i=0,n=1,source=None,**changes):
   if source is None:source=self.source
-  count,head,revoked,*_=scan511(source,self.f.f.f.operators,self.f.anchor,
+  count,head,revoked,*_=scan511(source,self.f.f.operators,self.f.anchor,
     self.f.registry.original,self.f.registry.frozen)
   k=self.keepers[i]
   c=Claim(k.identity,"epoch-"+str(i)+"-"+str(n)+"-abcdefgh",
@@ -144,16 +144,16 @@ class ReadbackTests(unittest.TestCase):
  def test_23_missing_second_keeper(self):
   self.check(self.append([self.claim(),self.claim()]),"TWO_SEPARATE_KEEPER_IDENTITIES_REQUIRED_HOLD")
  def test_24_reenrolled_original_operator_denied(self):
-  k=dataclasses.replace(self.keepers[0],identity=self.f.f.f.operators[0].identity,enrollment_sha256="")
+  k=dataclasses.replace(self.keepers[0],identity=self.f.f.operators[0].identity,enrollment_sha256="")
   k=dataclasses.replace(k,enrollment_sha256=k.enrollment())
   with self.assertRaises(ValueError):
-   CustodyReadback(self.path,[k,self.keepers[1]],self.f.f.f.operators,self.f.anchor,
+   CustodyReadback(self.path,[k,self.keepers[1]],self.f.f.operators,self.f.anchor,
     original_sha256=self.r.original,frozen_sha256=self.r.frozen)
  def test_25_cloned_keeper_key_denied(self):
   k=dataclasses.replace(self.keepers[1],public_key=self.keepers[0].public_key,enrollment_sha256="")
   k=dataclasses.replace(k,enrollment_sha256=k.enrollment())
   with self.assertRaises(ValueError):
-   CustodyReadback(self.path,[self.keepers[0],k],self.f.f.f.operators,self.f.anchor,
+   CustodyReadback(self.path,[self.keepers[0],k],self.f.f.operators,self.f.anchor,
     original_sha256=self.r.original,frozen_sha256=self.r.frozen)
  def test_26_corrupted_source(self):
   self.check(self.append(copies=[self.source,b"corrupt\n"]),"CORRUPTED_SIGNED_SOURCE_HISTORY_HOLD")
@@ -182,7 +182,7 @@ class ReadbackTests(unittest.TestCase):
    "CORRUPTED_READBACK_LEDGER_HOLD")
   self.assertEqual(self.path.read_bytes(),before)
  def test_34_unavailable_storage(self):
-  d=CustodyReadback(self.path.parent/"missing"/"ledger",self.keepers,self.f.f.f.operators,
+  d=CustodyReadback(self.path.parent/"missing"/"ledger",self.keepers,self.f.f.operators,
    self.f.anchor,original_sha256=self.r.original,frozen_sha256=self.r.frozen)
   self.check(d.inspect(),"STORAGE_OR_INPUT_QUARANTINE_HOLD")
  def test_35_deterministic_reopen(self):
