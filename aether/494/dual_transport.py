@@ -74,7 +74,7 @@ def valid_source(s):
         pass
     if (u.scheme!="https" or u.hostname!=s.hostname or
         u.port not in (None,443) or u.username or u.password or
-        u.fragment or not u.path.startswith("/") or not s.hostname.endswith(".example")
+        u.fragment or not u.path.startswith("/") or s.hostname in ("localhost","localhost.localdomain") or s.hostname.endswith(".local")
         or not re.fullmatch(r"[a-z0-9.-]+",s.hostname)
         or ".." in s.hostname or s.hostname.startswith("-")):
         return False
