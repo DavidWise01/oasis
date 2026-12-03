@@ -1,0 +1,35 @@
+name: AETHER-500 Dual Signed Tip Convergence and Recovery Refusal
+on:
+  push:
+    paths:
+      - 'aether/500/**'
+      - '.github/workflows/aether500-convergence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  custody-convergence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verification dependency
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 26 dual-signer frozen-tip convergence adversarial tests
+        run: python -m unittest discover -s aether/500 -p 'test_*.py' -v
+      - name: Enforce recovery and custody HOLD
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, 'aether/500')
+          from convergence import hold
+          result=hold('QUALIFICATION_ONLY_HOLD')
+          assert result['authority']=='HOLD'
+          assert result['accepted_witnesses']==0
+          assert result['actual_independent_custodians']==0
+          assert result['external_receipt_readback_verified'] is False
+          assert result['independent_historical_retention_verified'] is False
+          assert result['recovery_authorized'] is False
+          assert result['historical_repair_authorized'] is False
+          print('AETHER-500: synthetic signed tip parity never grants recovery or custody')
+          PY
