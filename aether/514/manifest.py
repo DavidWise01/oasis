@@ -6,17 +6,12 @@ keys never establish independently administered external custody.
 from dataclasses import dataclass
 from pathlib import Path
 from hashlib import sha256
-import importlib.util,fcntl,json,os,re,sys
+import fcntl,json,os,re,sys
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
 
-p=Path(__file__).resolve().parents[1]/"513"/"offhost.py"
-spec=importlib.util.spec_from_file_location("aether513_checkpoint_source",p)
-pre=importlib.util.module_from_spec(spec);sys.modules[spec.name]=pre;spec.loader.exec_module(pre)
-scan513=pre.scan
-Keeper=pre.Keeper
-GAPS=pre.GAPS
-ZERO=pre.ZERO
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"513"))
+from offhost import scan as scan513, Keeper, GAPS, ZERO
 CAP=512
 MAX_LINE=16384
 SOURCE_MAX=CAP*MAX_LINE
