@@ -1,0 +1,31 @@
+name: AETHER-489 Three-Witness Revocation Succession
+on:
+  push:
+    paths:
+      - 'aether/489/**'
+      - '.github/workflows/aether489-succession.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualified-succession:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned signature verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 28 adversarial custody succession cases
+        run: python -m unittest discover -s aether/489 -p 'test_*.py' -v
+      - name: Check HOLD invariants
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('aether/489/succession.py').read_text()
+          for marker in ('authority="HOLD"', 'accepted_witnesses=0',
+                         'independent_custody_verified=False',
+                         'external_history_retained=False',
+                         'historical_repair_authorized=False'):
+              assert marker in s, marker
+          print("AETHER-489: simulated three-witness succession; HOLD")
+          PY
