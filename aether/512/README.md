@@ -14,6 +14,8 @@ The further [hosted run 47203862086](https://github.com/DavidWise01/oasis/action
 
 The next [hosted run 47203960461](https://github.com/DavidWise01/oasis/actions/runs/47203960461) ran all 35 cases: 33 passed and two malformed-source negative tests failed during fixture signing, before reaching the readback verifier. Commits `3467df17c6c601b21c8d5f3c0d5ebca2ad963026` and `0b226da9b190cf902fe76a2d670d7e7d1ba6dc9d` fixed the two cases to present malformed bytes alongside otherwise legitimate signed claims. All prior failed runs remain intact.
 
+The next [hosted run 47204090811](https://github.com/DavidWise01/oasis/actions/runs/47204090811) executed **all 35 adversarial cases successfully** but failed a separate post-test HOLD assertion due to the same generic `readback` import collision. Workflow correction `1e87a3f548d287a8d4dba1d8c2e18cafb15e8962` loads the HOLD verifier under a unique module name. This is not a reinterpretation of the failed run; the final workflow must pass its entirety.
+
 ## Implemented boundary
 
 `aether/512/readback.py` implements an append-only SHA-256-linked **frozen receipt readback journal** over exact AETHER-511 signed checkpoint/revocation bytes. Two pinned, differently identified **nominal** keeper keys sign the exact SHA-256, byte count, historical record count, source head, original ZIP and frozen historical commitments, a canonical digest of all revoked operator identities, a fresh epoch and nonce.
