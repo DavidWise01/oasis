@@ -80,7 +80,7 @@ class EnvelopeTests(unittest.TestCase):
   old=self.source
   self.grow();self.append()
   self.check(self.append(copies=[old,old],claims=self.pair(2,[old,old])),
-    "SOURCE_HISTORY_ROLLBACK_HOLD")
+    "ALIASED_ENDPOINT_OR_REPLAYED_HIGHWATER_HOLD")
  def test_10_substituted_signed_source_prefix(self):
   self.append()
   self.f.path.write_bytes(b"")
