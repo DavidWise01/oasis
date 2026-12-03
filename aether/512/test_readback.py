@@ -4,6 +4,14 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"511"))
 import test_revocation as prior
+# Explicitly bind AETHER-506's old generic test_readback fixture to AETHER-505.
+import test_inventory as _inventory_fixture
+import importlib.util as _ilu
+_old_spec=_ilu.spec_from_file_location("aether505_source_fixture",Path(__file__).resolve().parents[1]/"505"/"test_readback.py")
+_old_fixture=_ilu.module_from_spec(_old_spec)
+sys.modules[_old_spec.name]=_old_fixture
+_old_spec.loader.exec_module(_old_fixture)
+_inventory_fixture.source_fixtures=_old_fixture
 from revocation import scan as scan511
 import importlib.util
 _spec=importlib.util.spec_from_file_location("aether512_frozen_readback",Path(__file__).with_name("readback.py"))
