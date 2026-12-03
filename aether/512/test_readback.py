@@ -170,7 +170,7 @@ class ReadbackTests(unittest.TestCase):
    CustodyReadback(self.path,[self.keepers[0],k],self.f.f.f.operators,self.f.anchor,
     original_sha256=self.r.original,frozen_sha256=self.r.frozen)
  def test_26_corrupted_source(self):
-  self.check(self.append(copies=[self.source,b"corrupt\n"]),"CORRUPTED_SIGNED_SOURCE_HISTORY_HOLD")
+  self.check(self.append(claims=self.pair(),copies=[self.source,b"corrupt\n"]),"CORRUPTED_SIGNED_SOURCE_HISTORY_HOLD")
  def test_27_truncated_source(self):
   self.check(self.append(claims=self.pair(),copies=[self.source,self.source[:-1]]),"CORRUPTED_SIGNED_SOURCE_HISTORY_HOLD")
  def test_28_stale_expected_tip(self):
