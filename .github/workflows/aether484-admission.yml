@@ -1,0 +1,31 @@
+name: AETHER-484 External Admission and Readback Challenge
+on:
+  push:
+    paths:
+      - 'aether/484/**'
+      - '.github/workflows/aether484-admission.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-api-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned signature verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 24 synthetic external admission adversarial tests
+        run: python -m unittest discover -s aether/484 -p 'test_*.py' -v
+      - name: Confirm external authority remains HOLD
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source=Path("aether/484/admission.py").read_text()
+          for item in ('"authority": "HOLD"', '"accepted_witnesses": 0',
+                       '"actual_remote_acquisition": False',
+                       '"atomic_external_admission_verified": False',
+                       '"independent_custody_verified": False'):
+              assert item in source, item
+          print("AETHER-484: mocked API only; no external custody demonstrated")
+          PY
