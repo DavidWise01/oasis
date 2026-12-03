@@ -11,6 +11,18 @@ sys.modules[_spec.name]=_mod
 _spec.loader.exec_module(_mod)
 Operator,Attestation,Inventory=_mod.Operator,_mod.Attestation,_mod.Inventory
 state,canonical,ZERO=_mod.state,_mod.canonical,_mod.ZERO
+# AETHER-507's historical fixture imports the generic "test_inventory" name.
+# unittest discovery owns that name in 516, so bind the old fixture exactly.
+import test_challenge as _fixture507
+_hist_spec=importlib.util.spec_from_file_location(
+ "aether506_historical_fixture",Path(__file__).resolve().parents[1]/"506"/"test_inventory.py")
+_historical=importlib.util.module_from_spec(_hist_spec)
+sys.modules[_hist_spec.name]=_historical
+_hist_spec.loader.exec_module(_historical)
+_fixture507.fixtures=_historical
+# AETHER-512 already isolated the original AETHER-505 fixture.
+if "aether505_source_fixture" in sys.modules:
+ _historical.source_fixtures=sys.modules["aether505_source_fixture"]
 def h(s):return hashlib.sha256(s.encode()).hexdigest()
 class OperatorTests(unittest.TestCase):
  def setUp(self):
