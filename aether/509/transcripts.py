@@ -278,9 +278,7 @@ class TranscriptLedger:
      return hold("ORIGINAL_ACQUISITION_ANCESTRY_FORK_HOLD",n,head,forks)
    if self.operators[0].claimed_administrator==self.operators[1].claimed_administrator:
     return hold("COMMON_OPERATOR_CONTROL_CLAIM_HOLD",n,head,forks)
-   if len({c.certificate_sha256 for c in captures})==1 and captures[0].content_sha256==captures[1].content_sha256:
-    parity=True
-   else:parity=False
+   parity=(captures[0].content_sha256==captures[1].content_sha256 and captures[0].length==captures[1].length)
    # The certificate fingerprint is recorded but cannot establish custody.
    kind=("FORK" if not parity else
        "TLS_OBSERVATION" if all(c.provenance=="OS_TLS_OBSERVED" for c in captures)
