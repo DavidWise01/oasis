@@ -1,0 +1,37 @@
+name: AETHER-508 Pinned TLS Observation and Fixture Separation Qualification
+on:
+  push:
+    paths:
+      - 'aether/508/**'
+      - '.github/workflows/aether508-tls.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tls-boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 28 TLS boundary, replay and fork adversarial tests without network
+        run: python -m unittest discover -s aether/508 -p 'test_*.py' -v
+      - name: Enforce no authority or actual external acquisition in test fixtures
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/508')
+          from tls_boundary import result
+          r=result('QUALIFICATION_FIXTURE_ONLY_HOLD')
+          assert r['authority']=='HOLD'
+          assert r['verified_independent_external_retention'] is False
+          assert r['independent_administrators']==0
+          assert r['accepted_witnesses']==0
+          assert r['original_444_zip_observed'] is False
+          assert r['real_tls_observations_in_this_attempt']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-508: offline tests never authorize external custody')
+          PY
