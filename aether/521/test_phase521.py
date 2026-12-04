@@ -148,9 +148,9 @@ class Phase521Tests(unittest.TestCase):
  def test_28_malformed_zip(self):
   self.verify(self.append(archives=[self.zip,b"garbage"]),"INVALID_BOUNDED_ARCHIVE_HOLD")
  def test_29_corrupted_signed_source(self):
-  self.verify(self.append(sources=[self.source,b"bad\n"]),"INVALID_SIGNED_520_ANCESTRY_HOLD")
+  self.verify(self.append(claims=self.pair(),sources=[self.source,b"bad\n"]),"INVALID_SIGNED_520_ANCESTRY_HOLD")
  def test_30_truncated_signed_source(self):
-  self.verify(self.append(sources=[self.source,self.source[:-1]]),"INVALID_SIGNED_520_ANCESTRY_HOLD")
+  self.verify(self.append(claims=self.pair(),sources=[self.source,self.source[:-1]]),"INVALID_SIGNED_520_ANCESTRY_HOLD")
  def test_31_truncated_local_log(self):
   self.append();self.path.write_bytes(self.path.read_bytes()[:-1])
   self.verify(self.open().inspect(),"TRUNCATED_READBACK_LEDGER_HOLD")
