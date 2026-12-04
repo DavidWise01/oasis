@@ -161,7 +161,7 @@ class TLS527Tests(unittest.TestCase):
   inputs=self.inputs(sources=[self.source,self.source[:-1]])
   self.check(self.append(claims=self.pair(),inputs=inputs),"INVALID_526_SOURCE_ANCESTRY_HOLD")
  def test_36_missing_frame_copy(self):
-  i=self.inputs();i[2]=[self.certificate]
+  i=list(self.inputs());i[2]=[self.certificate]
   self.check(self.reg.record(self.pair(),*i,expected_tip=ZERO),
    "TWO_COMPLETE_TLS_EVIDENCE_COPIES_REQUIRED_HOLD")
  def test_37_truncated_local_journal(self):
