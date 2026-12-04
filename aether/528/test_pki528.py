@@ -18,6 +18,7 @@ def certificates(host="fixture.example",expired=False):
   .public_key(root_key.public_key()).serial_number(x509.random_serial_number())
   .not_valid_before(start).not_valid_after(datetime(2036,1,1,tzinfo=timezone.utc))
   .add_extension(x509.BasicConstraints(ca=True,path_length=0),critical=True)
+  .add_extension(x509.SubjectKeyIdentifier.from_public_key(root_key.public_key()),critical=False)
   .add_extension(x509.KeyUsage(digital_signature=True,key_encipherment=False,
     content_commitment=False,data_encipherment=False,key_agreement=False,
     key_cert_sign=True,crl_sign=True,encipher_only=False,decipher_only=False),critical=True)
@@ -30,6 +31,8 @@ def certificates(host="fixture.example",expired=False):
   .not_valid_after(stop)
   .add_extension(x509.BasicConstraints(ca=False,path_length=None),critical=True)
   .add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]),critical=False)
+  .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(root_key.public_key()),critical=False)
+  .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),critical=False)
   .add_extension(x509.KeyUsage(digital_signature=True,key_encipherment=True,
    content_commitment=False,data_encipherment=False,key_agreement=False,
    key_cert_sign=False,crl_sign=False,encipher_only=False,decipher_only=False),critical=True)
