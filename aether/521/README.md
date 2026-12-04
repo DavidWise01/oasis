@@ -18,6 +18,10 @@ The registry is canonical JSONL, SHA-256 chained, 512-event bounded, with adviso
 
 All five unresolved provenance gaps persist, with zero accepted independent witnesses, no recovery, no repair and **AUTHORITY: HOLD** for every outcome. A local mirror or a locally signed disagreement can preserve evidence integrity within the test boundary without conferring original-historical custody.
 
+## Hosted qualification reconciliation
+
+The initial [AETHER-521 hosted run 47253917446](https://github.com/DavidWise01/oasis/actions/runs/47253917446) executed all 38 authored cases: 36 passed and two failed during malformed-source fixture construction. The two tests tried to sign corrupt AETHER-520 histories before passing them to the verifier. The new verifier was not at fault: the source scanner rejected the corrupt bytes while the test was constructing the signed claim. Commit `ebc52c048cb1992e565251ff6a60824bc277c7fd` changes both tests to provide malformed source bytes against otherwise authentic signed claims, so the rejection path is actually executed. The original failed run remains in GitHub Actions. The full suite must be rerun to establish hosted PASS.
+
 ## Adversarial qualification
 
 38 authored regression cases: empty and signed mirror; restart; new/replayed/lower epoch and nonce across restart; aliased identities/endpoints; bad signatures and archive or frozen pin substitutions; signed previous-head and caller-tip replacement; false source SHA-256/count/tip or ZIP hash/length; divergent purported outside high-water claims retained across restart and later matching observations; divergent ZIP byte copies; missing/corrupt/truncated source or archive inputs; truncated/corrupt/digest-mutated readback history; nonrepair of corrupt history; storage failure; cloned respondent key; deterministic replay; **two-process single-use challenge race**.
