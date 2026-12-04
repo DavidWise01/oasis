@@ -20,6 +20,10 @@ The implementation retains canonical JSONL records under a 512-entry, 16 KiB per
 
 There is no network acquisition or external-custodian grant in this stage. All outcomes retain `authority: HOLD`, zero admitted witnesses, five unresolved independent provenance gaps, and neither automatic recovery nor historical repair.
 
+## Hosted failure reconciliation
+
+The first [AETHER-522 hosted qualification 47258204488](https://github.com/DavidWise01/oasis/actions/runs/47258204488) failed at fixture setup for all 37 cases, before any new verdict could be tested. AETHER-521's historical `Keeper` class had been loaded under `aether521_readback_impl` by its original test suite, whereas the new verifier separately imported the identical source under `aether521_frozen_source`. Python consequently treated the classes as distinct despite identical bytes and enrollment commitments. Corrective commit `9a2764a6e0d108d657694c9d34e1041bafd96932` reuses the original module identity when present and loads that same identity otherwise. The failed CI execution remains preserved; only a separate successful hosted replay can qualify this phase.
+
 ## Qualification
 
 37 authored cases test initial and successive signed high-water mirrors, deterministic restart, epoch and challenge-nonce replay, cloned endpoints and identities, signature and archive substitution, signed prior-tip and expected-tip mismatch, altered source SHA/count/tip/disputes, contradictory externally claimed high-water retained after restart and later parity, exact ancestor growth and rollback, corrupted/truncated source and local ledger, digest tampering, no silent historical repair, missing storage, cloned new custodian signing key, historical prior-keeper re-enrollment, and two-process single-use challenge consumption.
