@@ -119,9 +119,13 @@ def scan(raw,respondents,frozen):
     high[c.identity]=c.epoch;nonces.add(c.nonce);claims.append(c)
    if {c.identity for c in claims}!={w.identity for w in respondents}:raise Quarantine("DUPLICATE_HISTORICAL_ZIP_RESPONDENT_HOLD")
    a,b=claims
-   same=(a.source_digest,a.source_count,a.source_tip,a.observed_zip_sha256,a.observed_zip_length)==(b.source_digest,b.source_count,b.source_tip,b.observed_zip_sha256,b.observed_zip_length)
-   match=same and all(c.observed_zip_sha256==c.claimed_original_zip_sha256 for c in claims)
-   kind="LOCAL_ZIP_MATCH" if match else "ZIP_MISMATCH" if same else "SOURCE_DISPUTE"
+   same_source=(a.source_digest,a.source_count,a.source_tip)==(
+     b.source_digest,b.source_count,b.source_tip)
+   same_zip=(a.observed_zip_sha256,a.observed_zip_length)==(
+     b.observed_zip_sha256,b.observed_zip_length)
+   match=same_source and same_zip and all(
+     c.observed_zip_sha256==c.claimed_original_zip_sha256 for c in claims)
+   kind="LOCAL_ZIP_MATCH" if match else "ZIP_MISMATCH" if same_source else "SOURCE_DISPUTE"
    if row["kind"]!=kind:raise Quarantine("MISCLASSIFIED_HISTORICAL_ZIP_CHALLENGE_HOLD")
    if kind!="LOCAL_ZIP_MATCH":mis+=1
    consumed+=1
