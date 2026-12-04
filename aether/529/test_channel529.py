@@ -111,7 +111,7 @@ class ChannelTests(unittest.TestCase):
    "529_CERT_HOSTNAME_FORK_HOLD")
  def test_22_source_corruption(self):
   self.check(self.append(claims=self.pair(),inputs=self.inputs(sources=[self.source,b"bad\n"])),
-   "INVALID_527_SIGNED_HISTORY_HOLD")
+   "INVALID_528_SIGNED_HISTORY_HOLD")
  def test_23_missing_archive_copy(self):
   inputs=list(self.inputs());inputs[1]=[self.archive]
   self.check(self.reg.consume(self.pair(),*inputs,expected_head=ZERO),"TWO_EXACT_529_EVIDENCE_COPIES_REQUIRED_HOLD")
