@@ -1,0 +1,37 @@
+name: AETHER-525 Signed Remote Transcript and Handshake Qualification
+on:
+  push:
+    paths:
+      - 'aether/525/**'
+      - '.github/workflows/aether525-transcript.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transcript-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 38 handshake and concurrent-consumption adversarial tests
+        run: python -m unittest discover -s aether/525 -p 'test_*.py' -v
+      - name: Assert externally unverified evidence remains HOLD
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/525')
+          from transcript525 import verdict
+          r=verdict('SIMULATED_READBACK_ONLY')
+          assert r['authority']=='HOLD'
+          assert r['external_network_readbacks']==0
+          assert r['external_operator_independence_verified'] is False
+          assert r['independent_highwater_verified'] is False
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-525: locally signed transcripts cannot prove off-host custody')
+          PY
