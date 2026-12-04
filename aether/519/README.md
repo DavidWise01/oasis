@@ -14,6 +14,10 @@ A matching simulated ZIP enters the local journal as `LOCAL_ZIP_MATCH` and retur
 
 There is no real HTTPS ZIP retrieval, independently administered outside respondent, externally retained and read-back original historical high-water, or original AETHER-444 ZIP byte observation. A local file owner can still replace all source histories and caller-held tips. The five unresolved independent-custody gaps are unaffected. Every classification retains zero external admitted witnesses, no recovery and `AUTHORITY: HOLD`.
 
+## Hosted qualification reconciliation
+
+The original [AETHER-519 hosted run 47250244218](https://github.com/DavidWise01/oasis/actions/runs/47250244218) executed all **37** tests; **35 passed and 2 failed**. The two failures exposed a real historical replay classification inconsistency. When two signed original-ZIP fixture copies differed but both referenced the same signed AETHER-518 source, the append method retained a `ZIP_MISMATCH`, while replay incorrectly classified that exact event as a `SOURCE_DISPUTE`. Source correction commit `7be7a178b4ef5c95bd749e72fee68aa3aa45bc02` separates source divergence from ZIP-byte divergence. The original failed run remains visible and is not reclassified as success. A new hosted run must verify the correction.
+
 ## Qualification
 
 37 adversarial cases cover empty state, locally matching synthetic ZIP with no authority upgrade, restart, multiple epochs, replayed nonce/epoch across restart, duplicate identities or endpoints, forged signatures and frozen/archive commitments, substituted prior tip and caller-held tip, false source hashes/counts/tips, false ZIP hashes/sizes, retained differing ZIP copies, false original ZIP pin, invalid ZIP format, traversal and decompression attacks, missing ZIP copy, corrupt/truncated prior AETHER-518 source, torn/corrupt/digest-mutated consumption journal, no silent repair, unavailable storage, and deterministic replay.
