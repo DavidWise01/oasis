@@ -1,0 +1,37 @@
+name: AETHER-520 Signed ZIP Acquisition and Witness Consumption Qualification
+on:
+  push:
+    paths:
+      - 'aether/520/**'
+      - '.github/workflows/aether520-acquisition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acquisition-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 34 acquisition and signed conflict cases
+        run: python -m unittest discover -s aether/520 -p 'test_*.py' -v
+      - name: Verify no local evidence can promote custody
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/520')
+          from acquisition import hold
+          r=hold('OFFLINE_FIXTURE_ONLY')
+          assert r['authority']=='HOLD'
+          assert r['observed_external_zip_acquisitions']==0
+          assert r['externally_authenticated_anchor'] is False
+          assert r['independent_source_control_verified'] is False
+          assert r['historical_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-520: no simulated ZIP original-custody promotion')
+          PY
