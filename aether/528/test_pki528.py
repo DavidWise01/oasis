@@ -157,25 +157,25 @@ class PKITests(unittest.TestCase):
   self.check(self.append(c),"SIGNED_528_SOURCE_OR_CERT_FORK_HOLD")
  def test_26_wrong_certificate_hostname(self):
   cert=dataclasses.replace(self.cert,hostname="other.example")
-  self.check(self.append(inputs=self.inputs(evidence=[self.cert,cert])),
+  self.check(self.append(claims=self.pair(),inputs=self.inputs(evidence=[self.cert,cert])),
    "SIGNED_528_CERT_ENDPOINT_MISMATCH_HOLD")
  def test_27_missing_certificate_bytes(self):
   cert=dataclasses.replace(self.cert,leaf_pem=b"")
-  self.check(self.append(inputs=self.inputs(evidence=[self.cert,cert])),
+  self.check(self.append(claims=self.pair(),inputs=self.inputs(evidence=[self.cert,cert])),
    "INVALID_CERTIFICATE_INPUT_HOLD")
  def test_28_invalid_certificate_bytes(self):
   cert=dataclasses.replace(self.cert,leaf_pem=b"not a certificate")
-  self.check(self.append(inputs=self.inputs(evidence=[self.cert,cert])),
+  self.check(self.append(claims=self.pair(),inputs=self.inputs(evidence=[self.cert,cert])),
    "CERTIFICATE_PATH_OR_HOSTNAME_HOLD")
  def test_29_expired_certificate(self):
   leaf,root=certificates(expired=True)
   cert=CertificateEvidence("fixture.example",leaf,root,self.cert.acquired_at_utc)
-  self.check(self.append(inputs=self.inputs(evidence=[self.cert,cert])),
+  self.check(self.append(claims=self.pair(),inputs=self.inputs(evidence=[self.cert,cert])),
    "CERTIFICATE_PATH_OR_HOSTNAME_HOLD")
  def test_30_unknown_root(self):
   _,root=certificates()
   cert=dataclasses.replace(self.cert,root_pem=root)
-  self.check(self.append(inputs=self.inputs(evidence=[self.cert,cert])),
+  self.check(self.append(claims=self.pair(),inputs=self.inputs(evidence=[self.cert,cert])),
    "CERTIFICATE_PATH_OR_HOSTNAME_HOLD")
  def test_31_matching_source_divergent_payload(self):
   inputs=self.inputs(bodies=[self.payload,b"OTHER SYNTHETIC ACQUISITION"])
