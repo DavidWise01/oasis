@@ -1,0 +1,37 @@
+name: AETHER-523 Independent Collection Claim and Off-Host Challenge Qualification
+on:
+  push:
+    paths:
+      - 'aether/523/**'
+      - '.github/workflows/aether523-collection.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  collection-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 37 signed source collection and two-process replay cases
+        run: python -m unittest discover -s aether/523 -p 'test_*.py' -v
+      - name: Assert fixture evidence retains HOLD
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/523')
+          from collection523 import hold
+          r=hold('SYNTHETIC_LOCAL_COLLECTION')
+          assert r['authority']=='HOLD'
+          assert r['independently_collected_sources']==0
+          assert r['external_operator_control_verified'] is False
+          assert r['offhost_finality_verified'] is False
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-523: signed local mirrors are not externally administered custody')
+          PY
