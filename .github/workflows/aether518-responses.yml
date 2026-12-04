@@ -1,0 +1,37 @@
+name: AETHER-518 Signed Off-Host Tip Response and One-Use Challenge Qualification
+on:
+  push:
+    paths:
+      - 'aether/518/**'
+      - '.github/workflows/aether518-responses.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  response-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 37 signed responses, mirror and prefix adversarial cases
+        run: python -m unittest discover -s aether/518 -p 'test_*.py' -v
+      - name: Enforce zero independent custody from offline responses
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/518')
+          from responses import hold
+          r=hold('LOCAL_FIXTURE_ONLY_HOLD')
+          assert r['authority']=='HOLD'
+          assert r['real_external_responses']==0
+          assert r['independent_custodian_verified'] is False
+          assert r['offhost_tip_verified'] is False
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-518: offline signed response never proves external custody')
+          PY
