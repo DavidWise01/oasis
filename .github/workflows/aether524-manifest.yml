@@ -1,0 +1,37 @@
+name: AETHER-524 Operator Manifest and Original Archive Custody Qualification
+on:
+  push:
+    paths:
+      - 'aether/524/**'
+      - '.github/workflows/aether524-manifest.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  manifest-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 44 signed manifest and two-process challenge adversarial cases
+        run: python -m unittest discover -s aether/524 -p 'test_*.py' -v
+      - name: Assert locally mirrored archive cannot establish custody
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/524')
+          from manifest524 import verdict
+          v=verdict('FIXTURE_ONLY_HOLD')
+          assert v['authority']=='HOLD'
+          assert v['external_manifest_readbacks']==0
+          assert v['independent_operator_control_verified'] is False
+          assert v['historically_original_archive_verified'] is False
+          assert v['externally_retained_highwater_verified'] is False
+          assert v['accepted_witnesses']==0
+          assert v['recovery_authorized'] is False
+          assert v['historical_repair_authorized'] is False
+          assert len(v['unresolved_evidence_gaps'])==5
+          print('AETHER-524: no independent original-archive custody from fixtures')
+          PY
