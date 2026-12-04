@@ -1,0 +1,37 @@
+name: AETHER-527 TLS Evidence and Archive Retention Qualification
+on:
+  push:
+    paths:
+      - 'aether/527/**'
+      - '.github/workflows/aether527-tls.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tls-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 43 synthetic TLS, certificate, retention and race cases
+        run: python -m unittest discover -s aether/527 -p 'test_*.py' -v
+      - name: Assert locally injected TLS is not verified remote custody
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/527')
+          from tls527 import verdict
+          v=verdict('SYNTHETIC_TLS_ONLY')
+          assert v['authority']=='HOLD'
+          assert v['real_tls_handshakes']==0
+          assert v['independent_certificate_verification'] is False
+          assert v['offhost_archive_retention_verified'] is False
+          assert v['original_444_zip_observed'] is False
+          assert v['accepted_witnesses']==0
+          assert v['recovery_authorized'] is False
+          assert v['historical_repair_authorized'] is False
+          assert len(v['unresolved_evidence_gaps'])==5
+          print('AETHER-527: injected TLS evidence cannot confer external custody')
+          PY
