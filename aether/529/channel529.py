@@ -9,11 +9,20 @@ from hashlib import sha256
 from pathlib import Path
 import fcntl,json,os,re,sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"528"))
-from pki528 import CertificateEvidence,history,Operator,GAPS,ZERO,canonical,digest,Quarantine
+from pki528 import CertificateEvidence,inspect_journal,Operator,GAPS,ZERO,canonical,digest,Quarantine
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
 HEX=re.compile(r"^[a-f0-9]{64}$")
 CAP=512;MAX_LINE=16384;MAX_HISTORY=CAP*MAX_LINE;MAX_ARCHIVE=2*1024*1024
+def history(raw,ops,original,frozen):
+ if not isinstance(raw,bytes) or not 0<len(raw)<=MAX_HISTORY:
+  raise Quarantine("EXACT_528_SOURCE_REQUIRED_HOLD")
+ try:
+  count,tip,used,disputes,*_=inspect_journal(raw,ops,original,frozen)
+ except Exception as e:
+  raise Quarantine("INVALID_528_SIGNED_HISTORY_HOLD") from e
+ return sha256(raw).hexdigest(),count,tip,disputes
+
 def hold(code,n=0,head=ZERO,disputes=0):
  return {"phase":"AETHER-529","classification":code,"records":n,"head":head,
  "retained_disputes":disputes,"real_network_connections":0,
