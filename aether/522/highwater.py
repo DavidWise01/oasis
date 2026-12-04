@@ -15,10 +15,13 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"521"))
 # AETHER-521 has generic readback.py; use a unique module identity to avoid
 # predecessor imports of identically named modules.
 import importlib.util
-_spec=importlib.util.spec_from_file_location("aether521_frozen_source",Path(__file__).resolve().parents[1]/"521"/"readback.py")
-_old=importlib.util.module_from_spec(_spec)
-sys.modules[_spec.name]=_old
-_spec.loader.exec_module(_old)
+if "aether521_readback_impl" in sys.modules:
+ _old=sys.modules["aether521_readback_impl"]
+else:
+ _spec=importlib.util.spec_from_file_location("aether521_readback_impl",Path(__file__).resolve().parents[1]/"521"/"readback.py")
+ _old=importlib.util.module_from_spec(_spec)
+ sys.modules[_spec.name]=_old
+ _spec.loader.exec_module(_old)
 prior_scan=_old.scan
 PriorKeeper=_old.Keeper
 GAPS=_old.GAPS
