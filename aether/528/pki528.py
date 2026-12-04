@@ -13,7 +13,7 @@ import fcntl,json,os,re,sys
 from urllib.parse import urlsplit
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
-from cryptography.x509.verification import PolicyBuilder,Store
+from cryptography.x509.verification import PolicyBuilder,Store,VerificationError
 from cryptography.x509 import DNSName
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"527"))
@@ -51,7 +51,7 @@ class CertificateEvidence:
    leaf=x509.load_pem_x509_certificate(self.leaf_pem)
    verifier=PolicyBuilder().store(Store([root])).time(instant).build_server_verifier(DNSName(self.hostname))
    verifier.verify(leaf,[])
-  except (ValueError,TypeError,x509.VerificationError,OverflowError) as e:
+  except (ValueError,TypeError,VerificationError,OverflowError) as e:
    raise Quarantine("CERTIFICATE_PATH_OR_HOSTNAME_HOLD") from e
   return sha256(self.leaf_pem).hexdigest(),sha256(self.root_pem).hexdigest()
 @dataclass(frozen=True)
