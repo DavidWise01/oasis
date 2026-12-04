@@ -7,12 +7,18 @@ No network acquisition or historical ZIP possession occurs in this phase.
 from dataclasses import dataclass
 from pathlib import Path
 from hashlib import sha256
-import fcntl,json,os,re,sys
+import fcntl,json,os,re,sys,importlib.util
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"516"))
-# In this phase generic 'inventory' is not a unittest file; module name remains unique.
-from inventory import replay as replay516,Operator,Keeper,GAPS,ZERO
+# Retain 516's class identity with the historical fixture.
+_source_name="aether516_operator_inventory"
+if _source_name not in sys.modules:
+ _spec=importlib.util.spec_from_file_location(_source_name,Path(__file__).resolve().parents[1]/"516"/"inventory.py")
+ _module=importlib.util.module_from_spec(_spec)
+ sys.modules[_source_name]=_module
+ _spec.loader.exec_module(_module)
+_pre=sys.modules[_source_name]
+replay516,Operator,Keeper,GAPS,ZERO=_pre.replay,_pre.Operator,_pre.Keeper,_pre.GAPS,_pre.ZERO
 
 HEX=re.compile(r"^[0-9a-f]{64}$")
 CAP=512
