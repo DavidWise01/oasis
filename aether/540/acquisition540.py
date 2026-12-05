@@ -238,7 +238,7 @@ class AcquisitionLedger:
    if os.write(fd,line)!=len(line):return hold("INTERRUPTED_540_WRITE_HOLD",n,head,disputes,high)
    os.fsync(fd)
    return hold("RETAINED_540_DISPUTE_HOLD" if not same else "TLS_SOURCE_READBACK_NOT_CUSTODY_HOLD",
-    n+1,row["digest"],disputes+int(not same),count,2)
+    n+1,row["digest"],disputes+int(not same),count,0)
   except Quarantine as e:return hold(e.code)
   except (OSError,TypeError,ValueError,KeyError,UnicodeError):return hold("540_STORAGE_OR_INPUT_HOLD")
   finally:
