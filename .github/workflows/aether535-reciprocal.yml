@@ -1,0 +1,37 @@
+name: AETHER-535 Reciprocal High-Water and Immutable Source Qualification
+on:
+  push:
+    paths:
+      - 'aether/535/**'
+      - '.github/workflows/aether535-reciprocal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reciprocal-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned cryptographic verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 37 reciprocal receipt and challenge adversarial tests
+        run: python -m unittest discover -s aether/535 -p 'test_*.py' -v
+      - name: Assert synthetic reciprocal evidence cannot promote custody
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/535')
+          from reciprocal535 import verdict
+          r=verdict('LOCAL_RECIPROCAL_ONLY')
+          assert r['authority']=='HOLD'
+          assert r['authenticated_external_custodians']==0
+          assert r['verified_remote_acquisitions']==0
+          assert r['cross_domain_finality'] is False
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-535: local reciprocal readbacks do not prove independent custody')
+          PY
