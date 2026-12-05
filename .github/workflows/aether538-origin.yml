@@ -1,0 +1,37 @@
+name: AETHER-538 Witness Receipt Origin and Archive Readback Qualification
+on:
+  push:
+    paths:
+      - 'aether/538/**'
+      - '.github/workflows/aether538-origin.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  origin-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verification
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 38 origin, checkpoint and archive adversarial cases
+        run: python -m unittest discover -s aether/538 -p 'test_*.py' -v
+      - name: Assert injected origin evidence cannot confer custody
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/538')
+          from origin538 import verdict
+          r=verdict('LOCAL_ORIGIN_CLAIMS')
+          assert r['authority']=='HOLD'
+          assert r['independently_authenticated_receipt_origins']==0
+          assert r['real_external_archive_readbacks']==0
+          assert r['cross_domain_finality_verified'] is False
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-538: offline origin and archive readbacks grant no independent custody')
+          PY
