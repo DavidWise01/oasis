@@ -31,7 +31,7 @@ fn fixture()->(Vec<Entry>,Registry,SignedAnchor,AnchorPolicy){
  consumed_admission_nonces:BTreeSet::new(),consumed_authorization_ids:BTreeSet::new(),
  consumed_authorization_nonces:BTreeSet::new(),consumed_intent_sha256:BTreeSet::new(),
  consumed_revocation_ids:BTreeSet::new()};
- let a=Anchor{schema:SCHEMA.into(),anchor_id:"ANCHOR209".into(),ledger_id:"LED209".into(),
+ let a=Anchor{schema:aether_evidence::remote_anchor::SCHEMA.into(),anchor_id:"ANCHOR209".into(),ledger_id:"LED209".into(),
  ledger_entries:3,ledger_head_sha256:head,
  registry_sha256:aether_evidence::sha256_hex(&canonical(&reg)),registry_epoch:4,
  prior_anchor_sha256:"c".repeat(64),custody_nonce:"NONCE209".into(),
