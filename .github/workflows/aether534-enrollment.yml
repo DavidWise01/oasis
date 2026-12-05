@@ -1,0 +1,37 @@
+name: AETHER-534 Custodian Enrollment and High-Water Cross-Readback Qualification
+on:
+  push:
+    paths:
+      - 'aether/534/**'
+      - '.github/workflows/aether534-enrollment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  enrollment-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 36 enrollment, prefix rollback and process-race cases
+        run: python -m unittest discover -s aether/534 -p 'test_*.py' -v
+      - name: Enforce local custodian evidence HOLD
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/534')
+          from enrollment534 import hold
+          r=hold('LOCAL_CUSTODIAN_ONLY')
+          assert r['authority']=='HOLD'
+          assert r['independent_enrollment_receipts']==0
+          assert r['external_highwater_readbacks']==0
+          assert r['cross_domain_finality_verified'] is False
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-534: locally signed enrollment readbacks cannot prove independence')
+          PY
