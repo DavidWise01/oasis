@@ -1,0 +1,37 @@
+name: AETHER-539 Historical Publication and Out-of-Band Enrollment Qualification
+on:
+  push:
+    paths:
+      - 'aether/539/**'
+      - '.github/workflows/aether539-publication.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publication-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned cryptographic verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 38 publication and cross-session adversarial tests
+        run: python -m unittest discover -s aether/539 -p 'test_*.py' -v
+      - name: Assert historical external custody remains unverified
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/539')
+          from publication539 import hold
+          r=hold('LOCAL_PUBLICATION_EVIDENCE')
+          assert r['authority']=='HOLD'
+          assert r['out_of_band_witness_enrollment_authenticated'] is False
+          assert r['historical_external_publications_verified']==0
+          assert r['externally_acquired_archive_readbacks']==0
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-539: locally signed publication and archive claims do not grant custody')
+          PY
