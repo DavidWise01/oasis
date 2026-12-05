@@ -29,10 +29,10 @@ class EnrollmentTests(unittest.TestCase):
   if prefix_count is None:prefix_count=n
   r=EnrollmentReadback(self.reg.custodians[i].identity,
    self.reg.custodians[i].domain_claim,epoch,
-   "nonce-"+str(i)+"-"+str(epoch)+"-abcdefghijklmnopqrst",self.reg.inspect()["tip"],
+   "nonce-"+str(i)+"-"+str(epoch)+"-abcdefghijklmnopqrst",self.reg.inspect()["tip"],self.reg.pin,
    sha,n,tip,disputes,prefix_count,prefix_at(source,prefix_count),
    h(enrollment),len(enrollment),h(readback),len(readback),
-   self.reg.pin,self.reg.original,self.reg.frozen,b"")
+   self.reg.original,self.reg.frozen,b"")
   r=dataclasses.replace(r,**changes)
   return dataclasses.replace(r,signature=self.f.keys[i].sign(canonical(r.payload())))
  def pair(self,epoch=1,inputs=None,prefix_count=None):
