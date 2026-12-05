@@ -203,8 +203,16 @@ class TransportLedger:
                 return status("TWO_541_TRANSPORT_RECEIPTS_REQUIRED_HOLD", n, head, disputes)
             by_url = {x.get("url"): x for x in observations}
             urls = [immutable_url(OWNER, REPO, COMMIT, p) for p in PATHS]
-            if set(by_url) != set(urls):
+            if set(by_url) != set(urls) or len(by_url) != 2:
                 return status("541_SOURCE_ALIAS_OR_MISSING_HOLD", n, head, disputes)
+            for url in urls:
+                item = by_url[url]
+                if (set(item) != {"url", "source_sha256", "source_length", "tls_leaf_sha256", "tls_version", "http_status", "transport_verified"}
+                    or not all(isinstance(item[k], str) and HEX.fullmatch(item[k]) for k in ("source_sha256", "tls_leaf_sha256"))
+                    or type(item["source_length"]) is not int or not 0 < item["source_length"] <= 32768
+                    or item["tls_version"] not in ("TLSv1.2", "TLSv1.3")
+                    or item["http_status"] != 200 or item["transport_verified"] is not True):
+                    return status("541_INVALID_TRANSPORT_RECEIPT_HOLD", n, head, disputes)
             body = {
                 "index": n, "previous": head, "challenge": nonce, "commit": COMMIT,
                 "kind": "TRANSPORT_PARITY_HOLD",
