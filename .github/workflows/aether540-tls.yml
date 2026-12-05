@@ -1,0 +1,38 @@
+name: AETHER-540 TLS Historical Publication Readback Qualification
+on:
+  push:
+    paths:
+      - 'aether/540/**'
+      - '.github/workflows/aether540-tls.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transport-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned predecessor cryptography verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Execute 33 immutable TLS and signed history adversarial cases
+        run: python -m unittest discover -s aether/540 -p 'test_*.py' -v
+      - name: Assert TLS readback is not independent custody
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/540')
+          from acquisition540 import hold,immutable_url
+          r=hold('TLS_TRANSPORT_ONLY')
+          assert r['authority']=='HOLD'
+          assert r['tls_readbacks_observed']==0
+          assert r['historical_external_publications_verified']==0
+          assert r['independently_administered_enrollments']==0
+          assert r['externally_anchored_finality'] is False
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-540: simulated TLS responses do not count as live external custody')
+          PY
