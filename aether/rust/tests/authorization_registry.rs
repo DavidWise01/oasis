@@ -152,7 +152,7 @@ fn reject<F:FnOnce(&mut Fixture)>(reason:&str,edit:F){
 #[test]fn replay_authorization_id(){let f=fixture();run(&f).unwrap();assert!(run(&f).unwrap_err().contains("STALE_REGISTRY_ADMISSION_HEAD"));}
 #[test]fn replay_authorization_nonce(){let f=fixture();run(&f).unwrap();assert!(run(&f).unwrap_err().contains("STALE_REGISTRY_ADMISSION_HEAD"));}
 #[test]fn revoked_holder_blocks_commit(){reject("CALLER_REVOCATION_REGISTRY_DIVERGENCE",|f|{f.custody_policy.revoked_key_sha256.insert(f.policy.pinned_holder_key_sha256.clone());});}
-#[test]fn revoked_issuer_blocks_commit(){reject("REVOKED_ISSUER_OR_HOLDER",|f|{f.custody_policy.revoked_key_sha256.insert(f.policy.pinned_issuer_key_sha256.clone());});}
+#[test]fn caller_revoked_issuer_divergence_blocks_commit(){reject("CALLER_REVOCATION_REGISTRY_DIVERGENCE",|f|{f.custody_policy.revoked_key_sha256.insert(f.policy.pinned_issuer_key_sha256.clone());});}
 #[test]fn reused_custody_admission(){let f=fixture();run(&f).unwrap();assert!(run(&f).unwrap_err().contains("STALE_REGISTRY_ADMISSION_HEAD"));}
 #[test]fn unauthenticated_holder_blocks(){reject("EXTERNAL_ORIGIN_UNAUTHENTICATED",|f|f.custody_policy.holder_externally_authenticated=false);}
 #[test]fn unauthenticated_checkpoint_blocks(){reject("EXTERNAL_CHECKPOINT_CUSTODY_UNVERIFIED",|f|f.recovery.external_checkpoint_custody_verified=false);}
