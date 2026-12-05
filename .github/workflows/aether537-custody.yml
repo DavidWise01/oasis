@@ -1,0 +1,37 @@
+name: AETHER-537 Witness Custody and Off-Host Checkpoint Claims Qualification
+on:
+  push:
+    paths:
+      - 'aether/537/**'
+      - '.github/workflows/aether537-custody.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  custody-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Ed25519 library
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 36 custody and historical checkpoint tests
+        run: python -m unittest discover -s aether/537 -p 'test_*.py' -v
+      - name: Enforce immutable HOLD on synthetic custody claims
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/537')
+          from custody537 import verdict
+          r=verdict('SIMULATED_WITNESS_CUSTODY')
+          assert r['authority']=='HOLD'
+          assert r['externally_authenticated_witness_enrollments']==0
+          assert r['independently_acquired_remote_checkpoints']==0
+          assert r['cross_domain_immutable_finality'] is False
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert r['recovery_authorized'] is False
+          assert r['historical_repair_authorized'] is False
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-537: caller-generated custody evidence cannot confer authority')
+          PY
