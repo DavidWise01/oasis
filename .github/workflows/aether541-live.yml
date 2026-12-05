@@ -1,0 +1,77 @@
+name: AETHER-541 Live Immutable Source Acquisition & Custody HOLD
+on:
+  push:
+    paths:
+      - 'aether/541/**'
+      - '.github/workflows/aether541-live.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned predecessor crypto verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Run 30 local and adversarial regressions
+        run: python -m unittest discover -s aether/541 -p 'test_*.py' -v
+      - name: Prevent simulated transport from creating custody authority
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'aether/541')
+          from live541 import status
+          r=status('MOCKED_TRANSPORT_NOT_CUSTODY_HOLD')
+          assert r['authority']=='HOLD'
+          assert r['live_tls_transport_readbacks']==0
+          assert r['independent_acquisition_witnesses']==0
+          assert r['historical_external_publication_verified'] is False
+          assert r['original_444_zip_observed'] is False
+          assert r['accepted_witnesses']==0
+          assert not r['recovery_authorized'] and not r['historical_repair_authorized']
+          assert len(r['unresolved_evidence_gaps'])==5
+          print('AETHER-541: mocked TLS validation cannot be promoted to live evidence')
+          PY
+  live-transport-acquisition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: unit-qualification
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install pinned predecessor crypto verifier
+        run: python -m pip install cryptography==44.0.3
+      - name: Acquire two exact commit-pinned sources over live authenticated TLS
+        run: |
+          python aether/541/live541.py \
+            --repo . \
+            --journal "$RUNNER_TEMP/aether541-live-ledger.jsonl" \
+            --out "$RUNNER_TEMP/aether541-live-verdict.json" \
+            --require-live
+      - name: Verify recorded live evidence and immutable HOLD decision
+        run: |
+          python - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"aether541-live-verdict.json"
+          r=json.loads(p.read_text())
+          assert r["live_tls_transport_readbacks"]==2
+          assert len(r["observations"])==2
+          assert r["classification"]=="LIVE_TLS_SOURCE_PARITY_NOT_CUSTODY_HOLD"
+          assert r["authority"]=="HOLD"
+          assert r["original_444_zip_observed"] is False
+          assert r["independent_acquisition_witnesses"]==0
+          assert r["accepted_witnesses"]==0
+          print("AETHER-541: two actual GitHub source paths acquired; independence not proven")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aether541-live-tls-receipt
+          path: |
+            ${{ runner.temp }}/aether541-live-verdict.json
+            ${{ runner.temp }}/aether541-live-ledger.jsonl
+          if-no-files-found: warn
+          retention-days: 30
