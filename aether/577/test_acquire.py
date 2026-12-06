@@ -99,7 +99,7 @@ class Readback(unittest.TestCase):
                     url=URL.replace("raw.githubusercontent.com", "evil.example"))
     def test_invalid_json_matching_hash(self):
         raw=b"{"
-        self.refuse("HTTPS_ACQUISITION_OR_STORAGE_FAILED",
+        self.refuse("READBACK_DOCUMENT_INVALID_JSON",
                     pin=hashlib.sha256(raw).hexdigest(),
                     response=FakeResponse(body=raw))
     def test_schema_changed_with_matching_hash(self):
