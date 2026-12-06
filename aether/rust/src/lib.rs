@@ -389,3 +389,6 @@ pub mod acquisition_highwater_588;
 
 /// AETHER-589: frozen externally acquired highwater and signed enrollment; custody HOLD.
 pub mod external_highwater_589;
+
+/// AETHER-590: paired signed frozen-readback receipt consumption; custody HOLD.
+pub mod cross_runner_enrollment_590;
