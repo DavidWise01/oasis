@@ -341,3 +341,6 @@ pub mod phase_xvii_freeze;
 
 /// AETHER-571-RS: exact-byte external-checkpoint candidate verification; custody HOLD.
 pub mod external_checkpoint_571;
+
+/// AETHER-572-RS: fail-closed exact-file checkpoint acquisition and cross-session journal.
+pub mod external_acquisition_572;
