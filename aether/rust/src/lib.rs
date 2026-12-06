@@ -356,3 +356,6 @@ pub mod independent_readback_575;
 
 /// AETHER-576-RS: fail-closed signed transport transcript reconciliation; custody HOLD.
 pub mod transport_reconciliation_576;
+
+/// AETHER-578-RS: signed external enrollment documentary qualification (HOLD).
+pub mod external_enrollment_578;
