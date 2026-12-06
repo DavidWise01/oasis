@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#09150a"><title>OaSIs · AETHER-606</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 35%,#184725 0%,#0c1b10 48%,#060c08 100%);color:#e2ffe5;font:16px/1.65 system-ui,sans-serif}main{width:min(900px,calc(100% - 32px));margin:7vh auto}h1{font-size:clamp(36px,7vw,72px);line-height:1.04;margin:12px 0}p{max-width:75ch}small,.muted{color:#a0bdac}.eyebrow{color:#9bffad;letter-spacing:.18em;font:700 12px monospace}.stats{display:flex;flex-wrap:wrap;gap:9px;margin:26px 0}.stats span{border:1px solid #438b53;border-radius:8px;padding:8px 12px;color:#b0ffb7;font:700 12px monospace}pre{padding:24px;border:1px solid #438b53;background:#061209dd;color:#bdffbb;border-radius:16px;overflow-x:auto;line-height:1.6}a{color:#a2ffad}footer{margin:42px 0;color:#a0bdac}</style></head><body><main><div class="eyebrow">OaSIs / AETHER / SIGNED HIGHWATER</div><h1>AETHER-606</h1><h2>Enrollment-consumption historical checkpoint</h2><p>Signed P-256 highwater over the AETHER-605 persistent receipt prefix, SHA-256 predecessor binding, retained tip comparison, and fail-closed historical readback.</p><div class="stats"><span>15 ADVERSARIAL TESTS COMMITTED</span><span>CI UNVERIFIED</span><span>CUSTODY HOLD</span><span>ACT DENIED</span></div><pre>
+   AETHER-605 APPEND-ONLY RECEIPTS
+                    |
+            Historical prefix
+                    |
+           Signed P-256 tip
+                    |
+         Predecessor SHA-256
+                    |
+      +-------------+-------------+
+      |                           |
+  Local chain                 Retained tip
+  readback                    comparison
+      |                           |
+      +-------------+-------------+
+                    |
+           DOCUMENTARY REVIEW
+           INDEPENDENCE: HOLD
+           OPERATIONAL: HOLD
+</pre><p>Refuses forged signatures, mismatched enrollment ancestry, replaced historical receipts, replayed checkpoint nonces, corrupted journals, unsupported rollback, and conflicting retained tips. A matching signature is not proof that independent historical custody occurred.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/src/enrollment_highwater_606.rs">Rust source</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/tests/aether606_enrollment_highwater.rs">Regression tests</a> · <a href="../605/">AETHER-605</a> · <a href="../../">OaSIs</a></p><footer>Three witnesses preserve consumption. Six boundaries reconcile ancestry. Nine commitments sustain HOLD.<br>Hegemonic. Diodic. Temporal.</footer></main></body></html>
