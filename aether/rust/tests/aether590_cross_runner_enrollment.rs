@@ -60,7 +60,7 @@ mod tests {
             let public=key(seed);
             let pin=sha256_hex(&serde_json::to_vec(&public).unwrap());
             let claim=RunnerClaim{
-                schema:SCHEMA.into(),runner_id:format!("runner-{side}"),
+                schema:RUNNER_SCHEMA.into(),runner_id:format!("runner-{side}"),
                 declared_control_root:format!("root-{side}"),
                 challenge_nonce:format!("challenge-{side}-590"),
                 source_commit:commit.clone(),
