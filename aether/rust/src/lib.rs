@@ -368,3 +368,6 @@ pub mod highwater_checkpoint_580;
 
 /// AETHER-582-RS: acquired highwater SHA-256 and signed historical prefix reconciliation.
 pub mod acquired_highwater_582;
+
+/// AETHER-583-RS: dual signed runner highwater readback; custody HOLD.
+pub mod cross_runner_583;
