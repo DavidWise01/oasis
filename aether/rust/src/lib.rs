@@ -392,3 +392,6 @@ pub mod external_highwater_589;
 
 /// AETHER-590: paired signed frozen-readback receipt consumption; custody HOLD.
 pub mod cross_runner_enrollment_590;
+
+/// AETHER-591: signed two-runner historical checkpoint; independent custody HOLD.
+pub mod runner_highwater_591;
