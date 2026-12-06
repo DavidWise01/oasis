@@ -344,3 +344,6 @@ pub mod external_checkpoint_571;
 
 /// AETHER-572-RS: fail-closed exact-file checkpoint acquisition and cross-session journal.
 pub mod external_acquisition_572;
+
+/// AETHER-573-RS: signed external historical-prefix witness comparison; custody HOLD.
+pub mod external_succession_573;
