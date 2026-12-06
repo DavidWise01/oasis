@@ -34,7 +34,7 @@ def sha(raw:bytes)->str:
 
 def read_api(token:str,path:str,raw:bool=False):
     if not token:raise ValueError("GITHUB_TOKEN_MISSING")
-    if (not re.fullmatch(r"/actions/(?:runs/[0-9]+(?:/(?:jobs|artifacts)\\?per_page=100)?|jobs/[0-9]+/logs|artifacts/[0-9]+/zip)",path)) or ".." in path):
+    if not re.fullmatch(r"/actions/(?:runs/[0-9]+(?:/(?:jobs|artifacts)\\?per_page=100)?|jobs/[0-9]+/logs|artifacts/[0-9]+/zip)", path) or ".." in path:
         raise ValueError("UNSAFE_API_ENDPOINT")
     headers={"Accept":"application/vnd.github+json",
              "Authorization":"Bearer "+token,
