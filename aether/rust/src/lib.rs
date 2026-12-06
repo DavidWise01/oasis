@@ -338,3 +338,6 @@ pub mod adversarial_qualification;
 
 /// AETHER-216-RS: Phase XVII documentary freeze; external custody and ACT HOLD.
 pub mod phase_xvii_freeze;
+
+/// AETHER-571-RS: exact-byte external-checkpoint candidate verification; custody HOLD.
+pub mod external_checkpoint_571;
