@@ -410,3 +410,6 @@ pub mod consumption_succession_595;
 
 /// AETHER-596: persistent custodian succession challenge consumption; custody HOLD.
 pub mod succession_consumption_596;
+
+/// AETHER-597: signed successor-consumption historical prefix; custody HOLD.
+pub mod succession_highwater_597;
