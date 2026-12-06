@@ -428,3 +428,6 @@ pub mod frozen_acquisition_readback_601;
 
 /// AETHER-602: persistent one-use witness enrollment consumption; custody HOLD.
 pub mod witness_consumption_602;
+
+/// AETHER-603: signed witness consumption historical highwater; custody HOLD.
+pub mod witness_highwater_603;
