@@ -386,3 +386,6 @@ pub mod acquisition_consumption_587;
 
 /// AETHER-588: signed acquisition history prefix checkpoint; independent custody HOLD.
 pub mod acquisition_highwater_588;
+
+/// AETHER-589: frozen externally acquired highwater and signed enrollment; custody HOLD.
+pub mod external_highwater_589;
