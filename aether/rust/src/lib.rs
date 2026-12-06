@@ -362,3 +362,6 @@ pub mod external_enrollment_578;
 
 /// AETHER-579-RS: fail-closed persistent enrollment consumption (custody HOLD).
 pub mod enrollment_consumption_579;
+
+/// AETHER-580-RS: signed highwater vs local historical prefix; custody HOLD.
+pub mod highwater_checkpoint_580;
