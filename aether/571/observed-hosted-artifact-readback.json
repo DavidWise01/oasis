@@ -1,0 +1,29 @@
+{
+  "schema": "AETHER-571/observed-github-artifact-readback-v1",
+  "observation_type": "same-origin GitHub-hosted artifact byte parity; NOT independent custody",
+  "source_repository": "DavidWise01/oasis",
+  "source_commit": "cbb24ed882347c00e9c46c62043993cb6ee6fedb",
+  "workflow_run_id": 47594435815,
+  "artifact_id": 15964093277,
+  "artifact_name": "aether218-rust-qualification",
+  "artifact_size_bytes": 38117,
+  "artifact_zip_sha256": "d94bb30405f8ba6d2f5091704fc135b6e4bf593d45a0880c35b16749177f7e45",
+  "embedded_evidence": {
+    "aether217-report.json": {
+      "sha256": "03fd58baa74dbfba4644364805f032c7f48fce4e40cd9ec15166b18788e1f66d",
+      "bytes": 768
+    },
+    "aether218-gate.json": {
+      "sha256": "ebfda6ecd22012062932b7290bfc66a0694cbc36939115114806cc3f03373306",
+      "bytes": 1159
+    },
+    "aether219-manifest.json": {
+      "sha256": "e55c2167cd50af84d3e56302dea56692b317bedbde1342e761bfdeec9e073862",
+      "bytes": 13721
+    }
+  },
+  "native_qualification_passed": true,
+  "independently_authenticated_custody": false,
+  "operational_authority": "HOLD",
+  "assertion": "This records observed bytes and an exact SHA256 comparison, not independent historical retention, a third-party signed checkpoint, or physical authorization."
+}
