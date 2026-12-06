@@ -395,3 +395,6 @@ pub mod cross_runner_enrollment_590;
 
 /// AETHER-591: signed two-runner historical checkpoint; independent custody HOLD.
 pub mod runner_highwater_591;
+
+/// AETHER-592: paired frozen highwater bytes and signed custodian enrollment; HOLD.
+pub mod frozen_custodian_592;
