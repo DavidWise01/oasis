@@ -419,3 +419,6 @@ pub mod frozen_succession_readback_598;
 
 /// AETHER-599: persistent one-use frozen succession acquisition journal; HOLD.
 pub mod frozen_acquisition_599;
+
+/// AETHER-600: signed acquisition historical highwater; independent custody HOLD.
+pub mod acquisition_highwater_600;
