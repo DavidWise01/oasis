@@ -86,7 +86,10 @@ def acquire(url, expected_sha256, target, *, opener=None):
         report.update(observed_sha256=digest, observed_bytes=len(data))
         if digest != expected_sha256:
             raise ValueError("READBACK_DIGEST_MISMATCH")
-        obj = json.loads(data)
+        try:
+            obj = json.loads(data)
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise ValueError("READBACK_DOCUMENT_INVALID_JSON") from exc
         if obj.get("schema") != "AETHER-571/observed-github-artifact-readback-v1":
             raise ValueError("READBACK_DOCUMENT_SCHEMA_MISMATCH")
         if obj.get("operational_authority") != "HOLD" or obj.get("independently_authenticated_custody") is not False:
