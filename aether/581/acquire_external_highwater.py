@@ -23,7 +23,7 @@ MAX_BYTES = 1024 * 1024
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 GITHUB_SUFFIXES = ("github.com", "githubusercontent.com", "github.io",
                    "githubassets.com", "githubapp.com")
-HOSTNAME = re.compile(r"^[a-z0-9-]+(?:\\.[a-z0-9-]+)+$")
+HOSTNAME = re.compile(r"^[a-z0-9-]+(?:\.[a-z0-9-]+)+$")
 
 
 class NoRedirect(HTTPRedirectHandler):
