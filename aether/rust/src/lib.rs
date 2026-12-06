@@ -365,3 +365,6 @@ pub mod enrollment_consumption_579;
 
 /// AETHER-580-RS: signed highwater vs local historical prefix; custody HOLD.
 pub mod highwater_checkpoint_580;
+
+/// AETHER-582-RS: acquired highwater SHA-256 and signed historical prefix reconciliation.
+pub mod acquired_highwater_582;
