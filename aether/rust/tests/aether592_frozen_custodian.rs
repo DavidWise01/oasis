@@ -116,7 +116,7 @@ mod frozen_suite {
         republish(&mut d);
         reject_592(check(&f,&d),"ENROLLED_HIGHWATER_BYTE_BINDING_MISMATCH");
     }
-    #[test]fn predecessor_substitution_refused(){
+    #[test]fn frozen_enrollment_predecessor_substitution_refused(){
         let f=fixture();let mut d=setup(&f);
         d.signed.record.previous_enrollment_sha256="a".repeat(64);
         republish(&mut d);
