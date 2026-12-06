@@ -371,3 +371,6 @@ pub mod acquired_highwater_582;
 
 /// AETHER-583-RS: dual signed runner highwater readback; custody HOLD.
 pub mod cross_runner_583;
+
+/// AETHER-584-RS: signed runner enrollment and durable local challenge consumption; HOLD.
+pub mod runner_consumption_584;
