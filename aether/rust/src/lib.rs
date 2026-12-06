@@ -353,3 +353,6 @@ pub mod external_readback_574;
 
 /// AETHER-575-RS: two-source signed readback reconciliation; authority HOLD.
 pub mod independent_readback_575;
+
+/// AETHER-576-RS: fail-closed signed transport transcript reconciliation; custody HOLD.
+pub mod transport_reconciliation_576;
