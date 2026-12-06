@@ -94,7 +94,10 @@ fn reject(f:&Fixture,reason:&str){
     reject(&f,"TRANSCRIPT_SIGNATURE_OR_KEY_INVALID");
 }
 #[test] fn reused_nonce_refused(){
-    let mut f=fixture();f.pb.challenge_nonce="nonce-A".into();
+    let mut f=fixture();
+    f.pb.challenge_nonce="nonce-A".into();
+    f.b.transcript.challenge_nonce="nonce-A".into();
+    f.b=resign(&f.b.transcript,83);
     reject(&f,"DECLARED_TRANSPORT_CONTROL_COLLISION");
 }
 #[test] fn shared_control_root_refused(){
