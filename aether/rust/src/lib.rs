@@ -383,3 +383,6 @@ pub mod runner_acquisition_586;
 
 /// AETHER-587: durable local highwater acquisition challenge consumption; custody HOLD.
 pub mod acquisition_consumption_587;
+
+/// AETHER-588: signed acquisition history prefix checkpoint; independent custody HOLD.
+pub mod acquisition_highwater_588;
