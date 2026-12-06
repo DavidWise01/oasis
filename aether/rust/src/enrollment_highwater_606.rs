@@ -119,6 +119,20 @@ pub fn assess(journal:&Path,signed:&SignedHighwater,policy:&Policy)->Verdict{
             (s.sequence==policy.retained_sequence&&s.tip_sha256!=policy.retained_tip_sha256){
             reasons.push("RETAINED_JOURNAL_TIP_CONFLICT".into());
         }
+        // Compare the exact historical retained ordinal even after successors.
+        if policy.retained_sequence==0{
+            reasons.push("RETAINED_SEQUENCE_INVALID".into());
+        }else{
+            let historical=fs::read(journal).ok().and_then(|raw|
+                usize::try_from(policy.retained_sequence).ok()
+                    .and_then(|n|n.checked_sub(1))
+                    .and_then(|i|raw.split(|b|*b==b'\n').nth(i)
+                        .and_then(|line|serde_json::from_slice::<Receipt>(line).ok())));
+            if historical.as_ref().map(|r|r.receipt_sha256.as_str())
+                !=Some(policy.retained_tip_sha256.as_str()){
+                reasons.push("RETAINED_HISTORICAL_PREFIX_CONFLICT".into());
+            }
+        }
         if h.sequence>s.sequence{
             reasons.push("CHECKPOINT_SEQUENCE_AHEAD_OF_HISTORY".into());
         }else if h.sequence>0{
