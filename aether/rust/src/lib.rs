@@ -437,3 +437,6 @@ pub mod frozen_witness_readback_604;
 
 /// AETHER-605: persistent enrollment-consumption and cross-session replay gate; custody HOLD.
 pub mod enrollment_consumption_605;
+
+/// AETHER-606: signed enrollment-consumption prefix highwater; independent custody HOLD.
+pub mod enrollment_highwater_606;
