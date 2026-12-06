@@ -2,7 +2,7 @@
 mod tests {
     include!("aether588_acquisition_highwater.rs");
     use aether_evidence::{
-        cross_runner_enrollment_590::{self as gate, Input, RunnerClaim, SignedRunner, SCHEMA, GENESIS as LOCAL_GENESIS},
+        cross_runner_enrollment_590::{self as gate, Input, RunnerClaim, SignedRunner, SCHEMA as RUNNER_SCHEMA, GENESIS as LOCAL_GENESIS},
         external_highwater_589::{self, Enrollment, SignedEnrollment, Policy as EnrollmentPolicy, SCHEMA as ENROLLMENT_SCHEMA},
     };
     fn signing_key(seed:u8)->SigningKey{SigningKey::from_slice(&[seed;32]).unwrap()}
