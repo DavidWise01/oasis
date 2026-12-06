@@ -407,3 +407,6 @@ pub mod consumption_highwater_594;
 
 /// AETHER-595: frozen consumption highwater and signed custodian succession; HOLD.
 pub mod consumption_succession_595;
+
+/// AETHER-596: persistent custodian succession challenge consumption; custody HOLD.
+pub mod succession_consumption_596;
