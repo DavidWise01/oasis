@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08120b"><title>OaSIs · AETHER-605 Ledger</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 34%,#153c20 0,#08120b 50%,#050b07 100%);color:#d4f6d9;font:16px/1.6 system-ui,sans-serif}
+main{width:min(880px,calc(100% - 32px));margin:8vh auto}a{color:#90ff9c}h1{font-size:clamp(32px,7vw,64px);line-height:1.05;margin:0 0 16px}p{max-width:72ch}.eyebrow{letter-spacing:.22em;color:#a0ffad;font:700 12px monospace}
+pre{padding:24px;border:1px solid #39734b;border-radius:14px;background:#07110bcc;color:#afffb6;overflow-x:auto;line-height:1.55}
+.stat{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0}.stat span{padding:8px 12px;border:1px solid #326b42;border-radius:8px;font:700 12px monospace}
+.small{color:#a5bdac;font-size:13px}footer{margin:30px 0;color:#a5bdac;font-size:13px}
+</style></head><body><main>
+<div class="eyebrow">OaSIs / AETHER / RUST</div>
+<h1>AETHER-605<br>Witness Enrollment Ledger</h1>
+<p>Durable one-use enrollment challenge consumption and cross-session highwater replay inspection. A documentary-only qualification boundary: no operational or physical authority is granted.</p>
+<div class="stat"><span>CHAIN: SHA-256</span><span>HIGHWATER: MONOTONIC</span><span>CUSTODY: HOLD</span><span>ACT: DENIED</span></div>
+<pre aria-label="Verification architecture">
+AETHER-604 dual exact acquisitions
+             |
+     P-256 enrollment
+             |
+     one-use challenge
+             |
+      retained tip pin
+             |
+     local writer lock
+             |
+   append-only SHA-256 journal
+             |
+       exact readback
+             |
+       DOCUMENTARY ONLY
+       CUSTODY: HOLD
+</pre>
+<p>Rejects repeated enrollment records, reused challenges, torn tails, chain corruption, stale prior heads, competing writers, and highwater rollback. The retained tip and custodian independence remain external evidentiary obligations.</p>
+<p><a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/src/enrollment_consumption_605.rs">Rust source</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/tests/aether605_enrollment_consumption.rs">Adversarial tests</a> · <a href="../../">OaSIs home</a></p>
+<footer>Hegemonic. Diodic. Temporal. · Static documentation; not a live verification service.</footer>
+</main></body></html>
