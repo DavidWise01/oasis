@@ -1,0 +1,46 @@
+name: AETHER-581 External Highwater Acquisition Qualification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "aether/581/**"
+      - ".github/workflows/aether581-external-highwater.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Adversarial acquisition tests (synthetic HTTPS fixtures)
+        run: python3 -m unittest discover -s aether/581 -p "test_*.py" -v
+      - name: Verify independent authority remains HOLD without an external enrollment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import importlib.util
+          from pathlib import Path
+          spec = importlib.util.spec_from_file_location(
+              "aether581", "aether/581/acquire_external_highwater.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          result = module.acquire(
+              "https://raw.githubusercontent.com/DavidWise01/oasis/history/highwater.json",
+              "raw.githubusercontent.com", "0" * 64,
+              Path("aether/581/forbidden-readback.json"))
+          assert not result["documentary_consistent"], result
+          assert not result["independently_authenticated_custody"], result
+          assert result["operational_authority"] == "HOLD", result
+          assert not Path("aether/581/forbidden-readback.json").exists()
+          print("AETHER-581 independent-custody boundary: HOLD")
+          PY
