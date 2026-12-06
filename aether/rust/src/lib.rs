@@ -398,3 +398,6 @@ pub mod runner_highwater_591;
 
 /// AETHER-592: paired frozen highwater bytes and signed custodian enrollment; HOLD.
 pub mod frozen_custodian_592;
+
+/// AETHER-593: bounded persistent frozen custodian challenge consumption; HOLD.
+pub mod frozen_consumption_593;
