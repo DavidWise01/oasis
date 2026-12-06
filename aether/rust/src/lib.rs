@@ -413,3 +413,6 @@ pub mod succession_consumption_596;
 
 /// AETHER-597: signed successor-consumption historical prefix; custody HOLD.
 pub mod succession_highwater_597;
+
+/// AETHER-598: frozen succession highwater and enrolled custodian readback; HOLD.
+pub mod frozen_succession_readback_598;
