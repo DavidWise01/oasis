@@ -401,3 +401,6 @@ pub mod frozen_custodian_592;
 
 /// AETHER-593: bounded persistent frozen custodian challenge consumption; HOLD.
 pub mod frozen_consumption_593;
+
+/// AETHER-594: signed frozen consumption historical highwater; external custody HOLD.
+pub mod consumption_highwater_594;
