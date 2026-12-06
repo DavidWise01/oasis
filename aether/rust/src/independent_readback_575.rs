@@ -20,7 +20,6 @@ pub struct SourceReceipt {
     pub challenge_nonce: String,
     pub witness_bytes_sha256: String,
     pub historical_witness_sha256: String,
-    pub signed_observation_sha256: String,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SignedSourceReceipt {
@@ -94,8 +93,7 @@ pub fn assess(
             || r.challenge_nonce != policy.expected_challenge_nonce {
             problems.insert("SOURCE_IDENTITY_OR_CHALLENGE_MISMATCH".into());
         }
-        if !valid_hash(&r.signed_observation_sha256)
-            || !valid_hash(&r.witness_bytes_sha256)
+        if !valid_hash(&r.witness_bytes_sha256)
             || !valid_hash(&r.historical_witness_sha256) {
             problems.insert("SOURCE_COMMITMENT_MALFORMED".into());
         }
