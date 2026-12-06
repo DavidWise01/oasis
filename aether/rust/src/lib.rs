@@ -359,3 +359,6 @@ pub mod transport_reconciliation_576;
 
 /// AETHER-578-RS: signed external enrollment documentary qualification (HOLD).
 pub mod external_enrollment_578;
+
+/// AETHER-579-RS: fail-closed persistent enrollment consumption (custody HOLD).
+pub mod enrollment_consumption_579;
