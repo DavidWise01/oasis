@@ -56,7 +56,7 @@ fn fixture()->Fixture{
         expected_custodian_id:witness.custodian_id.clone(),
         pinned_custodian_key_sha256:sha256_hex(&serde_json::to_vec(&hjwk).unwrap()),
         custodian_key:hjwk,pinned_witness_sha256:external_succession_573::witness_hash(&witness).unwrap(),
-        pinned_predecessor_witness_sha256:witness.predecessor_witness_sha256,
+        pinned_predecessor_witness_sha256:witness.predecessor_witness_sha256.clone(),
         consumed_challenge_nonces:vec![]};
     let make=|n:u8,id:&str,root:&str,op:&str,admin:&str,nonce:&str|{
         let k=signer(n);let key=jwk(&k);
