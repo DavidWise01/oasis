@@ -404,3 +404,6 @@ pub mod frozen_consumption_593;
 
 /// AETHER-594: signed frozen consumption historical highwater; external custody HOLD.
 pub mod consumption_highwater_594;
+
+/// AETHER-595: frozen consumption highwater and signed custodian succession; HOLD.
+pub mod consumption_succession_595;
