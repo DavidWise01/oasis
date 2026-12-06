@@ -2,7 +2,7 @@
 mod consumption_tests {
     include!("aether591_runner_highwater.rs");
     use aether_evidence::{
-        frozen_consumption_593::{self as gate, GENESIS as LOCAL_GENESIS},
+        frozen_consumption_593::{self as consume_gate, GENESIS as LOCAL_GENESIS},
         frozen_custodian_592::{
             Enrollment, SignedEnrollment, Policy as EnrollmentPolicy, SCHEMA as ENROLL_SCHEMA,
         },
@@ -55,11 +55,11 @@ mod consumption_tests {
         };
         Pair{ha,hb,ea,eb,policy,journal}
     }
-    fn consume_593(f:&Fixture,d:&Pair,nonce:&str,prior:&str,used:&[String])->gate::Verdict{
-        gate::consume(&f.journal,&d.ha,&d.hb,&d.ea,&d.eb,&f.policy,
+    fn consume_593(f:&Fixture,d:&Pair,nonce:&str,prior:&str,used:&[String])->consume_gate::Verdict{
+        consume_gate::consume(&f.journal,&d.ha,&d.hb,&d.ea,&d.eb,&f.policy,
             &d.policy,nonce,used,&d.journal,prior)
     }
-    fn reject_593(v:gate::Verdict,needle:&str){
+    fn reject_593(v:consume_gate::Verdict,needle:&str){
         assert!(!v.documentary_consistent&&!v.consumed,"{:?}",v.reasons);
         assert!(v.reasons.iter().any(|r|r.contains(needle)),"{:?}",v.reasons);
         assert!(!v.independent_historical_custody&&!v.physical_act_allowed&&!v.may_recover);
@@ -69,7 +69,7 @@ mod consumption_tests {
         let f=fixture();let d=prepared(&f);
         let v=consume_593(&f,&d,"fresh-challenge-593",LOCAL_GENESIS,&[]);
         assert!(v.documentary_consistent&&v.consumed,"{:?}",v.reasons);
-        assert_eq!(gate::inspect(&d.journal).unwrap().0,1);
+        assert_eq!(consume_gate::inspect(&d.journal).unwrap().0,1);
         assert!(!v.independent_historical_custody);
         assert_eq!(v.operational_authority,"HOLD");
     }
