@@ -380,3 +380,6 @@ pub mod runner_highwater_585;
 
 /// AETHER-586-RS: acquired runner highwater and exact signed history reconciliation; HOLD.
 pub mod runner_acquisition_586;
+
+/// AETHER-587: durable local highwater acquisition challenge consumption; custody HOLD.
+pub mod acquisition_consumption_587;
