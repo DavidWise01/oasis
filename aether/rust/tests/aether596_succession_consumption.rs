@@ -127,7 +127,7 @@ mod durable_succession {
         reject(consume(&f,&i,LOCAL_GENESIS,&[]),
             "SUCCESSION_595_FAILED:SUCCESSION_SIGNATURE_INVALID");
     }
-    #[test]fn substituted_predecessor_rejected(){
+    #[test]fn successor_predecessor_substitution_rejected_596(){
         let f=fixture();let mut i=prepared(&f);
         i.signed.record.predecessor_succession_sha256="d".repeat(64);
         republish(&mut i);
