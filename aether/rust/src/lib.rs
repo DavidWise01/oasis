@@ -422,3 +422,6 @@ pub mod frozen_acquisition_599;
 
 /// AETHER-600: signed acquisition historical highwater; independent custody HOLD.
 pub mod acquisition_highwater_600;
+
+/// AETHER-601: frozen acquisition highwater and signed witness readback; HOLD.
+pub mod frozen_acquisition_readback_601;
