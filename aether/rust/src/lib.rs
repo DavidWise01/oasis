@@ -377,3 +377,6 @@ pub mod runner_consumption_584;
 
 /// AETHER-585-RS: signed runner highwater historical prefix verification; custody HOLD.
 pub mod runner_highwater_585;
+
+/// AETHER-586-RS: acquired runner highwater and exact signed history reconciliation; HOLD.
+pub mod runner_acquisition_586;
