@@ -350,3 +350,6 @@ pub mod external_succession_573;
 
 /// AETHER-574-RS: pinned witness-file readback and local nonce-consumption replay gate.
 pub mod external_readback_574;
+
+/// AETHER-575-RS: two-source signed readback reconciliation; authority HOLD.
+pub mod independent_readback_575;
