@@ -374,3 +374,6 @@ pub mod cross_runner_583;
 
 /// AETHER-584-RS: signed runner enrollment and durable local challenge consumption; HOLD.
 pub mod runner_consumption_584;
+
+/// AETHER-585-RS: signed runner highwater historical prefix verification; custody HOLD.
+pub mod runner_highwater_585;
