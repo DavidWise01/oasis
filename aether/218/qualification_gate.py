@@ -67,7 +67,20 @@ def run(name: str, args: tuple[str, ...]) -> dict:
         return {"executed": False, "returncode": None, "command": list(args), "log": logfile.name}
     try:
         with logfile.open("w", encoding="utf-8") as output:
-            child = subprocess.run(args, cwd=CRATE, text=True, stdout=output, stderr=subprocess.STDOUT, check=False)
+            if name == "aether217_cli":
+                # Keep Cargo/Rust warnings distinct from the machine-readable JSON.
+                # Both streams remain retained as qualification evidence.
+                diagnostics = ARTIFACTS / "aether217_cli.stderr.log"
+                with diagnostics.open("w", encoding="utf-8") as errors:
+                    child = subprocess.run(
+                        args, cwd=CRATE, text=True, stdout=output,
+                        stderr=errors, check=False
+                    )
+            else:
+                child = subprocess.run(
+                    args, cwd=CRATE, text=True, stdout=output,
+                    stderr=subprocess.STDOUT, check=False
+                )
         return {"executed": True, "returncode": child.returncode, "command": list(args), "log": logfile.name}
     except OSError as exc:
         logfile.write_text(f"NOT EXECUTED: {exc}\n", encoding="utf-8")
