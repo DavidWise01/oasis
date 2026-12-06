@@ -63,8 +63,8 @@ fn valid_https_endpoint(s: &str) -> bool {
     let Some(without_scheme) = s.strip_prefix("https://") else { return false; };
     let authority = without_scheme.split('/').next().unwrap_or("");
     !authority.is_empty() && authority.contains('.') &&
-        !authority.contains(['@', ':', '#', '?', ' ', '\\', '\t', '\n']) &&
-        !without_scheme.contains(['#', '\\', '\n', '\r']) &&
+        !authority.chars().any(|c| matches!(c, '@' | ':' | '#' | '?' | ' ' | '\\' | '\t' | '\n')) &&
+        !without_scheme.chars().any(|c| matches!(c, '#' | '\\' | '\n' | '\r')) &&
         !s.chars().any(char::is_control)
 }
 fn signature_valid(signed: &SignedTranscript, pin: &SourcePin) -> bool {
