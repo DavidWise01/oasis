@@ -33,7 +33,7 @@ mod acquired {
         let (raw, report) = files(f);
         gate::assess(&f.journal, &raw, &report, pin, &f.policy)
     }
-    fn rejected(v: gate::Verdict, reason: &str) {
+    fn reject_acquired(v: gate::Verdict, reason: &str) {
         assert!(!v.documentary_consistent, "{:?}", v.reasons);
         assert!(v.reasons.iter().any(|r|r==reason),"{:?}",v.reasons);
         assert!(!v.independently_authenticated_custody);
@@ -50,41 +50,41 @@ mod acquired {
     }
     #[test] fn wrong_independent_digest_pin_refused() {
         let f=fixture();let (_,r)=report(&f,"custodian.example.org");save_report(&f,&r);
-        rejected(check(&f,&"f".repeat(64)),"EXTERNAL_HIGHWATER_BYTES_OR_PIN_MISMATCH");
+        reject_acquired(check(&f,&"f".repeat(64)),"EXTERNAL_HIGHWATER_BYTES_OR_PIN_MISMATCH");
     }
     #[test] fn forged_acquisition_observed_digest_refused() {
         let f=fixture();let (pin,mut r)=report(&f,"custodian.example.org");
         r.observed_sha256=Some("e".repeat(64));save_report(&f,&r);
-        rejected(check(&f,&pin),"EXTERNAL_HIGHWATER_BYTES_OR_PIN_MISMATCH");
+        reject_acquired(check(&f,&pin),"EXTERNAL_HIGHWATER_BYTES_OR_PIN_MISMATCH");
     }
     #[test] fn false_transport_elevation_refused() {
         let f=fixture();let (pin,mut r)=report(&f,"custodian.example.org");
         r.independent_administration_verified=true;save_report(&f,&r);
-        rejected(check(&f,&pin),"ACQUISITION_REPORT_CLAIMS_INVALID");
+        reject_acquired(check(&f,&pin),"ACQUISITION_REPORT_CLAIMS_INVALID");
     }
     #[test] fn github_host_refused() {
         let f=fixture();let (pin,r)=report(&f,"raw.githubusercontent.com");
         save_report(&f,&r);
-        rejected(check(&f,&pin),"ACQUISITION_SOURCE_NOT_EXTERNAL");
+        reject_acquired(check(&f,&pin),"ACQUISITION_SOURCE_NOT_EXTERNAL");
     }
     #[test] fn missing_acquisition_report_refused() {
         let f=fixture();let (pin,_)=report(&f,"custodian.example.org");
-        rejected(check(&f,&pin),"ACQUISITION_REPORT_MISSING_OR_INVALID");
+        reject_acquired(check(&f,&pin),"ACQUISITION_REPORT_MISSING_OR_INVALID");
     }
     #[test] fn missing_acquired_bytes_refused() {
         let f=fixture();let (pin,r)=report(&f,"custodian.example.org");save_report(&f,&r);
         fs::remove_file(files(&f).0).unwrap();
-        rejected(check(&f,&pin),"ACQUIRED_HIGHWATER_MISSING");
+        reject_acquired(check(&f,&pin),"ACQUIRED_HIGHWATER_MISSING");
     }
     #[test] fn signed_highwater_forgery_refused() {
         let mut f=fixture();f.signed.signature_hex="00".repeat(64);
         let (pin,r)=report(&f,"custodian.example.org");save_report(&f,&r);
-        rejected(check(&f,&pin),"HIGHWATER_SIGNATURE_INVALID");
+        reject_acquired(check(&f,&pin),"HIGHWATER_SIGNATURE_INVALID");
     }
     #[test] fn source_journal_rollback_refused() {
         let f=fixture();let (pin,r)=report(&f,"custodian.example.org");save_report(&f,&r);
         fs::remove_file(&f.journal).unwrap();
-        rejected(check(&f,&pin),"CONSUMPTION_ROLLBACK_BELOW_HIGHWATER");
+        reject_acquired(check(&f,&pin),"CONSUMPTION_ROLLBACK_BELOW_HIGHWATER");
     }
     #[test] fn malformed_document_even_with_matching_digest_refused() {
         let f=fixture();let (_,mut r)=report(&f,"custodian.example.org");
@@ -92,6 +92,6 @@ mod acquired {
         fs::write(files(&f).0,malformed).unwrap();
         let pin=sha256_hex(malformed);
         r.observed_sha256=Some(pin.clone());r.observed_bytes=Some(1);save_report(&f,&r);
-        rejected(check(&f,&pin),"SIGNED_HIGHWATER_INVALID_JSON");
+        reject_acquired(check(&f,&pin),"SIGNED_HIGHWATER_INVALID_JSON");
     }
 }
