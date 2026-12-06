@@ -1,0 +1,46 @@
+name: AETHER-577 Authenticated HTTPS Documentary Readback
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "aether/577/**"
+      - ".github/workflows/aether577-https-readback.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Deterministic adversarial tests
+        run: python3 -m unittest discover -s aether/577 -p "test_*.py" -v
+      - name: Real HTTPS readback from frozen GitHub commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_COMMIT=b8e2640cf9f73566a8ca4fdeffbee4f24c3276da
+          LOCAL_FILE=aether/571/observed-hosted-artifact-readback.json
+          PIN=$(sha256sum "$LOCAL_FILE" | awk '{print $1}')
+          URL="https://raw.githubusercontent.com/DavidWise01/oasis/${SOURCE_COMMIT}/${LOCAL_FILE}"
+          mkdir -p aether/577/evidence
+          python3 aether/577/acquire.py \
+            --url "$URL" \
+            --sha256 "$PIN" \
+            --output aether/577/evidence/observed-hosted-artifact-readback.json \
+            | tee aether/577/evidence/aether577-report.json
+          cmp "$LOCAL_FILE" aether/577/evidence/observed-hosted-artifact-readback.json
+      - name: Retain exact readback evidence (same-origin, custody HOLD)
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether577-documentary-readback
+          path: aether/577/evidence/
+          if-no-files-found: error
+          retention-days: 30
