@@ -347,3 +347,6 @@ pub mod external_acquisition_572;
 
 /// AETHER-573-RS: signed external historical-prefix witness comparison; custody HOLD.
 pub mod external_succession_573;
+
+/// AETHER-574-RS: pinned witness-file readback and local nonce-consumption replay gate.
+pub mod external_readback_574;
