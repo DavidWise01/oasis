@@ -29,8 +29,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$HOME/.elan/bin/lean" root-0/lean/RootZero.lean
-          if grep -nE '^[[:space:]]*(sorry|admit|axiom)([[:space:]]|$)' root-0/lean/RootZero.lean; then
+          "$HOME/.elan/bin/lean" -o root-0/lean/RootZero.olean root-0/lean/RootZero.lean
+          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" root-0/lean/ThreeBody.lean
+          if grep -nE '^[[:space:]]*(sorry|admit|axiom)([[:space:]]|$)' root-0/lean/{RootZero,ThreeBody}.lean; then
             echo "Unexpected proof placeholder or local axiom"
             exit 1
           fi
