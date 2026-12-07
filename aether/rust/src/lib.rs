@@ -464,3 +464,6 @@ pub mod frozen_custodian_succession_613;
 
 /// AETHER-614: persistent one-use custodian succession consumption; custody HOLD.
 pub mod custodian_succession_consumption_614;
+
+/// AETHER-615: signed custodian-succession consumption highwater; custody HOLD.
+pub mod custodian_succession_highwater_615;
