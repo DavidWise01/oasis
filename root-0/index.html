@@ -121,4 +121,27 @@ Verification assumptions that must be supplied:
           |
   DOCUMENTARY CONSISTENCY
   INDEPENDENT CUSTODY: HOLD
-</pre><p>Lean adds a byte-exact admission specification with explicit runtime predicates, proving changed bytes, failed signature checks, and reused challenges are denied. It does not verify the cryptographic algorithm implementation itself; Rust exercises the real cryptographic crates in tests and remains subject to runner qualification.</p><p class="note"><strong>Trust boundary:</strong> Correct SHA-256 and P-256 operations do not prove the retained record or key was acquired independently. Key administration, protected highwater, and atomic cross-domain consumption remain unqualified.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/ConcreteBoundary.lean">Lean byte boundary</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/lib.rs">Rust SHA-256/P-256 verifier</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-crypto.yml">Rust CI workflow</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>Lean adds a byte-exact admission specification with explicit runtime predicates, proving changed bytes, failed signature checks, and reused challenges are denied. It does not verify the cryptographic algorithm implementation itself; Rust exercises the real cryptographic crates in tests and remains subject to runner qualification.</p><p class="note"><strong>Trust boundary:</strong> Correct SHA-256 and P-256 operations do not prove the retained record or key was acquired independently. Key administration, protected highwater, and atomic cross-domain consumption remain unqualified.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/ConcreteBoundary.lean">Lean byte boundary</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/lib.rs">Rust SHA-256/P-256 verifier</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-crypto.yml">Rust CI workflow</a></p></section><section id="one-use-highwater"><h2>Root 0 — Persistent One-Use Admission & Retained Highwater</h2><p>The new Lean transition proof establishes that successful admission adds exactly one previously unused challenge and never decreases highwater. The Rust implementation adds a bounded binary SHA-256-linked journal, exclusive create-new writer lock, full ancestry readback, file and parent-directory sync, exact expected prior tip, and proof-gated P-256 receipt verification before any append.</p><pre>
+ROOT 0 CANONICAL RECEIPTS
+          |
+      SHA-256 + P-256
+          |
+    RETAINED PRIOR TIP
+          |
+   LOCK (create_new)
+          |
+   +------+------+
+   |             |
+ UNIQUE NONCE  MONOTONE EPOCH
+   +------+------+
+          |
+   BINARY CHAIN APPEND
+          |
+  FILE SYNC + DIRECTORY SYNC
+          |
+      FULL READBACK
+          |
+ DOCUMENTARY CONSISTENCY
+ INDEPENDENT CUSTODY: HOLD
+ PHYSICAL ACT: DENIED
+</pre><p>Fourteen synthetic adversarial Rust tests exercise cross-session nonce replay, stale caller tips, retained-floor rollback, signed-digest tampering, signature forgery, torn tails, journal corruption, competing writers and non-repair of malformed history. The Lean state transition is abstract and does not establish filesystem crash atomicity or externally administered custody.</p><p class="note"><strong>Qualification boundary:</strong> A local journal plus caller-held SHA-256 tip can be rolled back together by an adversary controlling both. Separate protected retention, process-level interruption testing and multi-store atomicity are unqualified; no physical act or recovery is authorized.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/OneUseHighwater.lean">Lean proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/one_use_highwater.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/one_use_highwater.rs">Rust adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
