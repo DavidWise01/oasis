@@ -207,4 +207,24 @@ ROOT 0 CANONICAL RECEIPTS
          DOCUMENTARY RECONCILIATION
          INDEPENDENT CUSTODY: HOLD
          RECOVERY: DENIED
-</pre><p>The Rust implementation verifies both P-256 signatures over a domain-separated canonical succession message. It checks the existing dual-witness checkpoint before accepting documentary consistency and rejects rewritten ancestry, missing signatures, key substitution, overlapping domains and replays. Fifteen new adversarial tests are committed.</p><p class="note"><strong>Trust boundary:</strong> Independently administered custody is not established by separate key IDs, SHA-256 digests, or a Boolean external attestation. This module does not durably consume successor challenges or prove crash-safe, atomic cross-domain finality.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/WitnessSuccession.lean">Lean witness succession proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/witness_succession.rs">Rust succession verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/witness_succession.rs">Adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>The Rust implementation verifies both P-256 signatures over a domain-separated canonical succession message. It checks the existing dual-witness checkpoint before accepting documentary consistency and rejects rewritten ancestry, missing signatures, key substitution, overlapping domains and replays. Fifteen new adversarial tests are committed.</p><p class="note"><strong>Trust boundary:</strong> Independently administered custody is not established by separate key IDs, SHA-256 digests, or a Boolean external attestation. This module does not durably consume successor challenges or prove crash-safe, atomic cross-domain finality.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/WitnessSuccession.lean">Lean witness succession proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/witness_succession.rs">Rust succession verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/witness_succession.rs">Adversarial tests</a></p></section><section id="successor-consumption"><h2>Root 0 — Durable Signed Successor Consumption &amp; Cross-Session Replay</h2><p>The Lean model proves that a consumed successor challenge is retained and cannot be admitted again, that epochs advance strictly, and that original retained ordinal, highwater and tip survive successive admissions. Its thirteen proofs are logical conditions of the state transition, not a proof of filesystem atomicity or independent historical custody.</p><pre>
+    ORIGINAL JOURNAL + FROZEN CHECKPOINT
+                    |
+        TWO P-256 WITNESS READBACKS
+                    |
+        DUAL-SIGNED SUCCESSION
+                    |
+              RETAINED TIP
+                    |
+           EXCLUSIVE WRITER LOCK
+                    |
+          UNIQUE CHALLENGE + EPOCH
+                    |
+            SHA-256 CHAIN APPEND
+                    |
+            FSYNC + READBACK
+                    |
+       DOCUMENTARY CONSISTENCY ONLY
+       INDEPENDENT CUSTODY: HOLD
+       PHYSICAL ACT: DENIED
+</pre><p>The Rust implementation provides a bounded binary journal of domain-separated receipts with monotonic epochs, one-use successor identities and challenge nonces, inherited source commitments, SHA-256 ancestry, exclusive local writer lock and file/directory synchronization. It refuses torn tails, corrupt ancestry, stale retained tips and competing writers without repairing the original records.</p><p class="note"><strong>Qualification boundary:</strong> A local write lock and caller-retained tip do not prove truly independent custody or crash-atomic multi-domain persistence. Any one-store rollback together with its supplied checkpoint remains outside the qualified boundary, so automated recovery remains denied.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/SuccessorConsumption.lean">Lean successor-consumption proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/successor_consumption.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/successor_consumption.rs">12 adversarial tests</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-crypto.yml">Rust workflow</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
