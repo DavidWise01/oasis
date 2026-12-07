@@ -66,12 +66,12 @@ theorem history_append
       exact ih (transfer s m.source m.target m.amount)
 
 /-- The total is conserved after any prefix, regardless of its suffix. -/
-theorem every_prefix_balanced (prefix suffix : List Move) :
-    total (runHistory initial prefix) = 0 ∧
-    total (runHistory initial (prefix ++ suffix)) = 0 := by
+theorem every_prefix_balanced (earlier later : List Move) :
+    total (runHistory initial earlier) = 0 ∧
+    total (runHistory initial (earlier ++ later)) = 0 := by
   constructor
-  · exact initial_history_balanced prefix
-  · exact initial_history_balanced (prefix ++ suffix)
+  · exact initial_history_balanced earlier
+  · exact initial_history_balanced (earlier ++ later)
 
 /-- Two independently defined histories have equal totals if they start in
     the same distribution. Their final distributions need not be equal. -/
