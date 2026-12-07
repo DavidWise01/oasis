@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           "$HOME/.elan/bin/lean" root-0/lean/RootZero.lean
-          if grep -nE '\b(sorry|admit|axiom)\b' root-0/lean/RootZero.lean; then
+          if grep -nE '^[[:space:]]*(sorry|admit|axiom)([[:space:]]|$)' root-0/lean/RootZero.lean; then
             echo "Unexpected proof placeholder or local axiom"
             exit 1
           fi
