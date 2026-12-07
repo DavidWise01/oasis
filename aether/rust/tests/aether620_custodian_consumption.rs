@@ -103,7 +103,7 @@ fn deny620(v:&c620::Verdict,needle:&str){
 #[test]fn divergent_checkpoint_620(){
     let f=fixture619();fs::write(f.cb(),b"substituted").unwrap();
     deny620(&attempt620(&f,"consume-620",c620::GENESIS,0,0,0,0,0),
-        "READBACK_616_FAILED");
+        "READBACK_619_FAILED");
 }
 #[test]fn forged_enrollment_signature_620(){
     let mut f=fixture619();f.signed619.signature_hex="00".repeat(64);
@@ -111,16 +111,16 @@ fn deny620(v:&c620::Verdict,needle:&str){
     deny620(&attempt620(&f,"consume-620",c620::GENESIS,0,0,0,0,0),
         "ENROLLMENT_SIGNATURE_INVALID");
 }
-#[test]fn substituted_successor_key_620(){
-    let mut f=fixture619();f.signed619.record.successor_key_sha256="a".repeat(64);
+#[test]fn substituted_custodian_key_620(){
+    let mut f=fixture619();f.signed619.record.custodian_key_sha256="a".repeat(64);
     f.resign();
     deny620(&attempt620(&f,"consume-620",c620::GENESIS,0,0,0,0,0),
-        "SUCCESSOR_KEY_SUBSTITUTION_OR_COLLISION");
+        "CUSTODIAN_KEY_SUBSTITUTION_OR_COLLISION");
 }
-#[test]fn missing_original_614_journal_620(){
+#[test]fn missing_original_617_journal_620(){
     let f=fixture619();fs::remove_file(f.root().join("617.jsonl")).unwrap();
     deny620(&attempt620(&f,"consume-620",c620::GENESIS,0,0,0,0,0),
-        "READBACK_616_FAILED");
+        "READBACK_619_FAILED");
 }
 #[test]fn roundtrip_and_immutable_hold_620(){
     let f=fixture619();let v=attempt620(&f,"consume-620",c620::GENESIS,0,0,0,0,0);
