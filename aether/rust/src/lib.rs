@@ -455,3 +455,6 @@ pub mod frozen_successor_readback_610;
 
 /// AETHER-611: durable one-use successor enrollment consumption; custody HOLD.
 pub mod successor_consumption_611;
+
+/// AETHER-612: signed successor consumption historical highwater; custody HOLD.
+pub mod successor_highwater_612;
