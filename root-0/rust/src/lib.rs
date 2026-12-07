@@ -306,3 +306,6 @@ pub mod successor_consumption;
 
 /// Signed successor highwater with read-only cross-run checkpoint matching; HOLD.
 pub mod signed_successor_highwater;
+
+/// Protected historical-prefix and one-use witness challenge journal; custody HOLD.
+pub mod protected_prefix;
