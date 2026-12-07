@@ -58,13 +58,15 @@ theorem changed_bytes_rejected (b : ByteBoundary)
 theorem failed_signature_rejected (b : ByteBoundary)
     (h : b.signatureVerified = false) : ¬ b.accept := by
   intro admitted
-  rw [h] at admitted
-  exact Bool.false_ne_true admitted.2.2.1
+  have hv := admitted.2.2.1
+  rw [h] at hv
+  cases hv
 
 theorem reused_challenge_rejected (b : ByteBoundary)
     (h : b.challengeUnused = false) : ¬ b.accept := by
   intro admitted
-  rw [h] at admitted
-  exact Bool.false_ne_true admitted.2.2.2.2.1
+  have hv := admitted.2.2.2.2.1
+  rw [h] at hv
+  cases hv
 
 end RootZero
