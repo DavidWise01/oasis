@@ -315,3 +315,6 @@ pub mod witness_highwater_succession;
 
 /// Persistent signed witness enrollment with retained highwater; custody HOLD.
 pub mod durable_witness_enrollment;
+
+/// Signed retained enrollment highwater; read-only documentary verification.
+pub mod retained_enrollment_highwater;
