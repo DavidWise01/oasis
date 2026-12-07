@@ -446,3 +446,6 @@ pub mod frozen_consumption_readback_607;
 
 /// AETHER-608: persistent one-use custodian enrollment consumption; custody HOLD.
 pub mod custodian_consumption_608;
+
+/// AETHER-609: signed AETHER-608 consumption historical highwater; independent custody HOLD.
+pub mod custodian_highwater_609;
