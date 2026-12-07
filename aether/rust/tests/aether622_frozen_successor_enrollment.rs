@@ -6,11 +6,11 @@ struct Fixture622{
     base:Fixture619,
     signed621:h621::SignedHighwater,
     policy621:h621::Policy,
-    signed616:f622::SignedEnrollment,
-    policy616:f622::Policy,
+    signed622:f622::SignedEnrollment,
+    policy622:f622::Policy,
 }
 impl Fixture622{
-    fn root(&self)->&std::path::Path{&self.base.base.base.base.dir}
+    fn root(&self)->&std::path::Path{self.base.root()}
     fn ca(&self)->std::path::PathBuf{self.root().join("622-checkpoint-a")}
     fn cb(&self)->std::path::PathBuf{self.root().join("622-checkpoint-b")}
     fn ea(&self)->std::path::PathBuf{self.root().join("622-enrollment-a")}
@@ -20,18 +20,18 @@ impl Fixture622{
         fs::write(self.ca(),&b).unwrap();fs::write(self.cb(),&b).unwrap();
     }
     fn write_enrollment(&self){
-        let b=serde_json::to_vec(&self.signed616).unwrap();
+        let b=serde_json::to_vec(&self.signed622).unwrap();
         fs::write(self.ea(),&b).unwrap();fs::write(self.eb(),&b).unwrap();
     }
     fn resign(&mut self){
-        self.signed616.signature_hex=sign(121,&self.signed616.record);
-        self.policy616.pinned_enrollment_sha256=f622::enrollment_hash(&self.signed616.record).unwrap();
+        self.signed622.signature_hex=sign(121,&self.signed622.record);
+        self.policy622.pinned_enrollment_sha256=f622::enrollment_hash(&self.signed622.record).unwrap();
         self.write_enrollment();
     }
     fn assess(&self)->f622::Verdict{
         f622::assess(&self.root().join("620.jsonl"),
             &self.ca(),&self.cb(),&self.ea(),&self.eb(),
-            &self.policy621,&self.policy616)
+            &self.policy621,&self.policy622)
     }
 }
 fn fixture622()->Fixture622{
@@ -58,8 +58,8 @@ fn fixture622()->Fixture622{
         witnessed_sequence:signed621.record.witnessed_sequence,
         epoch:1,challenge_nonce:"enrollment-622".into(),
     };
-    let signed616=f622::SignedEnrollment{record:record.clone(),signature_hex:sign(121,&record)};
-    let policy616=f622::Policy{
+    let signed622=f622::SignedEnrollment{record:record.clone(),signature_hex:sign(121,&record)};
+    let policy622=f622::Policy{
         authority_key:authority,pinned_authority_key_sha256:authority_sha,
         successor_key:successor,pinned_successor_key_sha256:successor_sha,
         pinned_enrollment_sha256:f622::enrollment_hash(&record).unwrap(),
@@ -74,7 +74,7 @@ fn fixture622()->Fixture622{
         retained_minimum_original_source_sequence:1,
         retained_minimum_witnessed_sequence:1,
     };
-    let f=Fixture622{base,signed621,policy621,signed616,policy616};
+    let f=Fixture622{base,signed621,policy621,signed622,policy622};
     f.write_checkpoint();f.write_enrollment();f
 }
 fn reject622(f:&Fixture622,reason:&str){
@@ -116,57 +116,57 @@ fn reject622(f:&Fixture622,reason:&str){
     reject622(&f,"ENROLLMENT_ACQUISITIONS_MISSING_OR_DIVERGENT");
 }
 #[test]fn forged_successor_signature_622(){
-    let mut f=fixture622();f.signed616.signature_hex="00".repeat(64);
+    let mut f=fixture622();f.signed622.signature_hex="00".repeat(64);
     f.write_enrollment();reject622(&f,"ENROLLMENT_SIGNATURE_INVALID");
 }
 #[test]fn replaced_authority_key_pin_622(){
-    let mut f=fixture622();f.policy616.pinned_authority_key_sha256="a".repeat(64);
+    let mut f=fixture622();f.policy622.pinned_authority_key_sha256="a".repeat(64);
     reject622(&f,"ENROLLMENT_AUTHORITY_KEY_PIN_OR_COLLISION");
 }
 #[test]fn substituted_successor_key_622(){
-    let mut f=fixture622();f.signed616.record.successor_key_sha256="a".repeat(64);
+    let mut f=fixture622();f.signed622.record.successor_key_sha256="a".repeat(64);
     f.resign();reject622(&f,"SUCCESSOR_KEY_SUBSTITUTION_OR_COLLISION");
 }
 #[test]fn duplicate_retainer_identity_622(){
-    let mut f=fixture622();f.signed616.record.successor_id="retainer-621".into();
-    f.policy616.expected_successor_id="retainer-621".into();
+    let mut f=fixture622();f.signed622.record.successor_id="retainer-621".into();
+    f.policy622.expected_successor_id="retainer-621".into();
     f.resign();reject622(&f,"SUCCESSOR_IDENTITY_OR_CONTROL_COLLISION");
 }
 #[test]fn duplicate_control_root_622(){
-    let mut f=fixture622();f.signed616.record.successor_control_root="retainer-root-621".into();
-    f.policy616.expected_control_root="retainer-root-621".into();
+    let mut f=fixture622();f.signed622.record.successor_control_root="retainer-root-621".into();
+    f.policy622.expected_control_root="retainer-root-621".into();
     f.resign();reject622(&f,"SUCCESSOR_IDENTITY_OR_CONTROL_COLLISION");
 }
 #[test]fn replaced_predecessor_highwater_622(){
-    let mut f=fixture622();f.signed616.record.predecessor_highwater_sha256="a".repeat(64);
+    let mut f=fixture622();f.signed622.record.predecessor_highwater_sha256="a".repeat(64);
     f.resign();reject622(&f,"ENROLLMENT_PREDECESSOR_ANCESTRY_MISMATCH");
 }
 #[test]fn replaced_predecessor_enrollment_622(){
-    let mut f=fixture622();f.signed616.record.predecessor_enrollment_sha256="a".repeat(64);
+    let mut f=fixture622();f.signed622.record.predecessor_enrollment_sha256="a".repeat(64);
     f.resign();reject622(&f,"ENROLLMENT_PREDECESSOR_ANCESTRY_MISMATCH");
 }
 #[test]fn repeated_enrollment_challenge_622(){
-    let mut f=fixture622();f.policy616.consumed_challenge_nonces.push("enrollment-622".into());
+    let mut f=fixture622();f.policy622.consumed_challenge_nonces.push("enrollment-622".into());
     reject622(&f,"ENROLLMENT_CHALLENGE_REPLAY_OR_EPOCH_MISMATCH");
 }
 #[test]fn checkpoint_challenge_collision_622(){
-    let mut f=fixture622();f.signed616.record.challenge_nonce="checkpoint-621".into();
-    f.policy616.expected_challenge_nonce="checkpoint-621".into();
+    let mut f=fixture622();f.signed622.record.challenge_nonce="checkpoint-621".into();
+    f.policy622.expected_challenge_nonce="checkpoint-621".into();
     f.resign();reject622(&f,"ENROLLMENT_CHALLENGE_REPLAY_OR_EPOCH_MISMATCH");
 }
 #[test]fn historical_receipt_substitution_622(){
-    let mut f=fixture622();f.signed616.record.historical_receipt_sha256="a".repeat(64);
+    let mut f=fixture622();f.signed622.record.historical_receipt_sha256="a".repeat(64);
     f.resign();reject622(&f,"ENROLLMENT_HISTORICAL_SUCCESSION_MISMATCH");
 }
 #[test]fn predecessor_custodian_substitution_622(){
-    let mut f=fixture622();f.signed616.record.predecessor_custodian_id="other".into();
+    let mut f=fixture622();f.signed622.record.predecessor_custodian_id="other".into();
     f.resign();reject622(&f,"ENROLLMENT_HISTORICAL_SUCCESSION_MISMATCH");
 }
 #[test]fn below_retained_ordinal_622(){
-    let mut f=fixture622();f.policy616.retained_minimum_ordinal=2;
+    let mut f=fixture622();f.policy622.retained_minimum_ordinal=2;
     reject622(&f,"CHECKPOINT_ROLLBACK_BELOW_RETAINED_FLOOR");
 }
-#[test]fn original_614_journal_corruption_622(){
+#[test]fn original_620_journal_corruption_622(){
     let f=fixture622();let p=f.root().join("620.jsonl");
     let altered=fs::read_to_string(&p).unwrap().replace("consume-620","tampered");
     fs::write(p,altered).unwrap();
