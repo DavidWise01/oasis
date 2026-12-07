@@ -20,8 +20,8 @@ pub struct Highwater{
     pub checkpoint_bytes_sha256:String,
     pub predecessor_highwater_sha256:String,
     pub predecessor_enrollment_sha256:String,
-    pub predecessor_custodian_id:String,
-    pub predecessor_custodian_key_sha256:String,
+    pub predecessor_successor_id:String,
+    pub predecessor_successor_key_sha256:String,
     pub historical_receipt_sha256:String,
     pub source_ordinal:u64,
     pub source_sequence:u64,
@@ -90,14 +90,14 @@ pub fn assess(journal:&Path,signed:&SignedHighwater,policy:&Policy)->Verdict{
     if h.ordinal==0||h.source_ordinal==0||h.source_sequence==0||
        h.original_source_sequence==0||h.witnessed_sequence==0||
        h.custodian_epoch==0||h.custodian_id.is_empty()||
-       h.predecessor_custodian_id.is_empty()||h.consumption_challenge.is_empty()||
+       h.predecessor_successor_id.is_empty()||h.consumption_challenge.is_empty()||
        !valid_sha(&h.receipt_sha256)||
        !valid_sha(&h.enrollment_record_sha256)||
        !valid_sha(&h.signed_enrollment_bytes_sha256)||
        !valid_sha(&h.checkpoint_bytes_sha256)||
        !valid_sha(&h.predecessor_highwater_sha256)||
        !valid_sha(&h.predecessor_enrollment_sha256)||
-       !valid_sha(&h.predecessor_custodian_key_sha256)||
+       !valid_sha(&h.predecessor_successor_key_sha256)||
        !valid_sha(&h.historical_receipt_sha256)||
        !valid_sha(&h.custodian_key_sha256){
         reasons.push("HIGHWATER_RECORD_INVALID".into());
@@ -170,8 +170,8 @@ pub fn assess(journal:&Path,signed:&SignedHighwater,policy:&Policy)->Verdict{
                r.checkpoint_bytes_sha256!=h.checkpoint_bytes_sha256||
                r.predecessor_highwater_sha256!=h.predecessor_highwater_sha256||
                r.predecessor_enrollment_sha256!=h.predecessor_enrollment_sha256||
-               r.predecessor_custodian_id!=h.predecessor_custodian_id||
-               r.predecessor_custodian_key_sha256!=h.predecessor_custodian_key_sha256||
+               r.predecessor_successor_id!=h.predecessor_successor_id||
+               r.predecessor_successor_key_sha256!=h.predecessor_successor_key_sha256||
                r.historical_receipt_sha256!=h.historical_receipt_sha256||
                r.source_ordinal!=h.source_ordinal||
                r.source_sequence!=h.source_sequence||
