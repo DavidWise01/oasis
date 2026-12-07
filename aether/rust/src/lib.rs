@@ -449,3 +449,6 @@ pub mod custodian_consumption_608;
 
 /// AETHER-609: signed AETHER-608 consumption historical highwater; independent custody HOLD.
 pub mod custodian_highwater_609;
+
+/// AETHER-610: paired signed highwater acquisition and successor enrollment; custody HOLD.
+pub mod frozen_successor_readback_610;
