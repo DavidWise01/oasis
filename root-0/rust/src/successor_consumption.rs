@@ -160,13 +160,13 @@ pub fn consume(
     if current.highwater_epoch<retained_epoch_floor&&current.ordinal>0{
         return deny("SUCCESSOR_BELOW_RETAINED_EPOCH");
     }
-    if signed.successor_epoch<retained_epoch_floor||
-       signed.successor_epoch<=current.highwater_epoch{
-        return deny("SUCCESSOR_EPOCH_ROLLBACK");
-    }
     if current.consumed.contains(&signed.challenge)||
        current.enrolled_successors.contains(&signed.successor_id){
         return deny("SUCCESSOR_ONE_USE_REPLAY");
+    }
+    if signed.successor_epoch<retained_epoch_floor||
+       signed.successor_epoch<=current.highwater_epoch{
+        return deny("SUCCESSOR_EPOCH_ROLLBACK");
     }
     if current.ordinal as usize>=MAX_ENTRIES{return deny("SUCCESSOR_JOURNAL_CAPACITY");}
     let original=(signed.original_checkpoint_sha256,signed.original_ordinal,
