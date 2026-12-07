@@ -26,3 +26,6 @@ jobs:
         run: cargo clippy --manifest-path root-0/rust/Cargo.toml --all-targets -- -D warnings
       - name: Run Root 0 cryptographic adversarial tests
         run: cargo test --manifest-path root-0/rust/Cargo.toml --all-targets --verbose
+
+      - name: Explicit one-use highwater adversarial qualification
+        run: cargo test --manifest-path root-0/rust/Cargo.toml --test one_use_highwater -- --test-threads=1
