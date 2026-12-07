@@ -44,4 +44,17 @@ total(initial) = 0</pre><p>The transfer theorem proves conservation <em>because 
                    |
        EXACT INITIAL STATE RECOVERED
 
-runHistory (runHistory s H) (inverseHistory H) = s</pre><p>The mathematical guarantee depends on the explicitly reversible integer-transfer definition. It is not a claim about time-reversal symmetry, physically reversible thermodynamics, or experimentally observed vacuum mechanics.</p><div class="pill">8 NEW LEAN THEOREMS VERIFIED</div><div class="pill">EXACT STATE ROLLBACK</div><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/Reversibility.lean">Reversibility.lean — rollback proofs</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Verification workflow</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+runHistory (runHistory s H) (inverseHistory H) = s</pre><p>The mathematical guarantee depends on the explicitly reversible integer-transfer definition. It is not a claim about time-reversal symmetry, physically reversible thermodynamics, or experimentally observed vacuum mechanics.</p><div class="pill">8 NEW LEAN THEOREMS VERIFIED</div><div class="pill">EXACT STATE ROLLBACK</div><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/Reversibility.lean">Reversibility.lean — rollback proofs</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Verification workflow</a></p></section><section id="order-replay"><h2>Root 0 — Ordered custody and deterministic replay</h2><p>Root 0's integer-valued transfers commute at the terminal state, even if they share a body. However, their intermediate observations may differ. To avoid confusing equal final states with identical histories, the Lean proof defines ordered snapshots and a deterministic observation trace.</p><pre> CASIMIR (-1)     PLANCK (0)     KELVIN (+1)
+       |                |                 |
+       +--- Move CP --->+                 |
+                        +--- Move PK ---->+
+              or
+                        +--- Move PK ---->+
+       +--- Move CP --->+
+
+ TERMINAL STATE: identical
+ INTERMEDIATE TRACE: can differ
+
+ observeHistory = [state_0, state_1, ..., state_n]
+ trace length = number of moves + 1
+ checkpoint + original suffix = deterministic replay</pre><p>Lean formalizes additive transfer commutativity, adjacent-move order independence for the final state, the one-snapshot-per-move invariant, and a counterexample where reversed move order changes the intermediate observation trace. Preserving exact ordered moves matters for replay; a final-state digest alone does not preserve which intermediate states occurred.</p><div class="pill">9 NEW ORDER / REPLAY THEOREMS</div><div class="pill">CI QUALIFICATION IN WORKFLOW</div><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/OrderReplay.lean">OrderReplay.lean — formal proof source</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean CI verification</a></p><p class="note">These are mathematical properties of the defined three-body integer transfer system, not validated physical principles or independent journal custody.</p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
