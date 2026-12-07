@@ -186,4 +186,25 @@ ROOT 0 CANONICAL RECEIPTS
       |
   INDEPENDENT CUSTODY: HOLD
   AUTOMATIC RECOVERY: DENIED
-</pre><p>A concrete Rust verifier binds each P-256 witness signature to a domain-separated message covering witness and control-domain IDs, challenge, checkpoint hash, ordinal, highwater and tip. It verifies the original journal again, rejects conflicting even-valid witness checkpoints, and preserves HOLD and DENIED regardless of documentary consistency. Thirteen adversarial tests cover forged signatures, missing control attestations, colliding challenges, competing tips, rollback and substituted original sources.</p><p class="note"><strong>Trust boundary:</strong> distinct signing keys and domain labels do not establish independent administration. The bool-valued attestation is externally supplied and is not itself an independently validated external custodian. No operational release or historical repair is authorized.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/WitnessDomains.lean">Lean witness proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/witness_domains.rs">Rust witness verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/witness_domains.rs">13 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>A concrete Rust verifier binds each P-256 witness signature to a domain-separated message covering witness and control-domain IDs, challenge, checkpoint hash, ordinal, highwater and tip. It verifies the original journal again, rejects conflicting even-valid witness checkpoints, and preserves HOLD and DENIED regardless of documentary consistency. Thirteen adversarial tests cover forged signatures, missing control attestations, colliding challenges, competing tips, rollback and substituted original sources.</p><p class="note"><strong>Trust boundary:</strong> distinct signing keys and domain labels do not establish independent administration. The bool-valued attestation is externally supplied and is not itself an independently validated external custodian. No operational release or historical repair is authorized.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/WitnessDomains.lean">Lean witness proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/witness_domains.rs">Rust witness verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/witness_domains.rs">13 adversarial tests</a></p></section><section id="witness-succession"><h2>Root 0 — Multi-Epoch Signed Witness Succession</h2><p>A successor witness must advance its epoch, inherit the original retained ordinal, highwater and tip, bind the exact signed predecessor witness commitment, use a distinct key and control domain, and carry valid signatures from both predecessor and successor. Lean proves 15 conditional invariants including two successive epochs inheriting an identical original history.</p><pre>
+ ORIGINAL ROOT 0 RETAINED CHECKPOINT
+                    |
+       WITNESS A + WITNESS B
+                    |
+       P-256 PREDECESSOR RECEIPT
+                    |
+     Exact predecessor SHA-256
+                    |
+       +------------+------------+
+       |                         |
+  OLD CUSTODIAN SIGN      NEW CUSTODIAN SIGN
+       +------------+------------+
+                    |
+          STRICTLY LATER EPOCH
+                    |
+     SAME ORIGINAL ORDINAL / HIGHWATER / TIP
+                    |
+         DOCUMENTARY RECONCILIATION
+         INDEPENDENT CUSTODY: HOLD
+         RECOVERY: DENIED
+</pre><p>The Rust implementation verifies both P-256 signatures over a domain-separated canonical succession message. It checks the existing dual-witness checkpoint before accepting documentary consistency and rejects rewritten ancestry, missing signatures, key substitution, overlapping domains and replays. Fifteen new adversarial tests are committed.</p><p class="note"><strong>Trust boundary:</strong> Independently administered custody is not established by separate key IDs, SHA-256 digests, or a Boolean external attestation. This module does not durably consume successor challenges or prove crash-safe, atomic cross-domain finality.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/WitnessSuccession.lean">Lean witness succession proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/witness_succession.rs">Rust succession verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/witness_succession.rs">Adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
