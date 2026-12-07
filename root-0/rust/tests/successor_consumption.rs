@@ -38,7 +38,7 @@ fn deny_journal(v:journal::Verdict,reason:&str){
     let c=succession_case();let path=new_journal(&c);
     assert!(consume_case(&c,&path,0,journal::GENESIS,2).documentary_consistent);
     let prior=journal::inspect(&path).unwrap();
-    deny_journal(consume_case(&c,&path,prior.ordinal,prior.tip,2),"SUCCESSOR_EPOCH_ROLLBACK");
+    deny_journal(consume_case(&c,&path,prior.ordinal,prior.tip,2),"SUCCESSOR_ONE_USE_REPLAY");
     fs::remove_file(path).unwrap();
 }
 #[test]fn retained_prior_tip_mismatch_denied(){
