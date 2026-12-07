@@ -1,0 +1,36 @@
+name: Root 0 Lean proof verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - "root-0/lean/**"
+      - ".github/workflows/root-zero-lean.yml"
+  pull_request:
+    paths:
+      - "root-0/lean/**"
+      - ".github/workflows/root-zero-lean.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lean-proof:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Lean 4 stable through elan
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain leanprover/lean4:stable
+          "$HOME/.elan/bin/lean" --version
+      - name: Kernel-check Root 0 proofs
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$HOME/.elan/bin/lean" root-0/lean/RootZero.lean
+          if grep -nE '\b(sorry|admit|axiom)\b' root-0/lean/RootZero.lean; then
+            echo "Unexpected proof placeholder or local axiom"
+            exit 1
+          fi
