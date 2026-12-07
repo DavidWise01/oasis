@@ -440,3 +440,6 @@ pub mod enrollment_consumption_605;
 
 /// AETHER-606: signed enrollment-consumption prefix highwater; independent custody HOLD.
 pub mod enrollment_highwater_606;
+
+/// AETHER-607: paired signed-highwater acquisition and signed custodian enrollment; HOLD.
+pub mod frozen_consumption_readback_607;
