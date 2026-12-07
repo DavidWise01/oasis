@@ -26,13 +26,13 @@ structure ExternalPin where
   pinAuthenticated : Bool
   deriving Repr
 
-def RecoveryAdmissible (local : RecoveryView) (external : ExternalPin) : Prop :=
+def RecoveryAdmissible (view : RecoveryView) (external : ExternalPin) : Prop :=
   external.pinAuthenticated = true ∧
-  local.sourceComplete = true ∧
-  local.sourceUnchanged = true ∧
-  local.localOrdinal = external.retainedOrdinal ∧
-  local.localHighwater = external.retainedHighwater ∧
-  local.localTip = external.retainedTip
+  view.sourceComplete = true ∧
+  view.sourceUnchanged = true ∧
+  view.localOrdinal = external.retainedOrdinal ∧
+  view.localHighwater = external.retainedHighwater ∧
+  view.localTip = external.retainedTip
 
 theorem admitted_external_pin_authenticated
     (l : RecoveryView) (p : ExternalPin)
