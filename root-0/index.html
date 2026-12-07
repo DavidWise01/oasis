@@ -314,4 +314,23 @@ ROOT 0 CANONICAL RECEIPTS
         DOCUMENTARY CONSISTENCY
         INDEPENDENT CUSTODY: HOLD
         AUTO RECOVERY: DENIED
-</pre><p>Rust implements a bounded versioned binary ledger of one-use challenges, unique successor IDs and strictly advancing highwater epochs, checked against the original signed witness pair and frozen prefix. Eleven regression cases target tampered signatures, historical-prefix changes, torn journal tails, corrupted SHA-256 chains, competing writers, stale retained tips, reused successor challenges and source corruption.</p><p class="note"><strong>Scope:</strong> The append is locally synchronized, but cross-machine crash atomicity, independently retained key and highwater authority, and adversarial replacement of both ledger and caller pin remain unqualified. No operational authorization or recovery is permitted.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/DurableWitnessEnrollment.lean">Lean proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/durable_witness_enrollment.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/durable_witness_enrollment.rs">11 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>Rust implements a bounded versioned binary ledger of one-use challenges, unique successor IDs and strictly advancing highwater epochs, checked against the original signed witness pair and frozen prefix. Eleven regression cases target tampered signatures, historical-prefix changes, torn journal tails, corrupted SHA-256 chains, competing writers, stale retained tips, reused successor challenges and source corruption.</p><p class="note"><strong>Scope:</strong> The append is locally synchronized, but cross-machine crash atomicity, independently retained key and highwater authority, and adversarial replacement of both ledger and caller pin remain unqualified. No operational authorization or recovery is permitted.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/DurableWitnessEnrollment.lean">Lean proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/durable_witness_enrollment.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/durable_witness_enrollment.rs">11 adversarial tests</a></p></section><section id="retained-enrollment-highwater"><h2>Root 0 — Signed Retained Enrollment Highwater</h2><p>A new twelve-theorem Lean boundary requires an externally retained signed highwater, exact journal tip and epoch, and an immutable original historical prefix. Its proofs reject changed tips, stale epochs, false signature predicates and missing retention evidence under explicit externally supplied assumptions.</p><pre>ROOT 0 SIGNED ENROLLMENT JOURNAL
+                   |
+          COMPLETE SHA-256 BYTES
+                   |
+         P-256 SIGNED CHECKPOINT
+                   |
+    +--------------+--------------+
+    |                             |
+ RETAINED RAW PIN          HISTORICAL PREFIX
+    |                             |
+    +--------------+--------------+
+                   |
+        ORDINAL / EPOCH / TIP
+                   |
+           CROSS-RUN READBACK
+                   |
+           DOCUMENTARY REVIEW
+           INDEPENDENT CUSTODY: HOLD
+           RECOVERY: DENIED
+</pre><p>The Rust implementation verifies a domain-separated P-256 signature over the exact signed highwater fields, checks an independently supplied raw SHA-256 pin, and rereads the complete successor journal. Twelve synthetic adversarial tests cover forged signatures, stale retained epoch or ordinal, competing signed tips, substituted historical prefixes, missing or torn records, and changed journal digest.</p><p class="note"><strong>Limits:</strong> The trusted checkpoint pin and enrollment key are caller supplied. Read-only local comparisons do not establish independent custody, rollback-protected remote retention, or atomic cross-domain publication. Documentary consistency never authorizes recovery or physical acts.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/RetainedEnrollmentHighwater.lean">Lean proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/retained_enrollment_highwater.rs">Rust verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/retained_enrollment_highwater.rs">12 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
