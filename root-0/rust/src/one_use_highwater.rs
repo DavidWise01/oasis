@@ -124,6 +124,7 @@ impl Drop for WriterLock {
 fn lock_path(journal: &Path) -> PathBuf {
     journal.with_extension("root0.lock")
 }
+#[allow(clippy::too_many_arguments)]
 pub fn consume(
     journal: &Path,
     records: &[Receipt],
