@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#061509"><meta name="description" content="AETHER-620 persistent custodian enrollment consumption; documentary-only HOLD."><title>OaSIs · AETHER-620</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 24%,#175a2c,#0b2514 51%,#050f09);color:#e8ffed;font:16px/1.65 system-ui,sans-serif}main{width:min(950px,calc(100% - 36px));margin:7vh auto}.tag{font:700 12px monospace;letter-spacing:.19em;color:#b4ffbd}h1{font-size:clamp(44px,9vw,94px);line-height:1;margin:13px 0}h2{font-size:clamp(20px,3vw,30px)}p{max-width:77ch}.stats{display:flex;flex-wrap:wrap;gap:9px;margin:24px 0}.stats span{font:700 12px monospace;border:1px solid #468d57;border-radius:9px;padding:8px 12px;color:#b4ffc0}pre{padding:24px;border:1px solid #3f8650;border-radius:16px;background:#06170bdd;color:#baffc5;line-height:1.7;overflow-x:auto}a{color:#b3ffbb}.note,footer{font-size:13px;color:#a7c4ae}footer{margin:40px 0}</style></head><body><main><div class="tag">OaSIs / AETHER / ONE-USE CUSTODIAN CONSUMPTION</div><h1>AETHER-620</h1><h2>Persistent signed custodian-enrollment consumption</h2><p>Consume AETHER-619's signed custodian enrollment once, under a retained journal tip, four monotonic historical floors, a local writer lock, and SHA-256-linked receipt readback of original AETHER-617 history.</p><div class="stats"><span>20 ADVERSARIAL TESTS COMMITTED</span><span>RUNTIME CI UNVERIFIED</span><span>INDEPENDENT CUSTODY HOLD</span><span>PHYSICAL ACT DENIED</span></div><pre>
+      AETHER-619 SIGNED CUSTODIAN
+                    |
+          Dual exact acquisition
+                    |
+             One-use challenge
+                    |
+       +------------+------------+
+       |                         |
+    Retained tip          Historical floors
+       +------------+------------+
+                    |
+              Writer lock
+                    |
+           SHA-256 receipt append
+                    |
+            fsync + readback
+                    |
+          DOCUMENTARY CONSISTENCY
+          INDEPENDENT CUSTODY: HOLD
+          PHYSICAL ACT: DENIED
+</pre><p>Rejects repeated custodian enrollment and identity epochs, stale historical heads, malformed or truncated receipts, corrupted SHA-256 ancestry, substituted signing keys, challenge replay and conflict with original AETHER-617 records.</p><p class="note">This page documents committed source; it does not execute or certify Rust qualification. Local locks and caller-retained tips do not prove independent custody, reliable external chronology or atomic cross-store finality. This turn's surprise JPG is supplied separately.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/src/custodian_consumption_620.rs">Rust implementation</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/tests/aether620_custodian_consumption.rs">Adversarial tests</a> · <a href="../619/">AETHER-619</a> · <a href="../../">OaSIs home</a></p><footer>Three witnesses conserve succession.<br>Six boundaries reconcile historical ancestry.<br>Nine commitments maintain HOLD.<p>Hegemonic. Diodic. Temporal.</p></footer></main></body></html>
