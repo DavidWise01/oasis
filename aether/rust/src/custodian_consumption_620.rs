@@ -7,7 +7,7 @@ use crate::{
 };
 use serde::{Deserialize,Serialize};
 use std::{collections::HashSet,fs::{self,OpenOptions},io::Write,path::{Path,PathBuf}};
-pub const SCHEMA:&str="AETHER-620/custodian-custodian-consumption-v1";
+pub const SCHEMA:&str="AETHER-620/persistent-custodian-consumption-v1";
 pub const GENESIS:&str="AETHER-620/GENESIS";
 pub const MAX_JOURNAL_BYTES:u64=1_048_576;
 
