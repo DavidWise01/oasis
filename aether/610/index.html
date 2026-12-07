@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#061309"><title>OaSIs · AETHER-610</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 23%,#18542c 0,#0b2212 53%,#050e07 100%);color:#e3ffeb;font:16px/1.65 system-ui,sans-serif}main{width:min(950px,calc(100% - 34px));margin:7vh auto}.tag{font:700 12px monospace;letter-spacing:.18em;color:#adffba}h1{font-size:clamp(44px,9vw,92px);line-height:1;margin:14px 0}h2{font-size:clamp(20px,3vw,30px)}p{max-width:75ch}.pills{display:flex;flex-wrap:wrap;gap:9px;margin:23px 0}.pills span{font:700 12px monospace;border:1px solid #40864e;color:#adffbc;padding:7px 11px;border-radius:9px}pre{overflow-x:auto;padding:24px;background:#06170bd9;border:1px solid #398a4c;border-radius:16px;color:#adffb9;line-height:1.65}a{color:#aaffba}.note,footer{color:#abc5b0;font-size:13px}footer{margin:40px 0}</style></head><body><main><div class="tag">OaSIs / AETHER / FROZEN SUCCESSION</div><h1>AETHER-610</h1><h2>Frozen signed highwater & successor custodian enrollment</h2><p>Two exact-byte acquisitions of AETHER-609's P-256 highwater reconcile against signed successor enrollment, inherited predecessor SHA-256, and the historical AETHER-608 receipt chain.</p><div class="pills"><span>20 ADVERSARIAL TESTS COMMITTED</span><span>CI UNVERIFIED</span><span>CUSTODY HOLD</span><span>ACT DENIED</span></div><pre>
+       AETHER-609 SIGNED HIGHWATER
+                     |
+            +--------+--------+
+            |                 |
+       Acquisition A     Acquisition B
+            +--------+--------+
+                     |
+              Exact SHA-256
+                     |
+          Successor P-256 Enrollment
+                     |
+      Immutable Predecessor Ancestry
+                     |
+        AETHER-608 Receipt Readback
+                     |
+            DOCUMENTARY REVIEW
+            CUSTODY: HOLD
+            OPERATIONAL: HOLD
+</pre><p>Rejects missing or mismatched acquisitions, substituted successor keys, forged signatures, duplicate identities, replayed enrollment challenges, conflicting predecessors, stale witness ordinals, and corrupted historical journals.</p><p class="note">Two identical copies, pinned keys and separately named control roots are documentary evidence only. Independent historical retention, custody separation and authenticated chronology remain unverified.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/src/frozen_successor_readback_610.rs">Rust verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/tests/aether610_frozen_successor_readback.rs">Adversarial tests</a> · <a href="../609/">AETHER-609</a> · <a href="../../">OaSIs home</a></p><footer>Three witnesses conserve the source. Six boundaries reconcile frozen ancestry. Nine commitments preserve HOLD.<p>Hegemonic. Diodic. Temporal.</p></footer></main></body></html>
