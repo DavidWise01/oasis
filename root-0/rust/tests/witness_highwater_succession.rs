@@ -1,6 +1,6 @@
 include!("protected_prefix.rs");
 use root0_crypto::witness_highwater_succession::{
-    self as succession,WitnessHead,WitnessEnrollment,Retained
+    self as witness_highwater_gate,WitnessHead,WitnessEnrollment,Retained
 };
 
 struct SuccessionFixture{
@@ -45,7 +45,7 @@ fn succession_fixture()->SuccessionFixture{
         attested_a:true,attested_b:true}
 }
 impl SuccessionFixture {
-    fn assess(&self)->succession::Verdict{
+    fn assess(&self)->witness_highwater_gate::Verdict{
         let prior_pin=WitnessEnrollment{
             witness_id:[17;32],control_domain:[19;32],
             key_sec1:&self.previous_key,key_sha256:sha256(&self.previous_key),
@@ -64,7 +64,7 @@ impl SuccessionFixture {
             retained_witness_ordinal:s.ordinal,
             retained_highwater:s.highwater,
         };
-        succession::assess(&self.base.highwater.journal,&self.base.ledger,
+        witness_highwater_gate::assess(&self.base.highwater.journal,&self.base.ledger,
             &self.prior,&prior_pin,&self.next,&next_pin,&retained)
     }
 }
@@ -136,7 +136,7 @@ fn expect_denial(f:&SuccessionFixture,reason:&str){
         retained_witness_tip:f.prior.tip,
         retained_witness_ordinal:f.prior.ordinal,
         retained_highwater:f.prior.epoch};
-    let v=succession::assess(&f.base.highwater.journal,&f.base.ledger,
+    let v=witness_highwater_gate::assess(&f.base.highwater.journal,&f.base.ledger,
         &f.prior,&pa,&f.next,&pb,&retained);
     assert_eq!(v.reason,"WITNESS_JOURNAL_CORRUPT");
     assert!(!v.documentary_consistent);
