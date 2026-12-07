@@ -44,3 +44,6 @@ jobs:
 
       - name: Signed successor highwater and cross-run replay tests
         run: cargo test --manifest-path root-0/rust/Cargo.toml --test signed_successor_highwater -- --test-threads=1
+
+      - name: Protected historical prefix and witness one-use adversarial tests
+        run: cargo test --manifest-path root-0/rust/Cargo.toml --test protected_prefix -- --test-threads=1
