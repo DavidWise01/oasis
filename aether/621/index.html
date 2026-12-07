@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#061609"><meta name="description" content="AETHER-621 signed custodian consumption highwater and retained historical prefix, documentary-only HOLD."><title>OaSIs · AETHER-621</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 24%,#18592f,#0b2314 52%,#050f08);color:#e8ffed;font:16px/1.6 system-ui,sans-serif}main{width:min(940px,calc(100% - 32px));margin:7vh auto}.tag{font:700 12px monospace;letter-spacing:.2em;color:#b5ffbf}h1{font-size:clamp(46px,9vw,94px);line-height:1;margin:14px 0}h2{font-size:clamp(20px,3vw,30px)}p{max-width:77ch}.stats{display:flex;flex-wrap:wrap;gap:9px;margin:25px 0}.stats span{border:1px solid #438d50;border-radius:9px;padding:8px 12px;font:700 12px monospace;color:#b5ffc2}pre{padding:24px;border:1px solid #39894a;background:#061709dc;border-radius:14px;line-height:1.65;overflow-x:auto;color:#bcffc7}a{color:#b5ffbe}.note,footer{font-size:13px;color:#a7c2af}footer{margin:40px 0}</style></head><body><main><div class="tag">OaSIs / AETHER / SIGNED CUSTODIAN HIGHWATER</div><h1>AETHER-621</h1><h2>Signed custodian consumption highwater & historical prefix</h2><p>Bind the durable AETHER-620 custodian-consumption receipt into a signed P-256 highwater checkpoint, with full receipt-field parity against the original SHA-256 journal, frozen predecessor reference, retained historical head, source ordinal and monotonic witness ancestry.</p><div class="stats"><span>20 ADVERSARIAL TESTS COMMITTED</span><span>CI UNVERIFIED</span><span>INDEPENDENT CUSTODY HOLD</span><span>PHYSICAL ACT DENIED</span></div><pre>
+        AETHER-620 CUSTODIAN JOURNAL
+                     |
+             Historical receipt
+                     |
+           Signed P-256 highwater
+                     |
+       +-------------+-------------+
+       |                           |
+  Predecessor SHA             Retained tip
+       |                           |
+       +-------------+-------------+
+                     |
+         Exact ancestral readback
+                     |
+             DOCUMENTARY REVIEW
+             CUSTODY: HOLD
+             ACT: DENIED
+</pre><p>Fail-closed checks reject forged signatures, substituted predecessor-successor identities, conflicting retained tips, replayed checkpoint challenges, missing or truncated history, and rollback beneath retention floors. The 20 tests are committed but their execution status must be independently confirmed.</p><p class="note">This static page documents verifier source. Locally supplied signing keys, signatures and historical pins cannot establish independently retained custody or external finality. Artwork 003 is delivered as a separate JPG rather than a repository binary.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/src/custodian_highwater_621.rs">Rust verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/tests/aether621_custodian_highwater.rs">Regression tests</a> · <a href="../620/">AETHER-620</a> · <a href="../../">OaSIs home</a></p><footer>Three witnesses preserve succession.<br>Six boundaries reconcile retained ancestry.<br>Nine commitments maintain HOLD.<p>Hegemonic. Diodic. Temporal.</p></footer></main></body></html>
