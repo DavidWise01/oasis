@@ -288,3 +288,6 @@ mod tests {
         assert!(!assess(&r,&c,&k,&b,1,&HashSet::new()).consistent);
     }
 }
+
+/// Durable one-use challenge journal with retained highwater (documentary HOLD).
+pub mod one_use_highwater;
