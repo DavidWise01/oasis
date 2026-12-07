@@ -291,3 +291,6 @@ mod tests {
 
 /// Durable one-use challenge journal with retained highwater (documentary HOLD).
 pub mod one_use_highwater;
+
+/// Read-only external retained checkpoint consistency; no automatic recovery.
+pub mod external_recovery;
