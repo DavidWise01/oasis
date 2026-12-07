@@ -27,8 +27,13 @@ theorem transfer_undo (s : Distribution)
     (a b : Body) (delta : Int) :
     transfer (transfer s a b delta) a b (-delta) = s := by
   funext x
-  simp only [transfer]
-  split_ifs <;> omega
+  by_cases ha : x = a
+  · by_cases hb : x = b
+    · simp [transfer, ha, hb] <;> omega
+    · simp [transfer, ha, hb] <;> omega
+  · by_cases hb : x = b
+    · simp [transfer, ha, hb] <;> omega
+    · simp [transfer, ha, hb] <;> omega
 
 /-- Inverting one move restores the exact three-body distribution. -/
 theorem single_move_undo (s : Distribution) (m : Move) :
