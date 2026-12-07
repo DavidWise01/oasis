@@ -47,3 +47,6 @@ jobs:
 
       - name: Protected historical prefix and witness one-use adversarial tests
         run: cargo test --manifest-path root-0/rust/Cargo.toml --test protected_prefix -- --test-threads=1
+
+      - name: Signed witness highwater succession and adversarial replay
+        run: cargo test --manifest-path root-0/rust/Cargo.toml --test witness_highwater_succession -- --test-threads=1
