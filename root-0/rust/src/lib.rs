@@ -303,3 +303,6 @@ pub mod witness_succession;
 
 /// Persistent one-use successor-enrollment receipt journal; documentary HOLD.
 pub mod successor_consumption;
+
+/// Signed successor highwater with read-only cross-run checkpoint matching; HOLD.
+pub mod signed_successor_highwater;
