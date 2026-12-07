@@ -312,3 +312,6 @@ pub mod protected_prefix;
 
 /// Read-only signed highwater succession; independent custody HOLD.
 pub mod witness_highwater_succession;
+
+/// Persistent signed witness enrollment with retained highwater; custody HOLD.
+pub mod durable_witness_enrollment;
