@@ -82,7 +82,7 @@ fn reject(c:&ProtectedCase,ordinal:u64,tip:[u8;32],reason:&str){
     let c=protected_case();assert!(c.consume(0,prefix::GENESIS).documentary_consistent);
     reject(&c,0,prefix::GENESIS,"WITNESS_RETAINED_TIP_MISMATCH");
 }
-#[test]fn forged_witness_signature_denied(){
+#[test]fn protected_prefix_forged_witness_signature_denied(){
     let mut c=protected_case();c.challenge.signature=[0;64];
     reject(&c,0,prefix::GENESIS,"INVALID_WITNESS_SIGNATURE");
     assert!(!c.ledger.exists());
