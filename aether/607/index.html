@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07140a"><meta name="description" content="AETHER-607 exact paired acquisition and signed custodian enrollment, documentary-only HOLD."><title>OaSIs · AETHER-607</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 24%,#18492a,#0b2113 50%,#050e09);color:#e5ffeb;font:16px/1.65 system-ui,sans-serif}main{width:min(920px,calc(100% - 36px));margin:7vh auto}.tag{font:700 12px monospace;letter-spacing:.22em;color:#9bffac}h1{font-size:clamp(42px,8vw,84px);line-height:1;margin:.25em 0}h2{font-size:clamp(18px,3vw,28px)}p{max-width:75ch}.pills{display:flex;flex-wrap:wrap;gap:9px;margin:24px 0}.pills span{font:700 12px monospace;color:#a9ffb5;border:1px solid #3e8550;padding:8px 11px;border-radius:9px}pre{white-space:pre;overflow-x:auto;border:1px solid #367645;border-radius:18px;background:#07130bcc;padding:24px;color:#b4ffc0;line-height:1.65}a{color:#aaffb4}footer{font-size:13px;color:#9ab9a1;margin:42px 0}.note{color:#afc4b4;font-size:14px}</style></head><body><main><div class="tag">OaSIs / AETHER / FROZEN CUSTODY</div><h1>AETHER-607</h1><h2>Frozen signed highwater acquisition & custodian enrollment</h2><p>Two exact acquisitions of the AETHER-606 signed checkpoint reconcile with a separately signed P-256 custodian enrollment. Both are bound to pinned SHA-256 ancestry and the original AETHER-605 historical receipt.</p><div class="pills"><span>18 TESTS COMMITTED</span><span>CI UNVERIFIED</span><span>CUSTODY HOLD</span><span>ACT DENIED</span></div><pre>
+        AETHER-606 SIGNED HIGHWATER
+                    |
+           +--------+--------+
+           |                 |
+       Acquisition A     Acquisition B
+           +--------+--------+
+                    |
+             Exact-byte pin
+                    |
+          P-256 enrollment
+                    |
+         Predecessor ancestry
+                    |
+     AETHER-605 historical readback
+                    |
+           DOCUMENTARY REVIEW
+           CUSTODY: HOLD
+           OPERATIONAL: HOLD
+</pre><p>Rejects missing or divergent acquired bytes, invalid custodian signatures, replaced keys, stale predecessor pins, replayed challenges, historical receipt substitution and rollback below retained floors.</p><p class="note">Two file paths and claimed separate control roots do not establish historical timestamp, independent administration, or external retention. A documentary pass never releases custody or physical authority.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/src/frozen_consumption_readback_607.rs">Rust verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/tests/aether607_frozen_consumption_readback.rs">Adversarial tests</a> · <a href="../606/">AETHER-606</a> · <a href="../../">OaSIs home</a></p><footer>Three witnesses preserve the frozen commitment. Six boundaries reconcile the ancestry. Nine commitments conserve HOLD.<p>Hegemonic. Diodic. Temporal.</p></footer></main></body></html>
