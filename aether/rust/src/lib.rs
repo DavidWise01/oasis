@@ -482,3 +482,6 @@ pub mod frozen_custodian_enrollment_619;
 
 /// AETHER-620: persistent one-use custodian enrollment consumption; custody HOLD.
 pub mod custodian_consumption_620;
+
+/// AETHER-621: signed custodian consumption highwater with retained historical prefix; HOLD.
+pub mod custodian_highwater_621;
