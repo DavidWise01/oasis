@@ -29,3 +29,6 @@ jobs:
 
       - name: Explicit one-use highwater adversarial qualification
         run: cargo test --manifest-path root-0/rust/Cargo.toml --test one_use_highwater -- --test-threads=1
+
+      - name: External retained checkpoint and interruption tests
+        run: cargo test --manifest-path root-0/rust/Cargo.toml --test external_recovery -- --test-threads=1
