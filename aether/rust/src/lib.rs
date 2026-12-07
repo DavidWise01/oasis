@@ -485,3 +485,6 @@ pub mod custodian_consumption_620;
 
 /// AETHER-621: signed custodian consumption highwater with retained historical prefix; HOLD.
 pub mod custodian_highwater_621;
+
+/// AETHER-622: frozen signed custodian highwater and successor enrollment; HOLD.
+pub mod frozen_successor_enrollment_622;
