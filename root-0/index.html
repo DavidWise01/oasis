@@ -57,4 +57,21 @@ runHistory (runHistory s H) (inverseHistory H) = s</pre><p>The mathematical guar
 
  observeHistory = [state_0, state_1, ..., state_n]
  trace length = number of moves + 1
- checkpoint + original suffix = deterministic replay</pre><p>Lean formalizes additive transfer commutativity, adjacent-move order independence for the final state, the one-snapshot-per-move invariant, and a counterexample where reversed move order changes the intermediate observation trace. Preserving exact ordered moves matters for replay; a final-state digest alone does not preserve which intermediate states occurred.</p><div class="pill">9 NEW ORDER / REPLAY THEOREMS</div><div class="pill">CI QUALIFICATION IN WORKFLOW</div><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/OrderReplay.lean">OrderReplay.lean — formal proof source</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean CI verification</a></p><p class="note">These are mathematical properties of the defined three-body integer transfer system, not validated physical principles or independent journal custody.</p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+ checkpoint + original suffix = deterministic replay</pre><p>Lean formalizes additive transfer commutativity, adjacent-move order independence for the final state, the one-snapshot-per-move invariant, and a counterexample where reversed move order changes the intermediate observation trace. Preserving exact ordered moves matters for replay; a final-state digest alone does not preserve which intermediate states occurred.</p><div class="pill">9 NEW ORDER / REPLAY THEOREMS</div><div class="pill">CI QUALIFICATION IN WORKFLOW</div><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/OrderReplay.lean">OrderReplay.lean — formal proof source</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean CI verification</a></p><p class="note">These are mathematical properties of the defined three-body integer transfer system, not validated physical principles or independent journal custody.</p></section><section id="retained-receipts"><h2>Root 0 — Retained observation receipts</h2><p>The new Lean module records each ordered move with an exact before-and-after snapshot of Casimir, Planck, and Kelvin. Each successive receipt is checked against a state recomputed from its predecessor.</p><pre>TRUSTED REFERENCE (exact retained record)
+                     |
+          INITIAL ROOT 0 SNAPSHOT
+                     |
+           RECEIPT 1: before → after
+                     |
+           RECEIPT 2: before → after
+                     |
+           RECEIPT N: before → after
+                     |
+            RECOMPUTED CONTINUITY
+                     |
+          ACCEPT only when entire
+       presented record = retained record
+
+   Changed observation → REJECT
+   Changed order → reference mismatch
+   Both copies replaced → NOT PROVEN SAFE</pre><p>Lean establishes canonical receipt validity, receipt count, starting and next-state checks, recursively checked suffixes, acceptance only against the retained exact reference, and an explicit rejection test for an altered observation.</p><p class="note"><strong>Boundary:</strong> This is exact structural comparison, not a cryptographic signature or hash-chain implementation. A genuine authenticated custody claim would additionally need an independently held trust anchor, key verification, and stronger threat modeling.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/RetainedReceipts.lean">RetainedReceipts.lean</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean verification workflow</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
