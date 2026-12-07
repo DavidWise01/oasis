@@ -309,3 +309,6 @@ pub mod signed_successor_highwater;
 
 /// Protected historical-prefix and one-use witness challenge journal; custody HOLD.
 pub mod protected_prefix;
+
+/// Read-only signed highwater succession; independent custody HOLD.
+pub mod witness_highwater_succession;
