@@ -470,3 +470,6 @@ pub mod custodian_succession_highwater_615;
 
 /// AETHER-616: paired signed custodian-highwater readback and successor enrollment; HOLD.
 pub mod frozen_successor_enrollment_616;
+
+/// AETHER-617: durable one-use successor custodian enrollment consumption; custody HOLD.
+pub mod successor_custodian_consumption_617;
