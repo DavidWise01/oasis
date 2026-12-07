@@ -62,15 +62,22 @@ fn sha(s:&str)->bool{
     s.len()==64&&s.bytes().all(|b|b.is_ascii_hexdigit())&&s==s.to_ascii_lowercase()
 }
 fn receipt_hash(r:&Receipt)->Result<String,String>{
+    // Nested fixed-width tuples stay within serde's supported tuple arity.
     serde_json::to_vec(&(
-        &r.schema,r.ordinal,&r.previous_sha256,&r.consumption_challenge,
-        &r.enrollment_record_sha256,&r.signed_enrollment_bytes_sha256,
-        &r.checkpoint_bytes_sha256,&r.predecessor_checkpoint_sha256,
-        &r.predecessor_enrollment_sha256,&r.predecessor_successor_id,
-        &r.predecessor_successor_key_sha256,&r.historical_receipt_sha256,
-        r.source_sequence,r.original_source_sequence,r.witnessed_sequence,
-        &r.custodian_id,&r.custodian_key_sha256,r.custodian_epoch))
-        .map(|b|sha256_hex(&b)).map_err(|_|"RECEIPT_ENCODING_FAILED".into())
+        (
+            &r.schema,r.ordinal,&r.previous_sha256,&r.consumption_challenge,
+            &r.enrollment_record_sha256,&r.signed_enrollment_bytes_sha256,
+            &r.checkpoint_bytes_sha256,&r.predecessor_checkpoint_sha256,
+            &r.predecessor_enrollment_sha256
+        ),
+        (
+            &r.predecessor_successor_id,&r.predecessor_successor_key_sha256,
+            &r.historical_receipt_sha256,r.source_sequence,
+            r.original_source_sequence,r.witnessed_sequence,
+            &r.custodian_id,&r.custodian_key_sha256,r.custodian_epoch
+        )
+    ))
+    .map(|b|sha256_hex(&b)).map_err(|_|"RECEIPT_ENCODING_FAILED".into())
 }
 pub struct State{
     pub ordinal:u64,
