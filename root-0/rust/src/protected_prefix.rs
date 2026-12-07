@@ -7,7 +7,7 @@ use p256::ecdsa::{signature::Verifier,Signature,VerifyingKey};
 use std::{collections::HashSet,fs::{self,File,OpenOptions},io::Write,path::{Path,PathBuf}};
 const DOMAIN:&[u8]=b"ROOT0-PREFIX-WITNESS-V1\0";
 const MAGIC:&[u8]=b"ROOT0-WITNESS-CHALLENGES-V1\n";
-const ENTRY_LEN:usize=8+8+32+32+32+32;
+const ENTRY_LEN:usize=8+8+32+32+32+16;
 const MAX_ENTRIES:usize=2048;
 const MAX_CHALLENGE:usize=256;
 pub const GENESIS:[u8;32]=[0;32];
@@ -172,7 +172,8 @@ pub fn consume(
     entry.extend_from_slice(&challenge.epoch.to_be_bytes());
     entry.extend_from_slice(&sha256(&challenge.nonce));
     entry.extend_from_slice(&s.tip);
-    entry.extend_from_slice(&sha256(&entry));
+    let entry_hash=sha256(&entry);
+    entry.extend_from_slice(&entry_hash);
     entry.extend_from_slice(&challenge.retained_checkpoint_sha256[..16]);
     let mut out=if s.ordinal==0{MAGIC.to_vec()}else{Vec::new()};
     out.extend_from_slice(&entry);
