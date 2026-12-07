@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#061409"><meta name="description" content="AETHER-612 successor-consumption signed historical highwater, documentary-only HOLD."><title>OaSIs · AETHER-612</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 26%,#17572c,#0a2112 53%,#050e08);color:#e5ffeb;font:16px/1.65 system-ui,sans-serif}main{width:min(960px,calc(100% - 36px));margin:7vh auto}.tag{font:700 12px monospace;letter-spacing:.2em;color:#b2ffbd}h1{font-size:clamp(46px,9vw,94px);line-height:1;margin:14px 0}h2{font-size:clamp(20px,3vw,30px)}p{max-width:78ch}.stats{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0}.stats span{font:700 12px monospace;border:1px solid #428b50;color:#b7ffbe;padding:7px 11px;border-radius:9px}pre{background:#06170cdd;border:1px solid #39864c;padding:24px;border-radius:16px;color:#b6ffc0;overflow-x:auto;line-height:1.65}a{color:#adffb8}.note,footer{color:#a9c4af;font-size:13px}footer{margin:39px 0}</style></head><body><main><div class="tag">OaSIs / AETHER / SIGNED HISTORICAL SUCCESSION</div><h1>AETHER-612</h1><h2>Signed successor-consumption highwater</h2><p>Bind AETHER-611's durable successor-enrollment receipt to a signed P-256 highwater checkpoint. Validate SHA-256 historical receipt ancestry, predecessor identity and retained prefix without claiming independent custody.</p><div class="stats"><span>20 ADVERSARIAL TESTS COMMITTED</span><span>CI UNVERIFIED</span><span>CUSTODY HOLD</span><span>ACT DENIED</span></div><pre>
+         AETHER-611 SUCCESSOR JOURNAL
+                      |
+             Historical receipt
+                      |
+           Signed P-256 Highwater
+                      |
+         +------------+------------+
+         |                         |
+     Predecessor SHA          Retained tip
+         |                         |
+         +------------+------------+
+                      |
+          Exact historical readback
+                      |
+              DOCUMENTARY REVIEW
+              CUSTODY: HOLD
+              ACT: DENIED
+</pre><p>Rejects historical successor substitution, invalid signing keys, mismatched predecessor checkpoints, repeated checkpoint challenges, competing retained tips, corrupted or truncated journals, and rollback below inherited highwater.</p><p class="note">The static page records implementation design, not live verification. Signature validity and locally supplied historical pins do not establish independent external custody.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/src/successor_highwater_612.rs">Rust verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/tests/aether612_successor_highwater.rs">Adversarial tests</a> · <a href="../611/">AETHER-611</a> · <a href="../../">OaSIs home</a></p><footer>Three witnesses conserve succession. Six boundaries reconcile immutable ancestry. Nine commitments maintain HOLD.<p>Hegemonic. Diodic. Temporal.</p></footer></main></body></html>
