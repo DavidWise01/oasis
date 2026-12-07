@@ -53,8 +53,8 @@ theorem cross_session_replay_denied
     (a b c : SignedWitnessHead)
     (s t u : SuccessionJournalState)
     (first : DurableWitnessStep floor frozen a b s t) :
-    ¬ DurableWitnessStep floor frozen b c t u ∧
-      c.challenge = b.challenge := by
+    ¬ (DurableWitnessStep floor frozen b c t u ∧
+       c.challenge = b.challenge) := by
   intro h
   have previous := consumed_successor_challenge_recorded floor frozen a b s t first
   have equalChallenge : c.challenge ∈ t.consumed := by
