@@ -34,8 +34,9 @@ jobs:
           LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/Histories.olean root-0/lean/Histories.lean
           LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/Reversibility.olean root-0/lean/Reversibility.lean
           LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/OrderReplay.olean root-0/lean/OrderReplay.lean
-          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" root-0/lean/RetainedReceipts.lean
-          if grep -nE '^[[:space:]]*(sorry|admit|axiom)([[:space:]]|$)' root-0/lean/{RootZero,ThreeBody,Histories,Reversibility,OrderReplay,RetainedReceipts}.lean; then
+          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/RetainedReceipts.olean root-0/lean/RetainedReceipts.lean
+          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" root-0/lean/SignedCommitments.lean
+          if grep -nE '^[[:space:]]*(sorry|admit|axiom)([[:space:]]|$)' root-0/lean/{RootZero,ThreeBody,Histories,Reversibility,OrderReplay,RetainedReceipts,SignedCommitments}.lean; then
             echo "Unexpected proof placeholder or local axiom"
             exit 1
           fi
