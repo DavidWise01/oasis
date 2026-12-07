@@ -294,3 +294,6 @@ pub mod one_use_highwater;
 
 /// Read-only external retained checkpoint consistency; no automatic recovery.
 pub mod external_recovery;
+
+/// Dual enrolled witness checkpoint verification (documentary HOLD).
+pub mod witness_domains;
