@@ -458,3 +458,6 @@ pub mod successor_consumption_611;
 
 /// AETHER-612: signed successor consumption historical highwater; custody HOLD.
 pub mod successor_highwater_612;
+
+/// AETHER-613: dual signed successor-highwater acquisition and custodian succession; HOLD.
+pub mod frozen_custodian_succession_613;
