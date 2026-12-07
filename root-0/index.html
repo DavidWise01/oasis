@@ -246,4 +246,27 @@ ROOT 0 CANONICAL RECEIPTS
            DOCUMENTARY REVIEW
            INDEPENDENT CUSTODY HOLD
            AUTO RECOVERY DENIED
-</pre><p>Rust checks actual P-256 signatures on a fixed domain-separated checkpoint message and compares raw original journal bytes, ordinal, highwater, tip, and inherited ancestry against a separately supplied historical pin. Fourteen adversarial tests cover corrupted or truncated journals, competing signed tips, stale floors, substituted historical pins, missing files and invalid signatures.</p><p class="note"><strong>Limit:</strong> The checkpoint pin and verifying key remain supplied trust inputs. Repeated local reads cannot establish independent custody, transport, or crash-atomic cross-store preservation. Documentary consistency never releases physical authority.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/SignedSuccessorHighwater.lean">Lean proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/signed_successor_highwater.rs">Rust signed readback</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/signed_successor_highwater.rs">14 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>Rust checks actual P-256 signatures on a fixed domain-separated checkpoint message and compares raw original journal bytes, ordinal, highwater, tip, and inherited ancestry against a separately supplied historical pin. Fourteen adversarial tests cover corrupted or truncated journals, competing signed tips, stale floors, substituted historical pins, missing files and invalid signatures.</p><p class="note"><strong>Limit:</strong> The checkpoint pin and verifying key remain supplied trust inputs. Repeated local reads cannot establish independent custody, transport, or crash-atomic cross-store preservation. Documentary consistency never releases physical authority.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/SignedSuccessorHighwater.lean">Lean proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/signed_successor_highwater.rs">Rust signed readback</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/signed_successor_highwater.rs">14 adversarial tests</a></p></section><section id="protected-prefix"><h2>Root 0 — Protected Historical Prefix & One-Use Witness Challenge</h2><p>The Root 0 Lean extension states preservation of an exact ordered historical prefix, one-use challenge admission, retained previous challenges, strictly advancing witness epochs, and cross-session challenge survival. The retained prefix and signature/administrative trust remain external verification inputs.</p><pre>
+    SIGNED SUCCESSOR HIGHWATER
+                   |
+         ORIGINAL JOURNAL BYTES
+                   |
+        EXACT FROZEN BYTE PREFIX
+                   |
+       +-----------+-----------+
+       |                       |
+    SHA-256 PIN            WITNESS P-256
+       +-----------+-----------+
+                   |
+           UNIQUE CHALLENGE
+                   |
+         LOCK + SHA-256 JOURNAL
+                   |
+           FILE / DIR SYNC
+                   |
+            FULL READBACK
+                   |
+       DOCUMENTARY CONSISTENCY
+       INDEPENDENT CUSTODY: HOLD
+       AUTOMATIC RECOVERY: DENIED
+</pre><p>The Rust verifier compares exact retained prefix bytes with the original successor journal, checks the previous signed P-256 highwater, and consumes an independently signed witness challenge in a bounded local hash-chained journal. Its adversarial test suite checks replay across sessions, stale tips, forged witness signatures, altered historical prefix, corrupt/torn witness journals, substituted checkpoints and competing writer locks.</p><p class="note"><strong>Boundary:</strong> Local locks, fsync, SHA-256 and P-256 do not establish separate administrative custody or atomically persist across independent authorities. A caller supplying a false retained pin is outside the currently qualified boundary; recovery and physical acts remain denied.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/ProtectedPrefix.lean">Lean protected-prefix proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/protected_prefix.rs">Rust witness journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/protected_prefix.rs">12 adversarial regressions</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
