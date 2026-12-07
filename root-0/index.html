@@ -74,4 +74,30 @@ runHistory (runHistory s H) (inverseHistory H) = s</pre><p>The mathematical guar
 
    Changed observation → REJECT
    Changed order → reference mismatch
-   Both copies replaced → NOT PROVEN SAFE</pre><p>Lean establishes canonical receipt validity, receipt count, starting and next-state checks, recursively checked suffixes, acceptance only against the retained exact reference, and an explicit rejection test for an altered observation.</p><p class="note"><strong>Boundary:</strong> This is exact structural comparison, not a cryptographic signature or hash-chain implementation. A genuine authenticated custody claim would additionally need an independently held trust anchor, key verification, and stronger threat modeling.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/RetainedReceipts.lean">RetainedReceipts.lean</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean verification workflow</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+   Both copies replaced → NOT PROVEN SAFE</pre><p>Lean establishes canonical receipt validity, receipt count, starting and next-state checks, recursively checked suffixes, acceptance only against the retained exact reference, and an explicit rejection test for an altered observation.</p><p class="note"><strong>Boundary:</strong> This is exact structural comparison, not a cryptographic signature or hash-chain implementation. A genuine authenticated custody claim would additionally need an independently held trust anchor, key verification, and stronger threat modeling.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/RetainedReceipts.lean">RetainedReceipts.lean</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean verification workflow</a></p></section><section id="signed-commitments"><h2>Root 0 — Signed historical commitments and trust assumptions</h2><p>Lean proves conditional admission for a signed history carrying a commitment tag, signer key identifier, signature tag, challenge and epoch. It requires a correct retained pin, consistent receipt history, a pinned key identifier, no challenge replay, and a supplied signature-verification predicate.</p><pre>
+     ROOT 0 RETAINED OBSERVATION CHAIN
+                       |
+               Commitment tag
+                       |
+         +-------------+-------------+
+         |                           |
+   Trusted retained pin        Signer key pin
+         +-------------+-------------+
+                       |
+          External verifier predicate
+                       |
+           Challenge and epoch checks
+                       |
+            CONDITIONAL ADMISSION
+                       |
+         +-------------+-------------+
+         |                           |
+  Proven logical implication    Independent external
+  under explicit hypotheses     custody NOT proven
+
+Verification assumptions that must be supplied:
+- Real cryptographic verification and signature soundness
+- Trustworthy historical pin and its retention history
+- Binding for the specific compared records
+- Real-world authority over separately held keys
+</pre><p>Lean establishes 14 further logical theorems covering receipt validity, tag consistency, pinned-key identity, replay exclusion, epoch highwater, conditional signature soundness, conditional historical equality and explicit rejection of substituted keys, stale epochs, replayed challenges and altered records under the binding assumption.</p><p class="note"><strong>Formal boundary:</strong> An abstract natural-number commitment tag is not SHA-256. A key identifier is not a P-256 public key. Separate symbolic identifiers cannot establish separately administered custody. Any operational claim requires actual crypto implementation and independent external evidence.</p><div class="pill">14 NEW THEOREMS — LEAN CI PASS</div><div class="pill">ROOT 0 TOTAL: 73 THEOREMS</div><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/SignedCommitments.lean">SignedCommitments.lean</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean CI verification</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
