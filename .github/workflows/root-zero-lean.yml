@@ -32,8 +32,9 @@ jobs:
           "$HOME/.elan/bin/lean" -o root-0/lean/RootZero.olean root-0/lean/RootZero.lean
           LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/ThreeBody.olean root-0/lean/ThreeBody.lean
           LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/Histories.olean root-0/lean/Histories.lean
-          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" root-0/lean/Reversibility.lean
-          if grep -nE '^[[:space:]]*(sorry|admit|axiom)([[:space:]]|$)' root-0/lean/{RootZero,ThreeBody,Histories,Reversibility}.lean; then
+          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/Reversibility.olean root-0/lean/Reversibility.lean
+          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" root-0/lean/OrderReplay.lean
+          if grep -nE '^[[:space:]]*(sorry|admit|axiom)([[:space:]]|$)' root-0/lean/{RootZero,ThreeBody,Histories,Reversibility,OrderReplay}.lean; then
             echo "Unexpected proof placeholder or local axiom"
             exit 1
           fi
