@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#061508"><meta name="description" content="AETHER-617 persistent one-use successor-custodian enrollment consumption, documentary HOLD."><title>OaSIs · AETHER-617</title><style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 23%,#175d2e 0%,#0a2413 52%,#050e08 100%);color:#e8ffed;font:16px/1.65 system-ui,sans-serif}main{width:min(960px,calc(100% - 36px));margin:7vh auto}.tag{font:700 12px monospace;letter-spacing:.19em;color:#b9ffc4}h1{font-size:clamp(46px,9vw,94px);line-height:1;margin:14px 0}h2{font-size:clamp(20px,3vw,30px)}p{max-width:76ch}.stats{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0}.stats span{font:700 12px monospace;border:1px solid #478d57;border-radius:9px;padding:8px 12px;color:#b5ffc0}pre{padding:24px;border:1px solid #408550;border-radius:16px;background:#06170cdd;color:#bbffc7;line-height:1.7;overflow-x:auto}a{color:#adffbc}.note,footer{font-size:13px;color:#a7c3ae}footer{margin:40px 0}</style></head><body><main><div class="tag">OaSIs / AETHER / PERSISTENT SUCCESSOR CONSUMPTION</div><h1>AETHER-617</h1><h2>One-use successor-custodian enrollment journal</h2><p>Consume the AETHER-616 signed successor enrollment once under an exact retained head, four monotonic historical floors, a local writer lock, SHA-256 receipt chain, and durable readback of the original AETHER-614 evidence.</p><div class="stats"><span>20 REGRESSIONS COMMITTED</span><span>CI UNVERIFIED</span><span>CUSTODY HOLD</span><span>ACT DENIED</span></div><pre>
+     AETHER-616 FROZEN SUCCESSOR
+                    |
+         Dual exact acquisitions
+                    |
+           One-use challenge
+                    |
+       +------------+------------+
+       |                         |
+  Retained prior head      Four history floors
+       +------------+------------+
+                    |
+              Writer lock
+                    |
+        SHA-256 journal append
+                    |
+           fsync + tip readback
+                    |
+          DOCUMENTARY CONSISTENCY
+          INDEPENDENT CUSTODY: HOLD
+          PHYSICAL ACT: DENIED
+</pre><p>Rejects duplicated successor epochs, replayed enrollment commitments and challenges, stale retained heads, rollback, competing local writers, tampered source histories, forged enrollment signatures, and corrupted or torn receipt chains.</p><p class="note">Static documentation, not runtime qualification. File locking and locally retained journal tips cannot establish independent historical custody or atomic external finality.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/src/successor_custodian_consumption_617.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/tests/aether617_successor_custodian_consumption.rs">Adversarial tests</a> · <a href="../616/">AETHER-616</a> · <a href="../../">OaSIs home</a></p><footer>Three witnesses conserve succession.<br>Six boundaries reconcile historical ancestry.<br>Nine commitments preserve HOLD.<p>Hegemonic. Diodic. Temporal.</p></footer></main></body></html>
