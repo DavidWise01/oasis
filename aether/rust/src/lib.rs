@@ -476,3 +476,6 @@ pub mod successor_custodian_consumption_617;
 
 /// AETHER-618: signed successor-custodian consumption highwater and retained prefix; HOLD.
 pub mod successor_custodian_highwater_618;
+
+/// AETHER-619: dual frozen successor-highwater acquisition and signed custodian enrollment; HOLD.
+pub mod frozen_custodian_enrollment_619;
