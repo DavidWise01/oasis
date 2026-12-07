@@ -30,12 +30,12 @@ structure HighwaterReadback
   originalHighwater : source.originalHighwater = checkpoint.originalHighwater
   originalTip : source.originalTip = checkpoint.originalTip
 
-theorem admitted_epoch_exact
+theorem successor_highwater_epoch_exact
     (s : SuccessorLedger) (c : SignedSuccessorHighwater)
     (h : HighwaterReadback s c) :
     s.epoch = c.epoch := h.sourceEpoch
 
-theorem admitted_tip_exact
+theorem successor_highwater_tip_exact
     (s : SuccessorLedger) (c : SignedSuccessorHighwater)
     (h : HighwaterReadback s c) :
     s.journalTip = c.journalTip := h.sourceTip
