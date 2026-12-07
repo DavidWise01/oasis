@@ -144,4 +144,24 @@ ROOT 0 CANONICAL RECEIPTS
  DOCUMENTARY CONSISTENCY
  INDEPENDENT CUSTODY: HOLD
  PHYSICAL ACT: DENIED
-</pre><p>Fourteen Rust adversarial tests passed in GitHub Actions; they exercise cross-session nonce replay, stale caller tips, retained-floor rollback, signed-digest tampering, signature forgery, torn tails, journal corruption, competing writers and non-repair of malformed history. The Lean proof also passed in GitHub Actions. The Lean state transition is abstract and does not establish filesystem crash atomicity or externally administered custody.</p><p class="note"><strong>Qualification boundary:</strong> A local journal plus caller-held SHA-256 tip can be rolled back together by an adversary controlling both. Separate protected retention, process-level interruption testing and multi-store atomicity are unqualified; no physical act or recovery is authorized.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/OneUseHighwater.lean">Lean proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/one_use_highwater.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/one_use_highwater.rs">Rust adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>Fourteen Rust adversarial tests passed in GitHub Actions; they exercise cross-session nonce replay, stale caller tips, retained-floor rollback, signed-digest tampering, signature forgery, torn tails, journal corruption, competing writers and non-repair of malformed history. The Lean proof also passed in GitHub Actions. The Lean state transition is abstract and does not establish filesystem crash atomicity or externally administered custody.</p><p class="note"><strong>Qualification boundary:</strong> A local journal plus caller-held SHA-256 tip can be rolled back together by an adversary controlling both. Separate protected retention, process-level interruption testing and multi-store atomicity are unqualified; no physical act or recovery is authorized.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/OneUseHighwater.lean">Lean proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/one_use_highwater.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/one_use_highwater.rs">Rust adversarial tests</a></p></section><section id="external-recovery"><h2>Root 0 — External Checkpoint Readback & Interruption Qualification</h2><p>Root 0 adds a Lean proof boundary requiring an authenticated externally retained checkpoint, complete and stable original source, exact ordinal, exact highwater, and exact historical tip before documentary recovery consistency is recognized. Twelve new Lean theorems prove that missing trust, truncation, rollback and substituted tips deny the modeled recovery condition.</p><pre>
+ EXTERNALLY RETAINED CHECKPOINT (CLAIMED)
+                    |
+      Separate exact SHA-256 pin
+                    |
+        Two frozen acquisitions
+                    |
+        ORIGINAL JOURNAL READBACK
+                    |
+        +-----------+-----------+
+        |           |           |
+     ORDINAL     HIGHWATER     TIP
+        +-----------+-----------+
+                    |
+       SHA-256 COMPLETE BYTE MATCH
+                    |
+            DOCUMENTARY REVIEW
+            INDEPENDENT CUSTODY: HOLD
+            AUTO-REPAIR: DENIED
+            PHYSICAL ACT: DENIED
+</pre><p>The new Rust verifier never writes or repairs original journals. Thirteen adversarial tests cover missing checkpoints, missing or torn original journals, corrupted hash chains, altered frozen pins, mismatched ordinals, stale highwater, substituted tips and empty sources. Both the Lean admission model and Rust gate remain fail-closed.</p><p class="note"><strong>Trust boundary:</strong> A caller-supplied pin is not proof that an independently administered authority retained it. Two reads of the same local file do not establish independent transport. Crash atomicity and cross-machine custody remain unverified. The success verdict only establishes documentary consistency.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/ExternalRecovery.lean">Lean external recovery proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/external_recovery.rs">Rust frozen checkpoint gate</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/external_recovery.rs">Adversarial tests</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean CI</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-crypto.yml">Rust CI</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
