@@ -18,6 +18,7 @@ structure Move where
   source : Body
   target : Body
   amount : Int
+  deriving DecidableEq, Repr
 
 /-- Execute any finite sequence of moves in order. -/
 def runHistory (s : Distribution) : List Move → Distribution
