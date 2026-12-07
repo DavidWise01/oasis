@@ -1,3 +1,5 @@
+import Lean
+
 /-!
   Root 0 — Planck / Casimir / Kelvin
 
@@ -7,8 +9,6 @@
 
   Standalone Lean 4; no Mathlib dependency and no `sorry` or custom axioms.
 -/
-import Lean
-
 namespace RootZero
 
 /-- Three names used by the proposed Root 0 model. -/
