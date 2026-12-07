@@ -291,4 +291,27 @@ ROOT 0 CANONICAL RECEIPTS
      DOCUMENTARY CONSISTENCY ONLY
      INDEPENDENT CUSTODY: HOLD
      AUTOMATIC RECOVERY: DENIED
-</pre><p>Rust uses domain-separated P-256 signatures, pinned public keys, exact prefix SHA-256, retained journal ordinal/highwater/tip and cross-run readback. Eleven synthetic regression cases assess competing parents, stale epochs, corrupted signatures, substituted prefixes, replayed challenges and torn journals. The verifier is read-only; it does not durably consume the proposed successor nonce.</p><p class="note"><strong>Trust boundary:</strong> different key pairs and externally supplied attestations do not prove real-world independent control. Local journal readback and valid signatures do not permit release, historical repair, or recovery.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/WitnessHighwaterSuccession.lean">Lean theorems</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/witness_highwater_succession.rs">Rust verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/witness_highwater_succession.rs">Adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>Rust uses domain-separated P-256 signatures, pinned public keys, exact prefix SHA-256, retained journal ordinal/highwater/tip and cross-run readback. Eleven synthetic regression cases assess competing parents, stale epochs, corrupted signatures, substituted prefixes, replayed challenges and torn journals. The verifier is read-only; it does not durably consume the proposed successor nonce.</p><p class="note"><strong>Trust boundary:</strong> different key pairs and externally supplied attestations do not prove real-world independent control. Local journal readback and valid signatures do not permit release, historical repair, or recovery.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/WitnessHighwaterSuccession.lean">Lean theorems</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/witness_highwater_succession.rs">Rust verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/witness_highwater_succession.rs">Adversarial tests</a></p></section><section id="durable-witness-enrollment"><h2>Root 0 — Durable One-Use Witness Enrollment</h2><p>The Root 0 Lean succession transition now proves 12 further consequences: a challenge is fresh before acceptance, is recorded afterward, cannot be replayed in a valid successor transition, and cannot rewrite the inherited exact prefix. Each admission must advance its epoch above the predecessor and caller-retained floor.</p><pre>
+  ORIGINAL SIGNED WITNESS JOURNAL
+                 |
+        EXACT RETAINED PREFIX
+                 |
+         SIGNED P-256 SUCCESSOR
+                 |
+        +--------+---------+
+        |                  |
+     NEW NONCE          EPOCH > FLOOR
+        +--------+---------+
+                 |
+         EXPECTED PRIOR SHA-256 TIP
+                 |
+           EXCLUSIVE WRITER LOCK
+                 |
+          HASH-CHAINED ENROLLMENT
+                 |
+           FSYNC + FULL READBACK
+                 |
+        DOCUMENTARY CONSISTENCY
+        INDEPENDENT CUSTODY: HOLD
+        AUTO RECOVERY: DENIED
+</pre><p>Rust implements a bounded versioned binary ledger of one-use challenges, unique successor IDs and strictly advancing highwater epochs, checked against the original signed witness pair and frozen prefix. Eleven regression cases target tampered signatures, historical-prefix changes, torn journal tails, corrupted SHA-256 chains, competing writers, stale retained tips, reused successor challenges and source corruption.</p><p class="note"><strong>Scope:</strong> The append is locally synchronized, but cross-machine crash atomicity, independently retained key and highwater authority, and adversarial replacement of both ledger and caller pin remain unqualified. No operational authorization or recovery is permitted.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/DurableWitnessEnrollment.lean">Lean proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/durable_witness_enrollment.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/durable_witness_enrollment.rs">11 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
