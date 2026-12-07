@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08150a"><title>OaSIs · AETHER-608</title><style>:root{color-scheme:dark}*{box-sizing:border-box}html{background:#060e08}body{margin:0;color:#e7ffeb;background:radial-gradient(ellipse at 50% 24%,#164c27 0%,#0c2614 48%,#060e08 100%);font:16px/1.65 system-ui,sans-serif;min-height:100vh}main{width:min(920px,calc(100% - 36px));margin:8vh auto}.tag{color:#a6ffac;letter-spacing:.22em;font:700 12px monospace}h1{font-size:clamp(45px,9vw,88px);line-height:1;margin:12px 0}h2{font-size:clamp(20px,3vw,29px)}p{max-width:75ch}a{color:#b5ffc0}.pill{display:inline-block;border:1px solid #427d4c;color:#b5ffc0;margin:6px 7px 6px 0;padding:7px 11px;border-radius:8px;font:700 12px monospace}pre{padding:24px;background:#051409d9;border:1px solid #3b824c;border-radius:14px;color:#b4ffc0;overflow-x:auto;line-height:1.7}footer{font:13px/1.7 monospace;color:#a0b9a4;margin:38px 0}.note{font-size:14px;color:#a2bda7}</style></head><body><main><div class="tag">OaSIs / AETHER / DOCUMENTARY REPLAY</div><h1>AETHER-608</h1><h2>Persistent custodian enrollment consumption</h2><p>Frozen AETHER-607 enrollment readback flows through a one-use challenge, strict retained journal head, SHA-256 receipt ancestry, and durable append/readback boundary.</p><div><span class="pill">16 REGRESSIONS COMMITTED</span><span class="pill">CI UNVERIFIED</span><span class="pill">CUSTODY HOLD</span><span class="pill">ACT DENIED</span></div><pre>
+          AETHER-607 DUAL READBACK
+                     |
+             P-256 enrollment
+                     |
+           One-use consumption
+                     |
+      +--------------+-------------+
+      |                            |
+  Retained prior tip        Historical highwater
+      +--------------+-------------+
+                     |
+              Local writer lock
+                     |
+            SHA-256 receipt append
+                     |
+              Exact tip readback
+                     |
+              DOCUMENTARY ONLY
+              CUSTODY: HOLD
+</pre><p>Fail-closed conditions include conflicting writers, repeated challenges, repeated enrollments, invalid predecessor ancestry, truncated journals, corrupted hash chains and rollback below previously retained highwater.</p><p class="note">The local lock and retained caller-supplied pins do not prove independent historical custody, atomic external finality, or authentic external time.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/src/custodian_consumption_608.rs">Rust implementation</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/aether/rust/tests/aether608_custodian_consumption.rs">Regression tests</a> · <a href="../607/">AETHER-607</a> · <a href="../../">OaSIs home</a></p><footer>Three witnesses conserve frozen enrollment.<br>Six boundaries reconcile historical ancestry.<br>Nine commitments preserve HOLD.<p>Hegemonic. Diodic. Temporal.</p></footer></main></body></html>
