@@ -93,7 +93,7 @@ theorem reused_challenge_denied
   intro h
   exact h.challengeUnused replayed
 
-theorem shared_control_domain_denied
+theorem witness_succession_shared_control_domain_denied
     (a b : SignedWitnessHead) (used : List Nat) (frozen : List Nat)
     (same : a.controlDomain = b.controlDomain) :
     ¬ WitnessSuccessionGate a b used frozen := by
