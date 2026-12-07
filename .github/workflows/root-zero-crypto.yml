@@ -1,0 +1,28 @@
+name: Root 0 concrete cryptographic verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - "root-0/rust/**"
+      - ".github/workflows/root-zero-crypto.yml"
+  pull_request:
+    paths:
+      - "root-0/rust/**"
+      - ".github/workflows/root-zero-crypto.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cryptographic-receipts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format verification
+        run: cargo fmt --manifest-path root-0/rust/Cargo.toml --all -- --check
+      - name: Clippy strict
+        run: cargo clippy --manifest-path root-0/rust/Cargo.toml --all-targets -- -D warnings
+      - name: Run Root 0 cryptographic adversarial tests
+        run: cargo test --manifest-path root-0/rust/Cargo.toml --all-targets --verbose
