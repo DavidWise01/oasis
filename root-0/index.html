@@ -19,4 +19,19 @@
 six directed links
 interaction(a,b) = −interaction(b,a)
 total(transfer(s, a, b, δ)) = total(s)
-total(initial) = 0</pre><p>The transfer theorem proves conservation <em>because equal amounts are subtracted and added by definition</em>. It does not establish gravitational, vacuum, or energy conservation as a physical law.</p><div class="pill">23 THEOREMS AUTHORED IN TOTAL</div><div class="pill">LEAN CI QUALIFICATION REQUIRED</div><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/ThreeBody.lean">ThreeBody.lean — interaction and conservation proof</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean CI results</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+total(initial) = 0</pre><p>The transfer theorem proves conservation <em>because equal amounts are subtracted and added by definition</em>. It does not establish gravitational, vacuum, or energy conservation as a physical law.</p><div class="pill">23 EARLIER THEOREMS + 9 HISTORY THEOREMS</div><div class="pill">LEAN CI STATUS IN WORKFLOW</div><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/ThreeBody.lean">ThreeBody.lean — interaction and conservation proof</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean CI results</a></p></section><section id="finite-histories"><h2>Arbitrary finite histories — Lean induction</h2><p><strong>Root 0 now defines a finite sequence of directed transfers.</strong> A move contains a source, target, and integer amount. The <code>runHistory</code> function applies each move in order. The proof uses induction on the transfer list, generalizing the starting distribution.</p><pre>ROOT 0 — FINITE HISTORY
+
+    initial = (−1, 0, +1)
+           │
+       Move 1: a → b
+           │
+       Move 2: b → c
+           │
+          ⋮
+           │
+       Move n: c → a
+           │
+    total remains zero
+
+∀ state history,
+  total (runHistory state history) = total state</pre><p>Further proved identities concern empty histories, execution of the first transfer before the tail, concatenation of histories, conserved prefixes, agreement of totals between histories, reversed histories, and two arbitrary histories composed together.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/Histories.lean">Histories.lean — complete inductive proof</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-lean.yml">Lean verification workflow</a></p><p class="note">Mathematical theorem only: the transfer rule conserves total by its construction. It does not establish a new physical law or experimentally validate the Planck–Casimir–Kelvin model.</p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
