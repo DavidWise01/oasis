@@ -300,3 +300,6 @@ pub mod witness_domains;
 
 /// Signed multi-epoch witness succession with exact retained ancestry; HOLD.
 pub mod witness_succession;
+
+/// Persistent one-use successor-enrollment receipt journal; documentary HOLD.
+pub mod successor_consumption;
