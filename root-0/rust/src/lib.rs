@@ -297,3 +297,6 @@ pub mod external_recovery;
 
 /// Dual enrolled witness checkpoint verification (documentary HOLD).
 pub mod witness_domains;
+
+/// Signed multi-epoch witness succession with exact retained ancestry; HOLD.
+pub mod witness_succession;
