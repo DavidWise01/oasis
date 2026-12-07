@@ -227,4 +227,23 @@ ROOT 0 CANONICAL RECEIPTS
        DOCUMENTARY CONSISTENCY ONLY
        INDEPENDENT CUSTODY: HOLD
        PHYSICAL ACT: DENIED
-</pre><p>The Rust implementation provides a bounded binary journal of domain-separated receipts with monotonic epochs, one-use successor identities and challenge nonces, inherited source commitments, SHA-256 ancestry, exclusive local writer lock and file/directory synchronization. It refuses torn tails, corrupt ancestry, stale retained tips and competing writers without repairing the original records.</p><p class="note"><strong>Qualification boundary:</strong> A local write lock and caller-retained tip do not prove truly independent custody or crash-atomic multi-domain persistence. Any one-store rollback together with its supplied checkpoint remains outside the qualified boundary, so automated recovery remains denied.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/SuccessorConsumption.lean">Lean successor-consumption proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/successor_consumption.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/successor_consumption.rs">12 adversarial tests</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-crypto.yml">Rust workflow</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>The Rust implementation provides a bounded binary journal of domain-separated receipts with monotonic epochs, one-use successor identities and challenge nonces, inherited source commitments, SHA-256 ancestry, exclusive local writer lock and file/directory synchronization. It refuses torn tails, corrupt ancestry, stale retained tips and competing writers without repairing the original records.</p><p class="note"><strong>Qualification boundary:</strong> A local write lock and caller-retained tip do not prove truly independent custody or crash-atomic multi-domain persistence. Any one-store rollback together with its supplied checkpoint remains outside the qualified boundary, so automated recovery remains denied.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/SuccessorConsumption.lean">Lean successor-consumption proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/successor_consumption.rs">Rust journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/successor_consumption.rs">12 adversarial tests</a> · <a href="https://github.com/DavidWise01/oasis/actions/workflows/root-zero-crypto.yml">Rust workflow</a></p></section><section id="signed-successor-highwater"><h2>Root 0 — Signed Successor Highwater & Cross-Run Replay</h2><p>The next Lean module defines a signed retained successor highwater boundary with conditional signature verification, independently pinned external commitment, exact epoch and journal tip, and preserved original ancestry. Twelve proofs establish that a stale or altered history, forged signature predicate or missing retained pin rejects the specified admission.</p><pre>
+      ROOT 0 SUCCESSOR JOURNAL
+                   |
+        SHA-256 COMPLETE BYTES
+                   |
+      P-256 SIGNED HIGHWATER
+                   |
+       +-----------+-----------+
+       |                       |
+  HISTORICAL PIN          ORIGINAL SOURCE
+  ORDINAL + EPOCH         ORIGINAL ANCESTRY
+  EXACT BYTE SHA          FROZEN TIP
+       +-----------+-----------+
+                   |
+            EXACT READBACK
+                   |
+           DOCUMENTARY REVIEW
+           INDEPENDENT CUSTODY HOLD
+           AUTO RECOVERY DENIED
+</pre><p>Rust checks actual P-256 signatures on a fixed domain-separated checkpoint message and compares raw original journal bytes, ordinal, highwater, tip, and inherited ancestry against a separately supplied historical pin. Fourteen adversarial tests cover corrupted or truncated journals, competing signed tips, stale floors, substituted historical pins, missing files and invalid signatures.</p><p class="note"><strong>Limit:</strong> The checkpoint pin and verifying key remain supplied trust inputs. Repeated local reads cannot establish independent custody, transport, or crash-atomic cross-store preservation. Documentary consistency never releases physical authority.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/SignedSuccessorHighwater.lean">Lean proof</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/signed_successor_highwater.rs">Rust signed readback</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/signed_successor_highwater.rs">14 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
