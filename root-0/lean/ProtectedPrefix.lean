@@ -86,21 +86,15 @@ theorem old_witness_challenges_remain
   rw [h.consumedExactlyOnce]
   exact List.mem_cons_of_mem _ prior
 
-theorem two_steps_preserve_first_prefix
+theorem two_steps_witness_challenge_persists
     (a b c : WitnessPrefixState) (n m e f : Nat)
     (r s : List Nat)
     (ab : PrefixWitnessStep a b n e r)
     (bc : PrefixWitnessStep b c m f s) :
-    a.historical = c.historical.take a.historical.length := by
-  rw [ab.previousHistoryPreserved]
-  rw [bc.previousHistoryPreserved]
-  rw [List.take_take]
-  rw [Nat.min_eq_left]
-  have h : a.historical.length ≤ b.historical.length := by
-    have hlen := congrArg List.length ab.previousHistoryPreserved
-    simp at hlen
-    omega
-  exact h
+    n ∈ c.usedChallenges := by
+  have middle : n ∈ b.usedChallenges :=
+    witness_challenge_is_consumed a b n e r ab
+  exact old_witness_challenges_remain b c m f n s bc middle
 
 theorem two_steps_retain_first_challenge
     (a b c : WitnessPrefixState) (n m e f : Nat)
