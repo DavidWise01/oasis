@@ -44,11 +44,12 @@ fn evidence_case()->EvidenceCase{
         .to_encoded_point(false).as_bytes().to_vec();
     let key_b=VerifyingKey::from(&SigningKey::from_slice(&[27u8;32]).unwrap())
         .to_encoded_point(false).as_bytes().to_vec();
+    let frozen_head_sha=base.retained_sha;
     let make=|id,domain|CustodyRecord{
         authority_id:[id;32],control_domain:[domain;32],
         enrollment_epoch:1,retained_ordinal:s.ordinal,
         retained_epoch:s.highwater_epoch,retained_tip:s.tip,
-        historical_head_sha256:base.retained_sha,
+        historical_head_sha256:frozen_head_sha,
         enrollment_signature:[0;64],checkpoint_signature:[0;64],
     };
     let path_a=base.frozen_path.with_extension("custody-a");
