@@ -327,3 +327,6 @@ pub mod authenticated_custody_evidence;
 
 /// Signed highwater succession with externally pinned predecessor; HOLD.
 pub mod custody_highwater_succession;
+
+/// Durable one-use signed custody succession, documentary HOLD.
+pub mod durable_custody_succession;
