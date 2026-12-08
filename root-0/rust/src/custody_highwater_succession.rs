@@ -85,8 +85,8 @@ pub struct SuccessorPin<'a>{
     pub signed_succession_sha256:[u8;32],
     pub retained_minimum_epoch:u64,
     pub retained_minimum_ordinal:u64,
-    /// Proof of custody must come from an independently controlled system.
-    /// This read-only gate does not elevate any supplied assertion to custody.
+    // Proof of custody must come from an independently controlled system.
+    // This read-only gate does not elevate any supplied assertion to custody.
 }
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Verdict{
