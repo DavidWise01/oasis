@@ -56,3 +56,6 @@ jobs:
 
       - name: Retained signed enrollment highwater cross-session tests
         run: cargo test --manifest-path root-0/rust/Cargo.toml --test retained_enrollment_highwater -- --test-threads=1
+
+      - name: Dual witness retained enrollment highwater adversarial checks
+        run: cargo test --manifest-path root-0/rust/Cargo.toml --test dual_witness_enrollment_highwater -- --test-threads=1
