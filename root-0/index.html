@@ -381,4 +381,29 @@ ROOT 0 CANONICAL RECEIPTS
           DOCUMENTARY CONSISTENCY
           INDEPENDENT CUSTODY: HOLD
           AUTO RECOVERY: DENIED
-</pre><p>Rust now verifies separate P-256 signatures on each authority's enrollment and historical checkpoint record and requires exact, pinned raw record bytes across repeated reads. Thirteen adversarial tests cover conflicting valid histories, forgery, missing records, substituted identities, truncated records, stale highwater and original journal corruption.</p><p class="note"><strong>Limits:</strong> Two signed local records and caller-provided pins cannot prove independently administered external custody or rollback-resistant multi-machine storage. No recovery, repair or physical act is authorized. Separate protected custodial retention must be observed before finality is qualified.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/AuthenticatedCustodyEvidence.lean">Lean custody proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/authenticated_custody_evidence.rs">Rust custody verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/authenticated_custody_evidence.rs">13 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>Rust now verifies separate P-256 signatures on each authority's enrollment and historical checkpoint record and requires exact, pinned raw record bytes across repeated reads. Thirteen adversarial tests cover conflicting valid histories, forgery, missing records, substituted identities, truncated records, stale highwater and original journal corruption.</p><p class="note"><strong>Limits:</strong> Two signed local records and caller-provided pins cannot prove independently administered external custody or rollback-resistant multi-machine storage. No recovery, repair or physical act is authorized. Separate protected custodial retention must be observed before finality is qualified.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/AuthenticatedCustodyEvidence.lean">Lean custody proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/authenticated_custody_evidence.rs">Rust custody verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/authenticated_custody_evidence.rs">13 adversarial tests</a></p></section><section id="custody-highwater-succession"><h2>Root 0 — Signed Custody Highwater Succession and Rollback Review</h2><p>The new Lean succession boundary contains twelve theorems requiring exact predecessor custody ancestry, two authorization signatures, a later successor epoch, monotonic retained ordinal and a frozen original historical tip. It rejects stale epochs, changed parent receipts, forged signature predicates, shared domains, replayed challenges in the model and a missing externally retained pin.</p><pre>
+    ORIGINAL ROOT 0 ENROLLMENT JOURNAL
+                    |
+     SIGNED RETAINED HIGHWATER (FROZEN)
+                    |
+       AUTHORITY A + AUTHORITY B
+       AUTHENTICATED RECORD REVIEW
+                    |
+       EXACT PREDECESSOR RAW SHA-256
+                    |
+         +----------+----------+
+         |                     |
+      SIGNATURE A          SIGNATURE NEW
+      PREDECESSOR          SUCCESSOR
+         +----------+----------+
+                    |
+       LATER EPOCH / ORIGINAL TIP
+                    |
+         RETAINED EXTERNAL PIN
+                    |
+          CROSS-SESSION READBACK
+                    |
+         DOCUMENTARY CONSISTENCY
+         INDEPENDENT CUSTODY: HOLD
+         RECOVERY: DENIED
+</pre><p>The Rust verifier reads already signed P-256 custodian evidence, verifies both authorization signatures over one canonical successor record, matches the exact signed predecessor bytes and original highwater, and rejects rollback, changed ancestry, forged signatures and missing or truncated documents. Thirteen synthetic adversarial tests were committed.</p><p class="note"><strong>Evidence limit:</strong> a caller-owned successor pin and file-backed custody records are not independent protected archival retention. This phase only proves conditional logical constraints and cryptographic documentary consistency, not external custodial finality or a durable one-use successor challenge. Recovery and physical actions stay denied.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/CustodyHighwaterSuccession.lean">Lean proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/custody_highwater_succession.rs">Rust succession verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/custody_highwater_succession.rs">13 regression tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
