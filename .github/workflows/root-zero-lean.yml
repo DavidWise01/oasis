@@ -46,8 +46,9 @@ jobs:
           LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/ProtectedPrefix.olean root-0/lean/ProtectedPrefix.lean
           LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/WitnessHighwaterSuccession.olean root-0/lean/WitnessHighwaterSuccession.lean
           LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/DurableWitnessEnrollment.olean root-0/lean/DurableWitnessEnrollment.lean
-          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" root-0/lean/RetainedEnrollmentHighwater.lean
-          if grep -nE '^[[:space:]]*(sorry|admit|axiom)([[:space:]]|$)' root-0/lean/{RootZero,ThreeBody,Histories,Reversibility,OrderReplay,RetainedReceipts,SignedCommitments,ConcreteBoundary,OneUseHighwater,ExternalRecovery,WitnessDomains,WitnessSuccession,SuccessorConsumption,SignedSuccessorHighwater,ProtectedPrefix,WitnessHighwaterSuccession,DurableWitnessEnrollment,RetainedEnrollmentHighwater}.lean; then
+          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" -o root-0/lean/RetainedEnrollmentHighwater.olean root-0/lean/RetainedEnrollmentHighwater.lean
+          LEAN_PATH="root-0/lean" "$HOME/.elan/bin/lean" root-0/lean/DualWitnessEnrollmentHighwater.lean
+          if grep -nE '^[[:space:]]*(sorry|admit|axiom)([[:space:]]|$)' root-0/lean/{RootZero,ThreeBody,Histories,Reversibility,OrderReplay,RetainedReceipts,SignedCommitments,ConcreteBoundary,OneUseHighwater,ExternalRecovery,WitnessDomains,WitnessSuccession,SuccessorConsumption,SignedSuccessorHighwater,ProtectedPrefix,WitnessHighwaterSuccession,DurableWitnessEnrollment,RetainedEnrollmentHighwater,DualWitnessEnrollmentHighwater}.lean; then
             echo "Unexpected proof placeholder or local axiom"
             exit 1
           fi
