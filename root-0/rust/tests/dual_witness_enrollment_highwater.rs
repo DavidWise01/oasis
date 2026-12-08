@@ -116,7 +116,7 @@ fn dual_denied(c:&DualCase,ordinal:u64,tip:[u8;32],floor:u64,reason:&str){
     dual_denied(&c,0,dual_head::GENESIS,2,"ORIGINAL_HIGHWATER_REJECTED");
 }
 #[test]fn dual_stale_epoch_floor_denied(){
-    let c=dual_case();dual_denied(&c,0,dual_head::GENESIS,3,"DUAL_EPOCH_ROLLBACK");
+    let c=dual_case();dual_denied(&c,0,dual_head::GENESIS,c.a.epoch+1,"DUAL_EPOCH_ROLLBACK");
 }
 #[test]fn dual_torn_tail_denied(){
     let c=dual_case();assert!(c.consume(0,dual_head::GENESIS,2).documentary_consistent);
