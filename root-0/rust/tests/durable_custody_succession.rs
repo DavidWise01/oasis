@@ -63,7 +63,7 @@ fn denied025(c:&Case025,o:u64,t:[u8;32],f:u64,expected:&str){
     assert!(!v.independent_custody&&!v.may_recover&&!v.physical_act_allowed);
     let state=durable025::inspect(&c.receipts).unwrap();
     assert_eq!(state.ordinal,1);
-    assert_eq!(state.epoch,3);
+    assert_eq!(state.epoch,c.original.signed.successor_epoch);
     assert!(state.consumed.contains(&sha256(&fs::read(&c.original.path).unwrap())));
 }
 #[test]fn durable025_duplicate_across_sessions_denied(){
@@ -96,7 +96,7 @@ fn denied025(c:&Case025,o:u64,t:[u8;32],f:u64,expected:&str){
 }
 #[test]fn durable025_successor_floor_denied(){
     let c=case025();
-    denied025(&c,0,durable025::GENESIS,4,"CUSTODY_SUCCESSOR_EPOCH_ROLLBACK");
+    denied025(&c,0,durable025::GENESIS,c.original.signed.successor_epoch+1,"CUSTODY_SUCCESSOR_EPOCH_ROLLBACK");
     assert!(!c.receipts.exists());
 }
 #[test]fn durable025_missing_source_denied(){
