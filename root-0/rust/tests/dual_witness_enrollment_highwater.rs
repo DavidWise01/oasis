@@ -60,7 +60,7 @@ impl DualCase{
             signer_key_sha256:sha256(&self.base.signer_key),
             minimum_ordinal:self.base.min_ordinal,
             minimum_epoch:self.base.min_epoch,
-            original_prefix_sha256:sha256(&self.base.base.base.retained_prefix),
+            original_prefix_sha256:sha256(&self.base.base.base.base.retained_prefix),
         };
         dual_head::consume(&self.ledger,&self.base.base.ledger,
             &self.base.frozen_path,&retained,
