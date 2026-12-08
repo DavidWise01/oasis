@@ -406,4 +406,29 @@ ROOT 0 CANONICAL RECEIPTS
          DOCUMENTARY CONSISTENCY
          INDEPENDENT CUSTODY: HOLD
          RECOVERY: DENIED
-</pre><p>The Rust verifier reads already signed P-256 custodian evidence, verifies both authorization signatures over one canonical successor record, matches the exact signed predecessor bytes and original highwater, and rejects rollback, changed ancestry, forged signatures and missing or truncated documents. Thirteen synthetic adversarial tests were committed.</p><p class="note"><strong>Evidence limit:</strong> a caller-owned successor pin and file-backed custody records are not independent protected archival retention. This phase only proves conditional logical constraints and cryptographic documentary consistency, not external custodial finality or a durable one-use successor challenge. Recovery and physical actions stay denied.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/CustodyHighwaterSuccession.lean">Lean proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/custody_highwater_succession.rs">Rust succession verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/custody_highwater_succession.rs">13 regression tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>The Rust verifier reads already signed P-256 custodian evidence, verifies both authorization signatures over one canonical successor record, matches the exact signed predecessor bytes and original highwater, and rejects rollback, changed ancestry, forged signatures and missing or truncated documents. Thirteen synthetic adversarial tests were committed.</p><p class="note"><strong>Evidence limit:</strong> a caller-owned successor pin and file-backed custody records are not independent protected archival retention. This phase only proves conditional logical constraints and cryptographic documentary consistency, not external custodial finality or a durable one-use successor challenge. Recovery and physical actions stay denied.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/CustodyHighwaterSuccession.lean">Lean proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/custody_highwater_succession.rs">Rust succession verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/custody_highwater_succession.rs">13 regression tests</a></p></section><section id="durable-custody-succession-025"><h2>Root 0 — Durable One-Use Custody Succession 025</h2><p>Ten new Lean theorems specify one-use signed custody succession, unchanged original historical tip, advancing epochs, a fresh receipt tip, and challenge retention across sessions. The mathematical model assumes authorization and signed custody evidence rather than establishing independent administration.</p><pre>
+  SIGNED EXTERNAL HISTORICAL HIGHWATER
+                   |
+     AUTHORITY A + AUTHORITY B VERIFIED
+                   |
+       EXACT DUAL-SIGNED SUCCESSOR
+                   |
+    SHA-256(SIGNED SUCCESSION BYTES)
+           = ONE-USE CHALLENGE
+                   |
+          EXCLUSIVE WRITER LOCK
+                   |
+     EXACT PREDECESSOR / ORIGINAL TIP
+                   |
+     MONOTONE EPOCH + EXPECTED PRIOR TIP
+                   |
+            SHA-256 APPEND
+                   |
+        FSYNC FILE + DIRECTORY
+                   |
+         FULL JOURNAL READBACK
+                   |
+       DOCUMENTARY CONSISTENCY
+       INDEPENDENT CUSTODY: HOLD
+       AUTOMATIC RECOVERY: DENIED
+</pre><p>The Rust implementation appends a bounded journal receipt binding successor identity, exact signed parent SHA-256, frozen original highwater and tip, next epoch, expected previous receipt and the one-use challenge. Thirteen adversarial tests exercise replay, forged signatures, substituted ancestry, missing sources, torn receipts, corrupted hashes, stale floors and competing writers.</p><p class="note"><strong>Evidence boundary:</strong> local fsync and caller-retained tips do not prove independent custody, remote rollback protection or atomic publication across authorities. No physical act or original historical recovery is allowed. A new signature record can create a different challenge, so successor-identity reuse is separately rejected by the journal.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/DurableCustodySuccession.lean">Lean proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/durable_custody_succession.rs">Rust one-use journal</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/durable_custody_succession.rs">13 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
