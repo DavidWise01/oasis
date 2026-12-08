@@ -98,8 +98,10 @@ theorem dual_witness_challenge_reuse_denied
   intro second
   have prior : w.challenge ∈ b.used :=
     dual_witness_challenge_consumed p a b w first
-  rw [same] at prior
-  exact second.freshChallenge prior
+  have replayed : v.challenge ∈ b.used := by
+    rw [same]
+    exact prior
+  exact second.freshChallenge replayed
 
 theorem dual_witness_shared_domain_denied
     (p : RetainedEnrollmentHead) (a b : DualWitnessState)
