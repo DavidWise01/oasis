@@ -58,14 +58,14 @@ impl CustodyRecord {
             return Err("CUSTODY_RECORD_SCHEMA_OR_LENGTH");
         }
         let mut i=HEAD_DOMAIN.len();
-        let mut field=||{let mut x=[0u8;32];x.copy_from_slice(&data[i..i+32]);i+=32;x};
-        let authority_id=field();
-        let control_domain=field();
+        let field=|at:&mut usize|{let mut x=[0u8;32];x.copy_from_slice(&data[*at..*at+32]);*at+=32;x};
+        let authority_id=field(&mut i);
+        let control_domain=field(&mut i);
         let enrollment_epoch=u64::from_be_bytes(data[i..i+8].try_into().map_err(|_|"CUSTODY_RECORD_LENGTH")?);i+=8;
         let retained_ordinal=u64::from_be_bytes(data[i..i+8].try_into().map_err(|_|"CUSTODY_RECORD_LENGTH")?);i+=8;
         let retained_epoch=u64::from_be_bytes(data[i..i+8].try_into().map_err(|_|"CUSTODY_RECORD_LENGTH")?);i+=8;
-        let retained_tip=field();
-        let historical_head_sha256=field();
+        let retained_tip=field(&mut i);
+        let historical_head_sha256=field(&mut i);
         let mut enrollment_signature=[0;64];enrollment_signature.copy_from_slice(&data[i..i+64]);i+=64;
         let mut checkpoint_signature=[0;64];checkpoint_signature.copy_from_slice(&data[i..i+64]);
         Ok(Self{authority_id,control_domain,enrollment_epoch,retained_ordinal,
