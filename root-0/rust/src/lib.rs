@@ -321,3 +321,6 @@ pub mod retained_enrollment_highwater;
 
 /// Two pinned P-256 witness signatures with durable one-use challenge receipts; HOLD.
 pub mod dual_witness_enrollment_highwater;
+
+/// Authenticated P-256 custody evidence; documentary only, custody HOLD.
+pub mod authenticated_custody_evidence;
