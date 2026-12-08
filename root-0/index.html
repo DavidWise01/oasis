@@ -333,4 +333,29 @@ ROOT 0 CANONICAL RECEIPTS
            DOCUMENTARY REVIEW
            INDEPENDENT CUSTODY: HOLD
            RECOVERY: DENIED
-</pre><p>The Rust implementation verifies a domain-separated P-256 signature over the exact signed highwater fields, checks an independently supplied raw SHA-256 pin, and rereads the complete successor journal. Twelve synthetic adversarial tests cover forged signatures, stale retained epoch or ordinal, competing signed tips, substituted historical prefixes, missing or torn records, and changed journal digest.</p><p class="note"><strong>Limits:</strong> The trusted checkpoint pin and enrollment key are caller supplied. Read-only local comparisons do not establish independent custody, rollback-protected remote retention, or atomic cross-domain publication. Documentary consistency never authorizes recovery or physical acts.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/RetainedEnrollmentHighwater.lean">Lean proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/retained_enrollment_highwater.rs">Rust verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/retained_enrollment_highwater.rs">12 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
+</pre><p>The Rust implementation verifies a domain-separated P-256 signature over the exact signed highwater fields, checks an independently supplied raw SHA-256 pin, and rereads the complete successor journal. Twelve synthetic adversarial tests cover forged signatures, stale retained epoch or ordinal, competing signed tips, substituted historical prefixes, missing or torn records, and changed journal digest.</p><p class="note"><strong>Limits:</strong> The trusted checkpoint pin and enrollment key are caller supplied. Read-only local comparisons do not establish independent custody, rollback-protected remote retention, or atomic cross-domain publication. Documentary consistency never authorizes recovery or physical acts.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/RetainedEnrollmentHighwater.lean">Lean proofs</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/retained_enrollment_highwater.rs">Rust verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/retained_enrollment_highwater.rs">12 adversarial tests</a></p></section><section id="dual-witness-enrollment-highwater"><h2>Root 0 — Dual Signed Enrollment Highwater</h2><p>Root 0 adds a Lean model requiring two distinct witness identities, separate labeled control domains, a shared retained highwater, and exact historical ordinal, epoch, tip and challenge. The twelve logical theorems prove conditional agreement, one-use challenge preservation, and rejection of competing tips, replayed challenges, stale epochs, shared domains, missing signatures and missing attestations.</p><pre>
+           ORIGINAL ENROLLMENT JOURNAL
+                       |
+             SIGNED RETAINED HIGHWATER
+                       |
+           EXACT SHA-256 HISTORY PIN
+                       |
+       +---------------+---------------+
+       |                               |
+   WITNESS A                         WITNESS B
+   P-256 SIGNATURE                   P-256 SIGNATURE
+   ENROLLED KEY A                    ENROLLED KEY B
+       +---------------+---------------+
+                       |
+             EXACT HEAD / NONCE MATCH
+                       |
+             EXCLUSIVE WRITER LOCK
+                       |
+             SHA-256 ONE-USE JOURNAL
+                       |
+             FSYNC / COMPLETE READBACK
+                       |
+           DOCUMENTARY CONSISTENCY ONLY
+           INDEPENDENT CUSTODY: HOLD
+           AUTO RECOVERY: DENIED
+</pre><p>A new Rust verifier checks both real P-256 signatures against the frozen checkpoint digest, distinct pinned keys and control domains, the original signed enrollment source, and a bounded append-only one-use receipt journal. Fourteen adversarial tests cover signature forgery, conflicting signed heads, duplicated challenges, stale tips and epochs, missing sources, torn receipt tails, corrupted hashes and competing writer locks.</p><p class="note"><strong>Qualification boundary:</strong> Different signing keys and externally supplied Boolean attestations do not prove independent administration. A locally persisted one-use journal can still be rolled back with a caller-held checkpoint, and cross-domain atomic durability is not demonstrated. No recovery or physical act is authorized.</p><p><a href="https://github.com/DavidWise01/oasis/blob/main/root-0/lean/DualWitnessEnrollmentHighwater.lean">Lean theorems</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/src/dual_witness_enrollment_highwater.rs">Rust dual signature verifier</a> · <a href="https://github.com/DavidWise01/oasis/blob/main/root-0/rust/tests/dual_witness_enrollment_highwater.rs">14 adversarial tests</a></p></section><footer>Three forms · one balanced assignment · no unproven physical authority. Hegemonic. Diodic. Temporal.</footer></main></body></html>
