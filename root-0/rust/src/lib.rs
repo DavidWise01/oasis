@@ -324,3 +324,6 @@ pub mod dual_witness_enrollment_highwater;
 
 /// Authenticated P-256 custody evidence; documentary only, custody HOLD.
 pub mod authenticated_custody_evidence;
+
+/// Signed highwater succession with externally pinned predecessor; HOLD.
+pub mod custody_highwater_succession;
