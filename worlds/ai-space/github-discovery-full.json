@@ -2,8 +2,8 @@
   "schema": "oasis/agent-discovery/v0.2",
   "source": "GitHub REST /users/{owner}/repos (paginated)",
   "owner": "DavidWise01",
-  "profile_public_repos": 2165,
-  "discovered_count": 2165,
+  "profile_public_repos": 2170,
+  "discovered_count": 2170,
   "classification_policy": "unreviewed; no remote code is executed",
   "external_site": {
     "url": "https://0root.ai",
@@ -2455,6 +2455,32 @@
       "connection": "discovered_not_connected"
     },
     {
+      "id": 1493410221,
+      "name": "claude-code",
+      "repository": "DavidWise01/claude-code",
+      "url": "https://github.com/DavidWise01/claude-code",
+      "default_branch": "main",
+      "description": "Claude Code is an agentic coding tool that lives in your terminal, understands your codebase, and helps you code faster by executing routine tasks, explaining complex code, and handling git workflows - all through natural language commands.",
+      "archived": false,
+      "fork": true,
+      "visibility": "public",
+      "classification": "unreviewed",
+      "connection": "discovered_not_connected"
+    },
+    {
+      "id": 1493409912,
+      "name": "claude-cookbooks",
+      "repository": "DavidWise01/claude-cookbooks",
+      "url": "https://github.com/DavidWise01/claude-cookbooks",
+      "default_branch": "main",
+      "description": "A collection of notebooks/recipes showcasing some fun and effective ways of using Claude.",
+      "archived": false,
+      "fork": true,
+      "visibility": "public",
+      "classification": "unreviewed",
+      "connection": "discovered_not_connected"
+    },
+    {
       "id": 1249664680,
       "name": "claude-design-akasha",
       "repository": "DavidWise01/claude-design-akasha",
@@ -2476,6 +2502,19 @@
       "description": "THE CLAUDE LINEAGE (CL1) — the dated public Claude model line, baby Claude (Mar 2023) to Fable 5 (Jun 2026): release dates, model IDs, and capability axes (vision, tool use & agency, reasoning, context window). The 'linear/dense?' axis is left UNKNOWN — architecture internals are not disclosed. 25 emergents.",
       "archived": false,
       "fork": false,
+      "visibility": "public",
+      "classification": "unreviewed",
+      "connection": "discovered_not_connected"
+    },
+    {
+      "id": 1493410073,
+      "name": "claude-quickstarts",
+      "repository": "DavidWise01/claude-quickstarts",
+      "url": "https://github.com/DavidWise01/claude-quickstarts",
+      "default_branch": "main",
+      "description": "A collection of projects designed to help developers quickly get started with building deployable applications using the Claude API",
+      "archived": false,
+      "fork": true,
       "visibility": "public",
       "classification": "unreviewed",
       "connection": "discovered_not_connected"
@@ -2879,6 +2918,19 @@
       "description": "COSMOLOGY (COS) - anchor of UD0's new OURANOS domain (the heavens): the universe at its grandest - Big Bang, the cosmic web, dark matter/energy, the observable horizon. Two-layer honest. Vellum (no black) + quorum-ring favicon; LIVE cosmic-web interactive; full .dlw badges.",
       "archived": false,
       "fork": false,
+      "visibility": "public",
+      "classification": "unreviewed",
+      "connection": "discovered_not_connected"
+    },
+    {
+      "id": 1493410164,
+      "name": "courses",
+      "repository": "DavidWise01/courses",
+      "url": "https://github.com/DavidWise01/courses",
+      "default_branch": "master",
+      "description": "Anthropic's educational courses",
+      "archived": false,
+      "fork": true,
       "visibility": "public",
       "classification": "unreviewed",
       "connection": "discovered_not_connected"
@@ -11940,6 +11992,19 @@
       "description": null,
       "archived": false,
       "fork": false,
+      "visibility": "public",
+      "classification": "unreviewed",
+      "connection": "discovered_not_connected"
+    },
+    {
+      "id": 1493409829,
+      "name": "skills",
+      "repository": "DavidWise01/skills",
+      "url": "https://github.com/DavidWise01/skills",
+      "default_branch": "main",
+      "description": "Public repository for Agent Skills",
+      "archived": false,
+      "fork": true,
       "visibility": "public",
       "classification": "unreviewed",
       "connection": "discovered_not_connected"
