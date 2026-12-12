@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>UEP-SOV-001 · State sovereignty</title><style>body{background:#101714;color:#e6f5eb;font:16px system-ui;margin:auto;max-width:950px;padding:24px}h1,h2,a{color:#89efa3}section{border:1px solid #38654b;border-radius:12px;padding:18px;margin:16px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#17251d;padding:14px}button,input{font:inherit;padding:10px;margin:5px;border:1px solid #56876a;border-radius:6px;background:#192e22;color:#e6f5eb}label{display:block}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px;border-bottom:1px solid #38654b}.scroll{overflow:auto}small{color:#b7c9bd}</style><h1>UEP-SOV-001 · State sovereignty</h1><p>Centralized states · Federated interoperability · Portable individuals</p><section><h2>Five protected accounts</h2><p>A: Universal base · B: Equal public dividend · C: Voluntary contribution compensation · D: Restitution · E: Intergenerational inheritance.</p><p>One eligible identity, one state per period. Base claims are independent of data sharing. Data licensing requires consent. This standalone synthetic snapshot does not invoke or modify the sealed UEP Rust engine.</p></section><section><h2>Two-state settlement laboratory</h2><p>Four fictional UUIDs. Integer cents. Adjust authorized synthetic receipts for Minnesota; Wisconsin is an independent control.</p><label>MN base funding (cents) <input id="base" type="number" min="0" max="1000000000" value="80000"></label><label>MN public dividend funding (cents) <input id="dividend" type="number" min="0" max="1000000000" value="10000"></label><label>MN contribution funding (cents) <input id="contribution" type="number" min="0" max="1000000000" value="12000"></label><button id="run">Settle fixture</button><button id="export">Export synthetic JSON</button><p id="status" role="status"></p><div class="scroll"><table><thead><tr><th>State</th><th>Base paid</th><th>Base arrears</th><th>Dividend</th><th>Contribution paid</th><th>Held contribution</th></tr></thead><tbody id="rows"></tbody></table></div><pre id="out"></pre></section><section><h2>Qualification</h2><pre id="tests"></pre><small>Test results run in this browser when loaded. Source-level JS qualification also ran before publication. No real payment, personal data, legal eligibility, authorization or treasury connection. Verification and consent flags are fixture inputs, not authenticated evidence. No durable claim replay protection across periods, migration handoff or arrears recovery is implemented. State codes are examples, not a full jurisdiction registry.</small></section><section><h2>Lineage</h2><p><a href="../UEP-043-portable-economic-identity.html">UEP-043 identity</a> · <a href="../UEP-078-integrated-five-foundation-economy.html">UEP-078 five foundations</a> · <a href="../UEP-175-multi-resource-distributed-regional-governance.html">UEP-175 regional governance</a> · <a href="../UEP-224R-dividend-separation/">UEP-224R separation</a> · <a href="../UEP-290R-phase-xviii-certificate/">UEP-290R sealed phase</a></p><p>Next: signed one-use interstate residency handoff and retained state arrears. Real-world authority, taxes, benefit interactions and fiscal sustainability require separate qualification.</p></section><script>const ids=["00000000-0000-4000-8000-000000000001","00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000004"];const fixture={"period":1,"states":[{"id":"MN","base":80000,"dividend":10000,"contribution":12000,"restitution":7000,"inheritance":50000,"award":50000,"cap":5000},{"id":"WI","base":100000,"dividend":16000,"contribution":10000,"restitution":6000,"inheritance":40000,"award":50000,"cap":5000}],"people":[{"id":"00000000-0000-4000-8000-000000000001","state":"MN"},{"id":"00000000-0000-4000-8000-000000000002","state":"MN"},{"id":"00000000-0000-4000-8000-000000000003","state":"WI"},{"id":"00000000-0000-4000-8000-000000000004","state":"WI"}],"claims":[{"id":"demo-data","person":"00000000-0000-4000-8000-000000000001","amount":8000,"kind":"data","consent":true,"verified":true},{"id":"demo-care","person":"00000000-0000-4000-8000-000000000002","amount":8000,"kind":"care","verified":true}]};function settle(input) {
+  const integer=n=>Number.isSafeInteger(n)&&n>=0;
+  const uuid=s=>typeof s==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s);
+  const add=(a,b)=>{if(!integer(a)||!integer(b)||!integer(a+b))throw Error("amount overflow");return a+b};
+  const sum=xs=>xs.reduce(add,0);
+  if(!Number.isSafeInteger(input.period)||input.period<1)throw Error("period");
+  const states=new Map(),people=new Map(),claims=new Set(), awards=[];
+  for(const s of input.states){
+    if(!/^[A-Z]{2}$/.test(s.id)||states.has(s.id)||![s.base,s.dividend,s.contribution,s.restitution,s.inheritance,s.award,s.cap].every(integer))throw Error("state policy");
+    states.set(s.id,{...s});
+  }
+  for(const p of input.people){
+    if(!uuid(p.id)||people.has(p.id)||!states.has(p.state))throw Error("duplicate/invalid residence");
+    people.set(p.id,p.state);
+  }
+  const contributions=new Map();
+  for(const c of input.claims){
+    if(typeof c.id!=="string"||!c.id||claims.has(c.id)||!people.has(c.person)||!integer(c.amount)||!["data","labor","research","care","creative"].includes(c.kind)||c.verified!==true||(c.kind==="data"&&c.consent!==true))throw Error("invalid contribution");
+    claims.add(c.id);
+    contributions.set(c.person,add(contributions.get(c.person)||0,c.amount));
+  }
+  const accounts=[];
+  for(const s of [...states.values()].sort((a,b)=>a.id.localeCompare(b.id))){
+    const ids=[...people.keys()].filter(id=>people.get(id)===s.id).sort(), n=ids.length;
+    const baseDue=sum(ids.map(()=>s.award)), basePaid=Math.min(s.base,baseDue);
+    const dividendEach=n?Math.min(s.cap,Math.floor(s.dividend/n)):0;
+    const due=sum(ids.map(id=>contributions.get(id)||0));
+    const contributionPaid=Math.min(due,s.contribution);
+    let previous=0n,cumulative=0n;
+    const start=n?(input.period-1)%n:0, rotated=ids.slice(start).concat(ids.slice(0,start));
+    for(let i=0;i<n;i++){
+      const id=rotated[i], b=Math.floor(basePaid/n)+(i<basePaid%n?1:0), c=contributions.get(id)||0;
+      cumulative+=BigInt(c);
+      const upto=due?cumulative*BigInt(contributionPaid)/BigInt(due):0n;
+      const cp=Number(upto-previous);previous=upto;
+      awards.push({id,state:s.id,baseDue:s.award,basePaid:b,baseArrears:s.award-b,dividend:dividendEach,contributionDue:c,contributionPaid:cp,contributionHeld:c-cp});
+    }
+    const dividendPaid=sum(ids.map(()=>dividendEach));
+    const closing={base:s.base-basePaid,dividend:s.dividend-dividendPaid,contribution:s.contribution-contributionPaid,restitution:s.restitution,inheritance:s.inheritance};
+    const rows=awards.filter(a=>a.state===s.id);
+    if(sum(rows.map(a=>a.basePaid))!==basePaid||sum(rows.map(a=>a.contributionPaid))!==contributionPaid||sum(rows.map(a=>a.dividend))!==dividendPaid||sum(rows.map(a=>a.baseArrears))!==baseDue-basePaid)throw Error("conservation");
+    accounts.push({state:s.id,opening:{base:s.base,dividend:s.dividend,contribution:s.contribution,restitution:s.restitution,inheritance:s.inheritance},closing,baseDue,basePaid,baseArrears:baseDue-basePaid,dividendPaid,contributionDue:due,contributionPaid,contributionHeld:due-contributionPaid});
+  }
+  return {period:input.period,accounts,awards};
+}
+function qualify(){
+ const clone=()=>JSON.parse(JSON.stringify(fixture)), result=[], check=(name,fn)=>{try{if(!fn())throw Error("assertion");result.push({name,pass:true})}catch(e){result.push({name,pass:false,error:String(e)})}}, reject=f=>{try{settle(f);return false}catch(e){return true}};
+ check("base equal under scarcity",()=>settle(clone()).awards.filter(a=>a.state==="MN").every(a=>a.basePaid===40000&&a.baseArrears===10000));
+ check("state isolation",()=>settle(clone()).awards.filter(a=>a.state==="WI").every(a=>a.basePaid===50000));
+ check("equal dividend independent of contribution",()=>settle(clone()).awards.every(a=>a.dividend===5000));
+ check("contribution shortfall held",()=>settle(clone()).accounts[0].contributionHeld===4000);
+ check("nonparticipants retain base and dividend",()=>settle(clone()).awards.filter(a=>a.state==="WI").every(a=>a.contributionPaid===0&&a.basePaid===50000&&a.dividend===5000));
+ check("protected accounts untouched",()=>settle(clone()).accounts.every(a=>a.closing.restitution===a.opening.restitution&&a.closing.inheritance===a.opening.inheritance));
+ check("duplicate residence rejected",()=>{const f=clone();f.people.push({id:ids[0],state:"WI"});return reject(f)});
+ check("duplicate claim rejected",()=>{const f=clone();f.claims.push(f.claims[0]);return reject(f)});
+ check("unconsented data rejected",()=>{const f=clone();f.claims[0].consent=false;return reject(f)});
+ check("unverified claim rejected",()=>{const f=clone();f.claims[0].verified=false;return reject(f)});
+ check("portable identity in next snapshot",()=>{const f=clone();f.period=2;f.people[0].state="WI";return settle(f).awards.some(a=>a.id===ids[0]&&a.state==="WI")});
+ check("rounding rotates by period",()=>{const f=clone();f.states[0].base=80001;const a=settle(f).awards.find(a=>a.id===ids[0]).basePaid;f.period=2;return a===40001&&settle(f).awards.find(a=>a.id===ids[0]).basePaid===40000});
+ check("empty region retains funds",()=>{const f=clone();f.people=f.people.filter(p=>p.state!=="WI");const a=settle(f).accounts[1];return a.dividendPaid===0&&a.closing.dividend===16000});
+ check("overflow rejected",()=>{const f=clone();f.claims[0].amount=Number.MAX_SAFE_INTEGER;return reject(f)});
+ check("deterministic input order",()=>{const f=clone(),a=JSON.stringify(settle(f));f.people.reverse();f.states.reverse();f.claims.reverse();return a===JSON.stringify(settle(f))});
+ return result;
+}
+let last=null;const el=id=>document.getElementById(id);function run(){try{const f=JSON.parse(JSON.stringify(fixture));for(const k of ["base","dividend","contribution"]){const v=el(k).valueAsNumber;if(!Number.isSafeInteger(v)||v<0||v>1000000000)throw Error("invalid amount");f.states[0][k]=v}last=settle(f);el("rows").replaceChildren();for(const a of last.accounts){const tr=document.createElement("tr");for(const v of [a.state,a.basePaid,a.baseArrears,a.dividendPaid,a.contributionPaid,a.contributionHeld]){const td=document.createElement("td");td.textContent=String(v);tr.append(td)}el("rows").append(tr)}el("out").textContent=JSON.stringify(last,null,2);el("status").textContent="Synthetic settlement only."}catch(e){last=null;el("rows").replaceChildren();el("out").textContent="";el("status").textContent="HOLD: "+e.message}}el("run").onclick=run;el("export").onclick=()=>{if(!last)return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:"application/json"}));a.download="uep-sov-001.json";a.click();URL.revokeObjectURL(a.href)};el("tests").textContent=qualify().map(t=>(t.pass?"PASS ":"FAIL ")+t.name).join("\n");run();</script></html>
