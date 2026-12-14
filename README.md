@@ -451,3 +451,10 @@ The OaSIs economic domain links to Anton's nine-sector ring-fenced public-utilit
 Anton aggregates independently reconciled public-utility surplus proposals into a common UBI pool only under a supplied human authorization record and ceiling, while preserving restricted utility and common-pool reserves. The bridge is observation-only; it does not transfer funds or authenticate an approver.
 
 [Open HEGEMON-UBI-004](https://davidwise01.github.io/sun-of-anton/hegemon-ubi-004.html) · [OaSIs bridge](ubi-004.html)
+
+
+## HEGEMON-UBI-005 — Individual dividend allocation
+
+Anton’s privacy-preserving proposal layer uses opaque pseudonymous tags, independent human eligibility attestations, duplicate rejection, equal per-person amounts, an authorization ceiling and a protected common-pool reserve. It outputs an allocation commitment but does not verify eligibility or execute payments.
+
+[Open HEGEMON-UBI-005](https://davidwise01.github.io/sun-of-anton/hegemon-ubi-005.html) · [OaSIs bridge](ubi-005.html)
