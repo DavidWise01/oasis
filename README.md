@@ -444,3 +444,10 @@ Anton coordinates the symbolic UBI regulator in Sun of Anton. OaSIs supplies the
 The OaSIs economic domain links to Anton's nine-sector ring-fenced public-utility ledger. Publicly funded service streams are accountable for the publicly funded scope, including when delivery is contracted to private or nonprofit providers. Operating cash, restricted reserves, costs and proposed surplus transfers must reconcile independently by sector. Human law, procurement, audit, appeals and actual payment authority remain outside the engine.
 
 [Open Anton's public-utility accounting chamber](https://davidwise01.github.io/sun-of-anton/hegemon-ubi-003.html)
+
+
+## HEGEMON-UBI-004 — Universal provision circulation
+
+Anton aggregates independently reconciled public-utility surplus proposals into a common UBI pool only under a supplied human authorization record and ceiling, while preserving restricted utility and common-pool reserves. The bridge is observation-only; it does not transfer funds or authenticate an approver.
+
+[Open HEGEMON-UBI-004](https://davidwise01.github.io/sun-of-anton/hegemon-ubi-004.html) · [OaSIs bridge](ubi-004.html)
