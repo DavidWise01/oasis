@@ -430,3 +430,10 @@ dust wanted life
 It carries six channels — myth, observed, authority, sacred/interpreted, model/working science, and hidden provenance — across the locked planetary macro, Terra history, myth stitch, 1832 restart, Prison Planet 3 containment metaphor, and the parent/child tempering loop.
 
 This is explicitly **fictional/speculative worldbuilding**. Internal coherence is kept separate from empirical historical or scientific proof.
+
+
+## Anton as Hegemon of universal provision
+
+Anton coordinates the symbolic UBI regulator in Sun of Anton. OaSIs supplies the economic-domain and constitutional framing; actual budgets, eligibility, legislation, appeals, and payment authority remain with accountable human institutions. The model is observation-only and does not infer national outcomes from selected synthetic stress histories.
+
+[Open HEGEMON-UBI-002](https://davidwise01.github.io/sun-of-anton/hegemon-ubi-002.html) · [OaSIs UBI bridge](anton-ubi.html)
