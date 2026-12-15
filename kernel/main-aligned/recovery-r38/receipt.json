@@ -1,0 +1,38 @@
+{
+  "schema": "oasis/recovery-r38/v1",
+  "date": "2026-12-15",
+  "parent": "0c009f7d9ebf89da91d5d05fb834ef80e849c688",
+  "canonical": "v34",
+  "canonical_sha256": "822153ca94170a82e34b99905bd94b10bd2065c6f80ac8420b47a3c121353e2c",
+  "canonical_local_bytes": 197603,
+  "canonical_local_digest_match": true,
+  "predecessor_pages": {
+    "run": 49613710738,
+    "conclusion": "success"
+  },
+  "qualification": {
+    "runtime": "Node.js v22.16.0",
+    "algorithm": "Ed25519",
+    "signature_bits": 512,
+    "key_roles": [
+      "witness",
+      "review-only"
+    ],
+    "keys": "ephemeral synthetic, generated in one process",
+    "matrix": 96,
+    "additional": 17,
+    "cases": 113,
+    "eligible": 1,
+    "held": 112,
+    "mismatches": 0,
+    "source_sha256": "1b6d0c3e2c880da03e0dd50fb58bc38f3f25737fe6d9e5c9c1a0637f70305a4a",
+    "source_git_blob": "afcf21c48183f77484d09a659ab285ee3374164d"
+  },
+  "scope": "Exact pinned synthetic subject and ordered history labels. Key authenticity relative to fixture pins only. No independent custody, durable ledger completeness, real authorization or payment implementation.",
+  "authority": "HOLD",
+  "lean": "UNVERIFIED",
+  "external_finality": "HOLD",
+  "independent_custody": "HOLD",
+  "legacy_transport": "unchanged",
+  "frozen_ancestors": "unchanged"
+}
