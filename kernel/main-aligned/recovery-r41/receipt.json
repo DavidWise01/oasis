@@ -1,0 +1,58 @@
+{
+  "schema": "oasis/recovery-r41/v1",
+  "date": "2026-12-15",
+  "parent": "4dc0f17804cf8b53a380cdd34b23fbd02129a2ff",
+  "canonical": "v34",
+  "canonical_sha256": "822153ca94170a82e34b99905bd94b10bd2065c6f80ac8420b47a3c121353e2c",
+  "canonical_local_digest_match": true,
+  "predecessor_pages": {
+    "run": 49626747877,
+    "conclusion": "success"
+  },
+  "qualification": {
+    "python": "3.13.5",
+    "cryptography": "46.0.4",
+    "r38_rerun": 113,
+    "r39_rerun": 36,
+    "r40_rerun": 15,
+    "new_checks": 18,
+    "total_checks": 182,
+    "source_sha256": "a1fe0a92510f18218165e2374a23049a20b45add728345d876da21b8e7759c87",
+    "source_git_blob": "01eff5743ed8db6b426f211e0f2291a8a6359fb8",
+    "results": {
+      "authority": "HOLD",
+      "checks": 18,
+      "expected_limitations": 1,
+      "hold": 15,
+      "match": 3,
+      "mismatches": 0,
+      "outcomes": {
+        "complete_chain": "MATCH",
+        "duplicate_checkpoint": "HOLD",
+        "duplicate_event": "HOLD",
+        "empty": "HOLD",
+        "extra_event": "HOLD",
+        "malformed_tail": "HOLD",
+        "missing_event": "HOLD",
+        "missing_genesis": "HOLD",
+        "missing_middle": "HOLD",
+        "old_prefix_current_pin": "HOLD",
+        "old_prefix_old_pin": "MATCH",
+        "predecessor_mismatch": "HOLD",
+        "prefix_mismatch": "HOLD",
+        "repeat_read_only": "MATCH",
+        "sequence_gap": "HOLD",
+        "wrong_key": "HOLD",
+        "wrong_order": "HOLD",
+        "wrong_pin": "HOLD"
+      }
+    }
+  },
+  "scope": "Four synthetic signed checkpoints in memory, exactly one new unique event digest per generation, local caller-held pin. No independent custody, external freshness, persistent succession storage, resource-bound verification, integrated R39/R40 admission or full Lean proof.",
+  "authority": "HOLD",
+  "lean": "UNVERIFIED",
+  "external_finality": "HOLD",
+  "independent_custody": "HOLD",
+  "legacy_transport": "unchanged",
+  "frozen_ancestors": "unchanged"
+}
