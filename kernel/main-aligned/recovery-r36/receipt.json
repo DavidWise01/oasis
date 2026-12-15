@@ -1,0 +1,38 @@
+{
+  "schema": "oasis/recovery-r36/v1",
+  "date": "2026-12-15",
+  "parent": "608554a6a52580e871fa03de8dd46f2d85c85670",
+  "canonical": "v34",
+  "source_sha256": "822153ca94170a82e34b99905bd94b10bd2065c6f80ac8420b47a3c121353e2c",
+  "source_bytes": 197603,
+  "local_source_match": true,
+  "local_audit_exit": 0,
+  "lean": "HOLD: compiler unavailable locally; hosted qualification not verified",
+  "historical_transport": "legacy, unchanged",
+  "v35_integration": "separate candidate, not the historical Bridge Burner fold",
+  "v35_policy_gap": "Candidate has value and status but no witness field; verified status alone allows promotion.",
+  "review_model": {
+    "fields": [
+      "sourceBound",
+      "parentBound",
+      "witnessChecked",
+      "authorizationPresent",
+      "historyComplete"
+    ],
+    "statuses": [
+      "verified",
+      "quarantined",
+      "nonAligned"
+    ],
+    "cases": 96,
+    "eligible_for_review": 1,
+    "hold": 95,
+    "mismatches": 0,
+    "authority": "HOLD for every case; Boolean model only, no authentication or real authorization"
+  },
+  "bridge_burner": "historical candidate only; not promoted",
+  "frozen_ancestors": "unchanged",
+  "external_finality": "HOLD",
+  "independent_custody": "HOLD",
+  "source_transport": "recovered in local runtime, not included in this commit"
+}
