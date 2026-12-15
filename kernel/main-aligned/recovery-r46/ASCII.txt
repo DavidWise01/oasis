@@ -1,0 +1,19 @@
+OaSIs R46 -- PROPOSED / NOT EXECUTED
+
+       {{ i }} canonical v34
+                |
+       [[ id ]] retained archive
+            /       \
+       publisher A  publisher B
+            \       /
+       (( sid )) exclusive admission
+             /     \
+          ADMIT    HOLD
+             |       |
+          PUBLISH  PRESERVE
+
+Invariant: successful publishers <= 1 per destination.
+Require atomic no-replace publication, independent stage verification,
+byte-identical preservation of existing destinations, and separate process tests.
+Physical durability, external finality and independent custody remain HOLD.
+ASCII architecture accompanies each subsequent generation.
