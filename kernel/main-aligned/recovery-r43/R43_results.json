@@ -1,0 +1,33 @@
+{
+  "archive_bytes": 462599,
+  "archive_records": 1024,
+  "authority": "HOLD",
+  "checks": 20,
+  "expected_limitations": 1,
+  "hold": 14,
+  "match": 6,
+  "mismatches": 0,
+  "outcomes": {
+    "boundary_1": "MATCH",
+    "boundary_64": "MATCH",
+    "boundary_65": "MATCH",
+    "changed_payload": "HOLD",
+    "complete_1024": "MATCH",
+    "count_over_limit": "HOLD",
+    "duplicate_event": "HOLD",
+    "extra_frame": "HOLD",
+    "extra_segment": "HOLD",
+    "missing_directory": "HOLD",
+    "missing_segment": "HOLD",
+    "old_archive_current_pin": "HOLD",
+    "old_archive_old_pin": "MATCH",
+    "oversize_frame": "HOLD",
+    "reordered_frames": "HOLD",
+    "repeat": "MATCH",
+    "truncated_frame": "HOLD",
+    "wrong_count": "HOLD",
+    "wrong_key": "HOLD",
+    "wrong_pin": "HOLD"
+  },
+  "segments": 16
+}

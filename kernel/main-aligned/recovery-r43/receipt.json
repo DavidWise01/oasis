@@ -1,0 +1,73 @@
+{
+  "schema": "oasis/recovery-r43/v1",
+  "date": "2026-12-15",
+  "parent": "ec2592e90d887dd22b08536c172e29bc7d43f66a",
+  "canonical": "v34",
+  "canonical_sha256": "822153ca94170a82e34b99905bd94b10bd2065c6f80ac8420b47a3c121353e2c",
+  "canonical_local_digest_match": true,
+  "predecessor_pages": {
+    "run": 49632048198,
+    "conclusion": "success"
+  },
+  "qualification": {
+    "python": "3.13.5",
+    "cryptography": "46.0.4",
+    "r38_rerun": 113,
+    "r39_rerun": 36,
+    "r40_rerun": 15,
+    "r41_rerun": 18,
+    "r42_rerun": 20,
+    "new_checks": 20,
+    "total_checks": 222,
+    "source_sha256": "5c11ad63aa29384e943395e4bea04e411c25f252e993d2cab257ebd5558a3385",
+    "source_git_blob": "dd7af29ff9258dec67bcf0fc3aea9eb95036fd5d",
+    "results_sha256": "342e7dc6daa4db883c247ccdb625ce25671b93d67e591027a84232484d5b29d5",
+    "results": {
+      "archive_bytes": 462599,
+      "archive_records": 1024,
+      "authority": "HOLD",
+      "checks": 20,
+      "expected_limitations": 1,
+      "hold": 14,
+      "match": 6,
+      "mismatches": 0,
+      "outcomes": {
+        "boundary_1": "MATCH",
+        "boundary_64": "MATCH",
+        "boundary_65": "MATCH",
+        "changed_payload": "HOLD",
+        "complete_1024": "MATCH",
+        "count_over_limit": "HOLD",
+        "duplicate_event": "HOLD",
+        "extra_frame": "HOLD",
+        "extra_segment": "HOLD",
+        "missing_directory": "HOLD",
+        "missing_segment": "HOLD",
+        "old_archive_current_pin": "HOLD",
+        "old_archive_old_pin": "MATCH",
+        "oversize_frame": "HOLD",
+        "reordered_frames": "HOLD",
+        "repeat": "MATCH",
+        "truncated_frame": "HOLD",
+        "wrong_count": "HOLD",
+        "wrong_key": "HOLD",
+        "wrong_pin": "HOLD"
+      },
+      "segments": 16
+    }
+  },
+  "bounds": {
+    "records": 4096,
+    "segment_records": 64,
+    "frame_bytes_including_newline": 2048,
+    "payload_bytes": 256,
+    "sqlite_requested_cache_kib": 64
+  },
+  "scope": "Temporary on-disk synthetic archive, one bounded frame read, scratch SQLite uniqueness index. No measured peak memory, concurrent file mutation protection, independent freshness, physical crash durability or production deployment. Authority HOLD.",
+  "authority": "HOLD",
+  "lean": "UNVERIFIED",
+  "external_finality": "HOLD",
+  "independent_custody": "HOLD",
+  "legacy_transport": "unchanged",
+  "frozen_ancestors": "unchanged"
+}
