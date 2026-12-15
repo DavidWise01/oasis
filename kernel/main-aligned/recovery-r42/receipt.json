@@ -1,0 +1,74 @@
+{
+  "schema": "oasis/recovery-r42/v1",
+  "date": "2026-12-15",
+  "parent": "f027939196138c9cc7553930f0986cec88268238",
+  "canonical": "v34",
+  "canonical_sha256": "822153ca94170a82e34b99905bd94b10bd2065c6f80ac8420b47a3c121353e2c",
+  "canonical_local_digest_match": true,
+  "predecessor_pages": {
+    "run": 49628129302,
+    "conclusion": "success"
+  },
+  "qualification": {
+    "python": "3.13.5",
+    "cryptography": "46.0.4",
+    "r38_rerun": 113,
+    "r39_rerun": 36,
+    "r40_rerun": 15,
+    "r41_rerun": 18,
+    "new_checks": 20,
+    "total_checks": 202,
+    "source_sha256": "1016c85f9ac4a066ef7f6d79e5599adcd18cda7324d13b30902f2bec879ca0c6",
+    "source_git_blob": "72f76ee77c89ebd215d51c5b685983703378656d",
+    "results": {
+      "authority": "HOLD",
+      "checks": 20,
+      "expected_limitations": 1,
+      "hold": 15,
+      "match": 5,
+      "mismatches": 0,
+      "outcomes": {
+        "complete_100": "MATCH",
+        "duplicate_event": "HOLD",
+        "empty": "HOLD",
+        "extra_payload": "HOLD",
+        "malformed_tail": "HOLD",
+        "max_128": "MATCH",
+        "missing_payload": "HOLD",
+        "missing_record": "HOLD",
+        "old_prefix_latest_pin": "HOLD",
+        "old_prefix_old_pin": "MATCH",
+        "one_record": "MATCH",
+        "over_limit": "HOLD",
+        "oversize_payload": "HOLD",
+        "oversize_record": "HOLD",
+        "reordered_payload": "HOLD",
+        "reordered_record": "HOLD",
+        "repeat_read_only": "MATCH",
+        "wrong_key": "HOLD",
+        "wrong_payload": "HOLD",
+        "wrong_pin": "HOLD"
+      },
+      "storage": {
+        "archive_payload_bytes": 1392,
+        "generations": 100,
+        "r41_bytes": 374942,
+        "r41_event_references": 5050,
+        "r42_bytes": 50992,
+        "r42_event_references": 100
+      }
+    }
+  },
+  "bounds": {
+    "records": 128,
+    "record_bytes": 2048,
+    "payload_bytes": 256
+  },
+  "scope": "Synthetic in-memory signed histories and retained payloads. No streaming parser, persistent archive, external custody or latest-pin freshness established. All authority HOLD.",
+  "authority": "HOLD",
+  "lean": "UNVERIFIED",
+  "external_finality": "HOLD",
+  "independent_custody": "HOLD",
+  "legacy_transport": "unchanged",
+  "frozen_ancestors": "unchanged"
+}
