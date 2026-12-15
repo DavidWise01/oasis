@@ -1,0 +1,74 @@
+{
+  "authority": "HOLD",
+  "benchmarks": [
+    {
+      "archive_bytes": 462599,
+      "label": "capacity_1024",
+      "peak_rss_kib": 101276,
+      "records": 1024,
+      "records_per_second": 5920.991800344244,
+      "seconds": 0.17294399900038115,
+      "segments": 16,
+      "verdict": "MATCH"
+    },
+    {
+      "archive_bytes": 928519,
+      "label": "capacity_2048",
+      "peak_rss_kib": 101276,
+      "records": 2048,
+      "records_per_second": 4719.444498713487,
+      "seconds": 0.43394937699940783,
+      "segments": 32,
+      "verdict": "MATCH"
+    },
+    {
+      "archive_bytes": 1859904,
+      "label": "capacity_4095",
+      "peak_rss_kib": 101280,
+      "records": 4095,
+      "records_per_second": 4758.113127536728,
+      "seconds": 0.860635275000277,
+      "segments": 64,
+      "verdict": "MATCH"
+    },
+    {
+      "archive_bytes": 1860359,
+      "label": "capacity_4096",
+      "peak_rss_kib": 101276,
+      "records": 4096,
+      "records_per_second": 5521.535756720108,
+      "seconds": 0.7418225979999988,
+      "segments": 64,
+      "verdict": "MATCH"
+    },
+    {
+      "archive_bytes": 1860359,
+      "label": "full_repeat",
+      "peak_rss_kib": 101276,
+      "records": 4096,
+      "records_per_second": 5621.951220381069,
+      "seconds": 0.7285726680001972,
+      "segments": 64,
+      "verdict": "MATCH"
+    }
+  ],
+  "checks": 12,
+  "hold": 6,
+  "match": 6,
+  "mismatches": 0,
+  "outcomes": {
+    "capacity_1024": "MATCH",
+    "capacity_2048": "MATCH",
+    "capacity_4095": "MATCH",
+    "capacity_4096": "MATCH",
+    "extra_segment": "HOLD",
+    "full_repeat": "MATCH",
+    "missing_final_segment": "HOLD",
+    "over_capacity": "HOLD",
+    "restored_fixture": "MATCH",
+    "truncated_final_frame": "HOLD",
+    "wrong_count": "HOLD",
+    "wrong_pin": "HOLD"
+  },
+  "scope": "Linux child peak RSS includes interpreter and imports; timings exclude worker startup and inventory hashing; same-host warm-cache runs; synthetic fixtures"
+}

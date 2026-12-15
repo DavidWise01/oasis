@@ -1,0 +1,31 @@
+{
+  "authority": "HOLD",
+  "checks": 21,
+  "manifest_bytes": 293,
+  "mismatches": 0,
+  "outcomes": {
+    "changed_final_absent": false,
+    "changed_manifest": "HOLD",
+    "damaged_final_absent": false,
+    "damaged_stage": "HOLD",
+    "existing_final": "HOLD",
+    "existing_unchanged": true,
+    "normal_exit": 0,
+    "normal_publication": "PUBLISHED",
+    "normal_readback": "MATCH",
+    "normal_stage_absent": false,
+    "post_exit": 72,
+    "post_readback": "MATCH",
+    "post_stage_absent": false,
+    "pre_exit": 71,
+    "pre_final_absent": false,
+    "pre_retry": "PUBLISHED",
+    "pre_retry_readback": "MATCH",
+    "pre_stage_recoverable": "MATCH",
+    "template": "MATCH",
+    "wrong_key": "HOLD",
+    "wrong_pin": "HOLD"
+  },
+  "records": 65,
+  "segments": 2
+}

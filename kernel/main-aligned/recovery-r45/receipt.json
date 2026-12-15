@@ -1,0 +1,35 @@
+{
+  "schema": "oasis/recovery-r45/v1",
+  "date": "2026-12-15",
+  "parent": "8c23facdb6d23a5aa92d58ff0476b4d0ac568c47",
+  "canonical": "v34",
+  "canonical_sha256": "822153ca94170a82e34b99905bd94b10bd2065c6f80ac8420b47a3c121353e2c",
+  "canonical_local_digest_match": true,
+  "qualification": {
+    "new_assertions": 21,
+    "mismatches": 0,
+    "records": 65,
+    "segments": 2,
+    "manifest_bytes": 293,
+    "source_sha256": "95cba9e8e613653f0287f5290f805fbd8900ee155db9bd92d40b986a0a14a198",
+    "results_sha256": "30f45cfd69e47f879b1ffb0623e507f504d79b9b18f7985cb1cc7773ab63a043",
+    "source_git_blob": "02fcab7dc642957ad062dbb9b16013023b1034df",
+    "results_git_blob": "679801a0785e7967f72997d3fe5895fcaa6dd174",
+    "r40_rerun": {
+      "checks": 15,
+      "match": 4,
+      "hold": 11,
+      "expected_limitation": 1,
+      "outer_timeout_seconds": 60,
+      "elapsed_seconds": 24.18,
+      "source_sha256": "391f425152d3dbbf9abacc3b1e8d53b7a9fcb4c897c6fe689d429f2925555641"
+    },
+    "total_executed_this_turn": 36
+  },
+  "scope": "Single publisher on one Linux filesystem, stable staging directory; local manifest pin and synthetic signing key. Separate process exits before and after rename, not OS crash or power loss. No concurrent mutation, concurrent publisher exclusion, external freshness or independent custody established. Inventory enumeration not hard bounded before sorting. Fsync/rename errors outside review are not fully mapped to HOLD.",
+  "authority": "HOLD",
+  "lean": "UNVERIFIED",
+  "independent_custody": "HOLD",
+  "external_finality": "HOLD",
+  "frozen_ancestors": "unchanged"
+}

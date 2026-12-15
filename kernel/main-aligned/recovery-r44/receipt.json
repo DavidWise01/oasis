@@ -1,0 +1,33 @@
+{
+  "schema": "oasis/recovery-r44/v1",
+  "date": "2026-12-15",
+  "parent": "8c23facdb6d23a5aa92d58ff0476b4d0ac568c47",
+  "canonical": "v34",
+  "canonical_sha256": "822153ca94170a82e34b99905bd94b10bd2065c6f80ac8420b47a3c121353e2c",
+  "qualification": {
+    "new_checks": 12,
+    "match": 6,
+    "hold": 6,
+    "mismatches": 0,
+    "confirmed_predecessor_checks": 207,
+    "confirmed_total_original_turn": 219,
+    "r40": "HOLD at original execution: combined timeout, then individual 14-second timeout; no credit in original count",
+    "records": 4096,
+    "segments": 64,
+    "archive_bytes": 1860359,
+    "seconds": 0.7418225979999988,
+    "repeat_seconds": 0.7285726680001972,
+    "peak_rss_kib": 101276,
+    "source_sha256": "1aafc24ed57d6d34c67e3d554d08360d5eef5e75c50e70c91ab6295ea58f053c",
+    "results_sha256": "ad16f370652a38b53035cdabc02e29315bc9f7bc107fdde93bd23e5216306416",
+    "source_git_blob": "bae10a43a8b3bbf2dfef6c232be4d7f20c4bf568",
+    "results_git_blob": "2e3b7d02fde2f6a95c42472ba1a1193fd9e2c874"
+  },
+  "predecessor_pages": {
+    "run": 49634465145,
+    "conclusion": "success"
+  },
+  "publication": "Original R44 turn interrupted before commit. Published with R45; original benchmark evidence unchanged.",
+  "scope": "Same-host synthetic archive benchmark; reported Linux peak RSS is not a hard memory limit; no physical durability or independent custody.",
+  "authority": "HOLD"
+}
