@@ -1,0 +1,62 @@
+{
+  "generation": "R47F",
+  "sources": [
+    {
+      "path": "r46b.py",
+      "bytes": 1311,
+      "sha256": "f8e30893fb81f4bbec328d19e88079061f327d0bc03ef4873280c756117435ab"
+    },
+    {
+      "path": "r46c.py",
+      "bytes": 1577,
+      "sha256": "20cd17b66014e8a048dffe59a95e7ea61273a204afcd007e7e5c229c4d880c99"
+    },
+    {
+      "path": "r46d.py",
+      "bytes": 1398,
+      "sha256": "38db6eea2ee0f917fb30bd40300c642af1b6754bc3e6d83d129d2c4c288ff0e7"
+    },
+    {
+      "path": "r46e.py",
+      "bytes": 1929,
+      "sha256": "55988bf9622f63cdad6b34ea675dd7606bffd6e48c838c3b3d614071fef88b4b"
+    },
+    {
+      "path": "r46g.py",
+      "bytes": 1573,
+      "sha256": "8beb74e12a7042a51e089c656ba053370b8d89f19dc6022802bd382d43f1399f"
+    },
+    {
+      "path": "r46h.py",
+      "bytes": 2752,
+      "sha256": "a6e5c42c95944bfae7c978e3a5708464ee53e7644a1291185a44955d88295f1e"
+    },
+    {
+      "path": "r46h_r1.py",
+      "bytes": 2856,
+      "sha256": "d2988738d49acded51343938fa5c85b94601370a550a96feecd9e68291d09098"
+    },
+    {
+      "path": "r47a.py",
+      "bytes": 2242,
+      "sha256": "1529ef7322bbccf1b94ed5c91ae0a2f54208e800cd72db6aef29fd5e96aa161d"
+    },
+    {
+      "path": "r47b.py",
+      "bytes": 1510,
+      "sha256": "2bd8c6ecf8dc83cf2237b5bc0ceeebae6e829e7d51cfbbb7656e572db83f2613"
+    },
+    {
+      "path": "r47c.py",
+      "bytes": 1849,
+      "sha256": "af9d3c77b4a8a919c19a6691815d6f4aa11aaf354dc40594944eb06614f8427c"
+    },
+    {
+      "path": "r47d.py",
+      "bytes": 2013,
+      "sha256": "43f951b0034cf2f0a6c6c23b307d093f7e7ce7d7bd12d766784eabf48eeee12d"
+    }
+  ],
+  "root": "1e51ce4364ff42104143b9a48ed5d7247dcb95af96054e4d5d60a7c34a7eac31",
+  "scope": "local source inventory only"
+}
