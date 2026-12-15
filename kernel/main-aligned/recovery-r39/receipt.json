@@ -1,0 +1,37 @@
+{
+  "schema": "oasis/recovery-r39/v1",
+  "date": "2026-12-15",
+  "parent": "62753b3dbe1177f9c6cf065a0fad6ffdbcbccb06",
+  "canonical": "v34",
+  "canonical_sha256": "822153ca94170a82e34b99905bd94b10bd2065c6f80ac8420b47a3c121353e2c",
+  "canonical_local_digest_match": true,
+  "predecessor_pages": {
+    "run": 49616378793,
+    "conclusion": "success"
+  },
+  "qualification": {
+    "python": "3.13.5",
+    "sqlite": "3.46.1",
+    "cryptography": "46.0.4",
+    "cases": 36,
+    "eligible": 4,
+    "held": 32,
+    "mismatches": 0,
+    "persisted_receipts": 4,
+    "concurrent_results": [
+      "ELIGIBLE_FOR_REVIEW",
+      "HOLD"
+    ],
+    "r38_rerun": 113,
+    "total_executed_this_turn": 149,
+    "source_sha256": "d1c67696c0a4b7ce16f6bf94217437807f070544e4d6e84a8d20d01065f2b0a0",
+    "source_git_blob": "f1c51dae75f4ee5ff8f1a18a234c0be11e245200"
+  },
+  "scope": "Synthetic keys, fixed fixture clock and challenge IDs. SQLite file reconnection and two concurrent threads; no cold restart, crash durability, external clock or rollback resistance tested. Receipts and challenge state reside in a temporary database; no persistent production service or payment authority.",
+  "authority": "HOLD",
+  "lean": "UNVERIFIED",
+  "external_finality": "HOLD",
+  "independent_custody": "HOLD",
+  "legacy_transport": "unchanged",
+  "frozen_ancestors": "unchanged"
+}
