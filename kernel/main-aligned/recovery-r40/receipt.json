@@ -1,0 +1,56 @@
+{
+  "schema": "oasis/recovery-r40/v1",
+  "date": "2026-12-15",
+  "parent": "e90f1455f5c13564171a3ca54338a378b70bfe96",
+  "canonical": "v34",
+  "canonical_sha256": "822153ca94170a82e34b99905bd94b10bd2065c6f80ac8420b47a3c121353e2c",
+  "canonical_local_digest_match": true,
+  "predecessor_pages": {
+    "run": 49619985593,
+    "conclusion": "success"
+  },
+  "qualification": {
+    "python": "3.13.5",
+    "sqlite": "3.46.1",
+    "cryptography": "46.0.4",
+    "new_checks": 15,
+    "r38_rerun": 113,
+    "r39_rerun": 36,
+    "total_checks": 164,
+    "source_sha256": "391f425152d3dbbf9abacc3b1e8d53b7a9fcb4c897c6fe689d429f2925555641",
+    "source_git_blob": "662a0ccf044b5a97b83af863d8f09064ff4bb9de",
+    "results": {
+      "authority": "HOLD",
+      "checks": 15,
+      "expected_limitations": 1,
+      "hold": 11,
+      "match": 4,
+      "mismatches": 0,
+      "outcomes": {
+        "after_uncommitted_process_exit": "MATCH",
+        "changed_receipt": "HOLD",
+        "extra_receipt": "HOLD",
+        "fresh_process": "MATCH",
+        "invalid_signature": "HOLD",
+        "malformed_checkpoint": "HOLD",
+        "missing_checkpoint": "HOLD",
+        "missing_database": "HOLD",
+        "missing_receipt": "HOLD",
+        "old_pair_latest_pin": "HOLD",
+        "old_pair_old_pin": "MATCH",
+        "older_checkpoint": "HOLD",
+        "older_database": "HOLD",
+        "second_process": "MATCH",
+        "wrong_public_key": "HOLD"
+      },
+      "scope": "receipt projection only; synthetic same-host pin and key"
+    }
+  },
+  "scope": "Separate producer/verifier processes, local temporary SQLite receipt projection only; no integrated R39 admission, external pin or signing custody, full database schema authentication, physical power loss or trusted latest-pin acquisition. A restored old pair matches an old trusted pin. All authority HOLD.",
+  "authority": "HOLD",
+  "lean": "UNVERIFIED",
+  "external_finality": "HOLD",
+  "independent_custody": "HOLD",
+  "legacy_transport": "unchanged",
+  "frozen_ancestors": "unchanged"
+}
