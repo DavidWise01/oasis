@@ -1,0 +1,18 @@
+{
+  "generation": "R47G-R14",
+  "predecessor": "R47G-R13-results.json",
+  "root": "6e327020d386c06b29ef397a04b1952bb3c555534e8aaffd55802d7e3990c5df",
+  "widths": [
+    12,
+    6,
+    3,
+    2,
+    1
+  ],
+  "checks": 72,
+  "leaf": "SHA256(0x00 || compact ASCII JSON array [path,bytes,sha256])",
+  "branch": "SHA256(0x01 || left raw digest || right raw digest)",
+  "order": "ascending path",
+  "odd": "duplicate last",
+  "scope": "local Python execution over transcribed R13 receipt; provenance HOLD"
+}
