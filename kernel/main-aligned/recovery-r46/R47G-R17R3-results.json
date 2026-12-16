@@ -1,0 +1,132 @@
+{
+  "checks": 72,
+  "cases": [
+    {
+      "mode": "DELETE",
+      "stage": "before_insert",
+      "trial": 3,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "before_insert",
+      "trial": 4,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "before_insert",
+      "trial": 5,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "before_commit",
+      "trial": 3,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "before_commit",
+      "trial": 4,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "before_commit",
+      "trial": 5,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "after_commit",
+      "trial": 3,
+      "checks": 4,
+      "recovered": 2
+    },
+    {
+      "mode": "DELETE",
+      "stage": "after_commit",
+      "trial": 4,
+      "checks": 4,
+      "recovered": 2
+    },
+    {
+      "mode": "DELETE",
+      "stage": "after_commit",
+      "trial": 5,
+      "checks": 4,
+      "recovered": 2
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_insert",
+      "trial": 3,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_insert",
+      "trial": 4,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_insert",
+      "trial": 5,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_commit",
+      "trial": 3,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_commit",
+      "trial": 4,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_commit",
+      "trial": 5,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "after_commit",
+      "trial": 3,
+      "checks": 4,
+      "recovered": 2
+    },
+    {
+      "mode": "WAL",
+      "stage": "after_commit",
+      "trial": 4,
+      "checks": 4,
+      "recovered": 2
+    },
+    {
+      "mode": "WAL",
+      "stage": "after_commit",
+      "trial": 5,
+      "checks": 4,
+      "recovered": 2
+    }
+  ],
+  "scope": "abrupt process exit, not physical power loss"
+}
