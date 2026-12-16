@@ -1,0 +1,17 @@
+{
+  "generation": "R47G-R20R1",
+  "checks": 128,
+  "passed": 128,
+  "trials": 16,
+  "conditions": [
+    "unauthorized_rotation",
+    "wrong_parent",
+    "wrong_sequence",
+    "rotation",
+    "replay",
+    "retired_key",
+    "current_key",
+    "historical_readback"
+  ],
+  "scope": "actual local Python SQLite Ed25519 execution; synthetic keys; independent custody HOLD"
+}
