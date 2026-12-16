@@ -1,0 +1,96 @@
+{
+  "checks": 48,
+  "cases": [
+    {
+      "mode": "DELETE",
+      "stage": "before_insert",
+      "trial": 6,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "before_insert",
+      "trial": 7,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "before_commit",
+      "trial": 6,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "before_commit",
+      "trial": 7,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "after_commit",
+      "trial": 6,
+      "checks": 4,
+      "recovered": 2
+    },
+    {
+      "mode": "DELETE",
+      "stage": "after_commit",
+      "trial": 7,
+      "checks": 4,
+      "recovered": 2
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_insert",
+      "trial": 6,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_insert",
+      "trial": 7,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_commit",
+      "trial": 6,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_commit",
+      "trial": 7,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "after_commit",
+      "trial": 6,
+      "checks": 4,
+      "recovered": 2
+    },
+    {
+      "mode": "WAL",
+      "stage": "after_commit",
+      "trial": 7,
+      "checks": 4,
+      "recovered": 2
+    }
+  ],
+  "cumulative": {
+    "checks": 192,
+    "scenarios": 48,
+    "missing": 0,
+    "duplicates": 0
+  },
+  "scope": "fresh final batch and reconciliation of retained local receipts; not physical power loss"
+}
