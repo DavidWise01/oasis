@@ -1,0 +1,6 @@
+{
+  "checks": 80,
+  "rounds": 16,
+  "contenders": 64,
+  "scope": "temporary SQLite databases, thread contention, reopen; no crash or external custody test"
+}
