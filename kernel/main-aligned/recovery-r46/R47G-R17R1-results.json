@@ -1,0 +1,48 @@
+{
+  "checks": 24,
+  "cases": [
+    {
+      "mode": "DELETE",
+      "stage": "before_insert",
+      "trial": 0,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "before_commit",
+      "trial": 0,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "DELETE",
+      "stage": "after_commit",
+      "trial": 0,
+      "checks": 4,
+      "recovered": 2
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_insert",
+      "trial": 0,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "before_commit",
+      "trial": 0,
+      "checks": 4,
+      "recovered": 1
+    },
+    {
+      "mode": "WAL",
+      "stage": "after_commit",
+      "trial": 0,
+      "checks": 4,
+      "recovered": 2
+    }
+  ],
+  "scope": "abrupt process exit, not physical power loss"
+}
