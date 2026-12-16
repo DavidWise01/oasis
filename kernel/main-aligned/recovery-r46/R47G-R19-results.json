@@ -1,0 +1,10 @@
+{
+  "generation": "R47G-R19",
+  "checks": 128,
+  "passed": 128,
+  "references": 16,
+  "negative": 112,
+  "public_key": "6aac3d155921b9ea02127514b3e41c90d7e3fb90003d7175a1327f2d47dd7d43",
+  "tip": "3bfc4a31f063662f073e3ffa3be43b344bd84e882491fcea32cd998059183a89",
+  "scope": "actual local Ed25519 execution with ephemeral test key; external custody HOLD"
+}
