@@ -1,0 +1,18 @@
+{
+  "generation": "R47G-R12",
+  "predecessor": "r47f-manifest.json",
+  "original": {
+    "path": "r46b-original.py",
+    "bytes": 1311,
+    "sha256": "f8e30893fb81f4bbec328d19e88079061f327d0bc03ef4873280c756117435ab",
+    "blob": "b426016893b3fd783f358e2554a471ca44d08366"
+  },
+  "variant": {
+    "path": "r46b.py",
+    "bytes": 1373,
+    "sha256": "e2e08305474b44f4a0c896d6e56c15f9e40c03325d6512b4536381b3e44d1ab7",
+    "blob": "d10e310fbf12d176771c5c792d99a4b411391aac"
+  },
+  "decision": "HOLD pending independent remote original SHA256 verification",
+  "relationship": "documented source variant; historical chronology not independently established"
+}
