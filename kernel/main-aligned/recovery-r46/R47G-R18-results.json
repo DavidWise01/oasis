@@ -1,0 +1,7 @@
+{
+  "generation": "R47G-R18",
+  "pin": "3b1dbf0d327e1539102fc48d940baaeefeb0c3399008bc58237ac96f13613244",
+  "checks": 194,
+  "passed": 194,
+  "scope": "local receipt structure and digest pin; no authenticated custody or database rerun"
+}
