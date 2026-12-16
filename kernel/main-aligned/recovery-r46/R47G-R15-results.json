@@ -1,0 +1,8 @@
+{
+  "parent": "6e327020d386c06b29ef397a04b1952bb3c555534e8aaffd55802d7e3990c5df",
+  "checks": 128,
+  "extensions": 16,
+  "negative": 112,
+  "fork": "both valid from parent; competing branch rejected after pin advances",
+  "scope": "synthetic full-inventory checks; no external finality"
+}
