@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ROOT-016</title><style>body{font:18px system-ui;max-width:850px;margin:3rem auto;padding:1rem;background:#f5f4ef;color:#17212a}pre{white-space:pre-wrap}</style><h1>ROOT-016 · Cent-exact conservation</h1><p><a href="root-015.html">Predecessor ROOT-015</a></p><p>Proposal only. After protected obligations and bonus caps are accounted for, allocate an admissible bonus budget Q by integer floor: a_i=floor(Q w_i/sum(w)). Retain the remainder U=Q−sum(a). Zero total weight means no bonus. This avoids registry-order preference; temporal remainder redistribution is not yet implemented.</p><p>Executed locally: 10,496 synthetic configurations, 52,480 assertions, zero failures. Prior ROOT-015 execution claims were not independently verified in this turn.</p><pre>from itertools import product
+n=0; cases=0
+for weights in product(range(4),repeat=4):
+ for budget in range(41):
+  t=sum(weights)
+  a=[budget*w//t if t else 0 for w in weights]
+  u=budget-sum(a)
+  assert sum(a)+u==budget; n+=1
+  assert u&gt;=0; n+=1
+  assert all(x&gt;=0 for x in a); n+=1
+  assert all(x==0 for x,w in zip(a,weights) if w==0); n+=1
+  assert not t or u&lt;4; n+=1
+  cases+=1
+print(cases,n)</pre><p>Next: temporal remainder fairness and participant-level caps. Hegemonic · Diodic · Temporal.</p></html>
