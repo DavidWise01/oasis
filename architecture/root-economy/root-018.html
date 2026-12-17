@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>ROOT-018</title><h1>Dynamic population continuity</h1><p><a href="root-017.html">Predecessor</a></p><p>Proposal: zero weight suspends new accrual but preserves fractional credit. Actual local Python qualification: 4096 histories, 12288 states, 61440 assertions, zero failures. Zero weight models inactivity, not verified identity or legal exit settlement.</p><pre>from fractions import Fraction as F
+from itertools import product
+n=0; cases=0
+for states in product(range(4),repeat=6):
+ d=[F(0),F(0)]; earned=d.copy(); paid=[0,0]; cash=0; collected=0
+ for t in range(3):
+  w=states[2*t:2*t+2]; b=t+1; collected+=b; cash+=b
+  q=[F(b*x,sum(w)) if sum(w) else F(0) for x in w]
+  old=d.copy(); a=[int(x+y) for x,y in zip(d,q)]; d=[x+y-z for x,y,z in zip(d,q,a)]; cash-=sum(a)
+  earned=[x+y for x,y in zip(earned,q)]; paid=[x+y for x,y in zip(paid,a)]
+  assert cash&gt;=0; assert cash+sum(paid)==collected; assert all(0&lt;=x&lt;1 for x in d); assert all(x-y==z for x,y,z in zip(earned,paid,d)); assert all(d[i]==old[i] for i in range(2) if w[i]==0); n+=5; cases+=1
+print(cases,n)</pre><p>Next: durable identity and exit settlement.</p></html>
