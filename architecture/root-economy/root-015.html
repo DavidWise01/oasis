@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>OaSIs ROOT-015</title><style>body{background:#f5f4ef;color:#17212a;font:18px system-ui;max-width:850px;margin:4rem auto;padding:1rem}h1,h2{color:#14665d}pre{white-space:pre-wrap;background:#e5e9e5;padding:1rem}</style><h1>ROOT-015 · Adaptive economic equilibrium</h1><p>Proposal only; no enacted entitlement or verified funding.</p><h2>Historical reconciliation (summary, not original artifacts)</h2><p>011: $200 household net retention target; benefit and tax protections unverified. 012: Creators’ Pool, proposed 3% qualifying algorithmic revenue, six-month liquid reserve, separate volatile capital. 013: one citizen entitlement, optional separate familiar UUID; no mandatory AI use. 014: $200 foundation plus up to $100 weighted age, work and experience bonus; ages 18–62 proposed. Earlier claimed execution counts are not independently verified.</p><h2>015 · Solvency</h2><p>B=200N; S=max(0,C−B−O−R); lambda=min(100,S/sum(F)) if sum(F)>0, otherwise zero. Report foundation shortfalls separately. No bonus may consume protected obligations.</p><h2>Executed local qualification</h2><p>183,315 assertions passed across 61,105 synthetic configurations. Operating and reserve costs are combined in o. This tests bonus bounds, aggregate affordability and zero bonus during funding deficits, not legal eligibility or actual funding.</p><pre>from fractions import Fraction as F
+n=0
+for c in range(0,1001,10):
+ for b in range(0,501,50):
+  for o in range(0,201,50):
+   for s in range(0,11):
+    surplus=max(0,c-b-o)
+    bonus=min(F(100),F(surplus,s)) if s else F(0)
+    assert 0&lt;=bonus&lt;=100
+    assert bonus*s&lt;=surplus
+    assert c&gt;=b+o or bonus==0
+    n+=3
+print(n)</pre><p>Next: cent-exact distribution and rounding. Hegemonic · Diodic · Temporal · .dlw</p></html>
