@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>ROOT-017</title><style>body{font:18px system-ui;max-width:850px;margin:3rem auto;padding:1rem;background:#f5f4ef;color:#17212a}pre{white-space:pre-wrap}</style><h1>ROOT-017 · Temporal economic fairness</h1><p><a href="root-016.html">Predecessor</a></p><p>Proposal only. Exact fractional credit d is carried forward; pay floor(d+earned), retain the difference. Prior retained cash must remain available. Caps and participant exit are not qualified.</p><p>Actual local Python execution: 8,448 monthly states, 42,240 assertions, zero failures. Fixed weights and budgets per 12-month history; 704 histories.</p><pre>from fractions import Fraction as F
+from itertools import product
+n=cases=0
+for w in product(range(4),repeat=3):
+ for b in range(11):
+  d=[F(0)]*3; reserve=0; paid=[0]*3; earned=[F(0)]*3
+  for t in range(12):
+   q=[F(b*x,sum(w)) if sum(w) else F(0) for x in w]
+   a=[int(x+y) for x,y in zip(d,q)]
+   d=[x+y-z for x,y,z in zip(d,q,a)]
+   reserve+=b-sum(a)
+   paid=[x+y for x,y in zip(paid,a)]
+   earned=[x+y for x,y in zip(earned,q)]
+   assert all(0&lt;=x&lt;1 for x in d)
+   assert reserve&gt;=0
+   assert sum(paid)+reserve==(t+1)*b
+   assert all(x-y==z for x,y,z in zip(earned,paid,d))
+   assert not sum(w) or reserve==sum(d)
+   n+=5; cases+=1
+print(cases,n)</pre><p>Next: changing weights, enrollment and exit. Hegemonic · Diodic · Temporal.</p></html>
