@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROOT-025 · Constitutional financial authorization | OaSIs</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f4ed;color:#142c2d;font:17px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:990px;margin:auto;padding:0 5% 3rem}nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
+nav,footer{padding:1.3rem 0;border-bottom:1px solid #abc0b9}a{color:#006458;text-underline-offset:4px}
+small,nav,footer,.label{font:600 .78rem/1.5 monospace;letter-spacing:.07em;text-transform:uppercase}
+header{padding:3.2rem 0 1rem}.label{color:#006458}h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.08;letter-spacing:-.035em}
+h1{font-size:clamp(2.4rem,6.9vw,4.6rem);margin:.7rem 0 1.3rem}h2{font-size:clamp(1.7rem,4vw,2.25rem);margin:2.2rem 0 .8rem}
+p{max-width:72ch}.lede{font-size:1.15em;max-width:62ch}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;padding:1.6rem 0;border-block:1px solid #abc0b9}
+.stats b{font:normal 2.25rem/1.2 Georgia,serif;display:block;color:#006458}.stats span{font-size:.88rem}
+.lab{background:#103334;color:#faf8f0;padding:clamp(1rem,4vw,2rem);margin-top:1.4rem;border-radius:7px}.lab small{color:#a7ded2}
+select{padding:.7em;font:inherit;color:inherit;background:#103334;max-width:100%;border:1px solid #8eb7af;border-radius:4px}
+.bar{display:flex;gap:2px;height:2.4rem;margin:1.6rem 0 1rem}.bar span{display:block;flex:1}
+.key{display:flex;flex-wrap:wrap;gap:.6em 1.3em;font-size:.9rem}.key span:before{content:'';display:inline-block;background:var(--c);width:.7em;height:.7em;margin-right:.45em}
+#note{margin-bottom:0;min-height:3.1em}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.92em;font-variant-numeric:tabular-nums}
+th,td{text-align:right;border-bottom:1px solid #c6d3ce;padding:.65em .35em;white-space:nowrap}th:first-child{text-align:left}tfoot{font-weight:bold;color:#006458}
+aside{border-left:3px solid #af6a23;padding:0 1rem;margin:1.7rem 0}code{font-size:.9em}footer{margin-top:2rem;border-top:1px solid #abc0b9;border-bottom:0}
+@media(max-width:630px){.stats{grid-template-columns:repeat(2,1fr)}header{padding-top:2rem}.lab select{width:100%}body{font-size:16px}}
+</style>
+<main>
+<nav><a href="root-024.html">← ROOT-024</a><span>OaSIs / Creators’ Pool</span></nav>
+<header><div class="label">ROOT-025 &nbsp; / &nbsp; Constitutional financial authorization</div>
+<h1>Who can authorize<br>a payment?</h1>
+<p class="lede">An issuer records an approved obligation before requests arrive. Anton checks each request against that record. Even a request that arrives first can be refused.</p></header>
+<div class="stats"><div><b>521 / 521</b><span>Checks passed</span></div><div><b>40</b><span>Concurrent trials</span></div><div><b>320</b><span>Initial requests</span></div><div><b>0</b><span>Unauthorized debits</span></div></div>
+<h2>Eight requests at a time</h2>
+<p>Choose a tested case. Each block represents one response in a single trial. The blocks are grouped by outcome. All eight trials of each case produced the same counts.</p>
+<section class="lab" aria-label="Trial outcomes">
+<div class="row"><label for="scenario"><small>Test case</small></label><select id="scenario">
+<option>Two claims, $200 available</option><option>Two claims, $400 available</option><option>Wrong amount</option><option>Approval revoked</option><option>One cent short</option></select></div>
+<div class="bar" aria-hidden="true"></div><div aria-live="polite"><div class="key"></div><p id="note"></p></div>
+</section>
+<h2>What the ledger recorded</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Eight trials each</th><th>Commit</th><th>Ack</th><th>Refuse</th><th>Unfunded</th></tr></thead>
+<tbody>
+<tr><th>Two claims · $200</th><td>8</td><td>24</td><td>0</td><td>32</td></tr>
+<tr><th>Two claims · $400</th><td>16</td><td>48</td><td>0</td><td>0</td></tr>
+<tr><th>Wrong amount</th><td>8</td><td>24</td><td>32</td><td>0</td></tr>
+<tr><th>Approval revoked</th><td>0</td><td>0</td><td>64</td><td>0</td></tr>
+<tr><th>One cent short</th><td>0</td><td>0</td><td>0</td><td>64</td></tr>
+</tbody><tfoot><tr><th>All 320 requests</th><td>32</td><td>96</td><td>96</td><td>96</td></tr></tfoot></table></div>
+<p>Only a commit moves money within this simulation. An acknowledgment confirms a matching receipt. A refusal means the request lacks an active matching approval. An unfunded request matches an approval but exceeds available cash.</p>
+<aside><strong>Open question for ROOT-026</strong><p>With $200 available for two approved $200 obligations, whichever transaction obtained the write lock first could settle. How should the pool choose a priority before the requests arrive?</p></aside>
+<h2>One transaction per decision</h2>
+<p>The key combines participant, month and payment category. Inside <code>BEGIN IMMEDIATE</code>, the worker checks the exact approved cents and active status, looks for an existing receipt, then conditionally debits the pool and records a receipt. A failed receipt insert rolls back the debit.</p>
+<p>We reopened every trial database and repeated all 320 requests. No retry changed a balance, approval or receipt. Separate controls covered invalid amounts, unknown keys, revocation after settlement and an interrupted insert. The 521 checks comprise 480 trial checks and 41 controls.</p>
+<p><strong>Scope.</strong> The simulation uses Python, SQLite, eight local processes and preloaded synthetic approvals. It assumes a trusted issuer. Issuer authentication, real accounts, external transfers and a fair funding queue remain open.</p>
+<h2>Reproduce the result</h2>
+<p>Run <code>python3 root-025.py</code> with Python 3.12 and SQLite 3.37 or later. The script creates temporary databases. The published results include the source digest and a separate rerun of ROOT-015 through ROOT-024 at <a href="https://github.com/DavidWise01/oasis/commit/ffdb31b1142972ab09cde66c808c5652fc741375">ffdb31b1</a>. All ten reproduced their reported counts. Those reruns establish what the published programs produced in this environment.</p>
+<footer><a href="root-025.py">Python source</a><a href="root-025-results.json">Results &amp; reruns</a><span>Hegemonic · Diodic · Temporal</span></footer>
+</main>
+<script>
+const pick=document.querySelector('select'),bar=document.querySelector('.bar'),key=document.querySelector('.key');
+const notes=[
+'Two approved $200 claims share $200. One settles, three repeats acknowledge its receipt and the other four requests remain unfunded.',
+'Each participant receives one $200 settlement. Six repeats acknowledge the two receipts.',
+'Four requests ask for $200.01 against a $200 approval. All four are refused. The correct amount settles once.',
+'The issuer revoked approval before the trial. All eight requests are refused and the pool retains its $200.',
+'The pool has $199.99 for a $200 obligation. All eight requests remain unfunded. The pool retains every cent.'
+];
+function show(){
+ const i=pick.selectedIndex, cells=document.querySelector('tbody').rows[i].cells;
+ bar.replaceChildren();key.replaceChildren();
+ ['Commit','Ack','Refuse','Unfunded'].forEach((name,j)=>{
+  const color=['#75e0c6','#bbb4fa','#ffaf84','#eed68a'][j],n=Number(cells[j+1].textContent)/8;
+  for(let k=0;k<n;k++){const el=document.createElement('span');el.style.background=color;bar.append(el)}
+  const label=document.createElement('span');label.style.setProperty('--c',color);label.textContent=name+' '+n;key.append(label)
+ });
+ document.getElementById('note').textContent=notes[i]
+}
+pick.addEventListener('change',show);show()
+</script>
+</html>

@@ -1,0 +1,102 @@
+{
+  "qualification": {
+    "bound": "ROOT-025",
+    "checks": {
+      "ack_matches_receipt": 40,
+      "authorization_preserved": 40,
+      "capital_conserved": 40,
+      "control_decision": 19,
+      "control_effect": 4,
+      "control_unchanged": 15,
+      "decision_counts": 40,
+      "every_commit_authorized": 40,
+      "injected_abort": 1,
+      "integrity": 40,
+      "receipts_match_commits": 40,
+      "refusal_matches_policy": 40,
+      "reopened_decisions": 40,
+      "reopened_unchanged": 40,
+      "revocation_retains_history": 1,
+      "rollback_after_debit": 1,
+      "unfunded_has_no_receipt": 40,
+      "unique_per_obligation": 40
+    },
+    "concurrent_trials": 40,
+    "failures": 0,
+    "passed": 521,
+    "processes": 8,
+    "python": "3.12.16",
+    "race_outcomes": {
+      "both_funded": {
+        "ACK": 48,
+        "COMMIT": 16
+      },
+      "mixed": {
+        "ACK": 24,
+        "COMMIT": 8,
+        "REFUSE": 32
+      },
+      "revoked": {
+        "REFUSE": 64
+      },
+      "shared_funds": {
+        "ACK": 24,
+        "COMMIT": 8,
+        "UNFUNDED": 32
+      },
+      "short_by_one_cent": {
+        "UNFUNDED": 64
+      }
+    },
+    "race_requests": 320,
+    "reopened_retries": 320,
+    "source_sha256": "ddf450a22c872a812dec4c66a751d01b607d32dd426547f3762717e2f8561cbc",
+    "sqlite": "3.55.0"
+  },
+  "historical_rerun": {
+    "ref": "ffdb31b1142972ab09cde66c808c5652fc741375",
+    "method": "For each pinned HTML file, decode the first pre block using html.unescape, run under python3 -I -c with assertions enabled and capture stdout. All exit codes were zero. Fresh reproduction only.",
+    "files": {
+      "root-015.html": {
+        "git_blob": "7c44035be96ed2d52fc801cfd08a215cc7850a18",
+        "stdout": "183315"
+      },
+      "root-016.html": {
+        "git_blob": "aabd1d3f0dd8d6373d1ad3b9f60700bcf984463f",
+        "stdout": "10496 52480"
+      },
+      "root-017.html": {
+        "git_blob": "b6872317ada2eb41c8bede3c6f7c2a5038de18fe",
+        "stdout": "8448 42240"
+      },
+      "root-018.html": {
+        "git_blob": "884ce06eb858efb3a4bcc4674deb5a12c79e4459",
+        "stdout": "12288 61440"
+      },
+      "root-019.html": {
+        "git_blob": "a4ce573707817ca592dadca0d941248840fa2730",
+        "stdout": "768"
+      },
+      "root-020.html": {
+        "git_blob": "04a94018d92fb09987cf5eba014ae9a444abf793",
+        "stdout": "1152"
+      },
+      "root-021.html": {
+        "git_blob": "f15212105c6e3e2c92bf8e36219e8e4fc80ea7ab",
+        "stdout": "120"
+      },
+      "root-022.html": {
+        "git_blob": "77613d1d104aec3d5c457d37b492bba0269e2072",
+        "stdout": "histories 256 assertions 4608"
+      },
+      "root-023.html": {
+        "git_blob": "ae9af3c677b8b2c1b7badc5d96022d05ccf6588c",
+        "stdout": "1280 {'COMMIT': 256, 'ACK': 32, 'REFUSE': 224}"
+      },
+      "root-024.html": {
+        "git_blob": "585ecf4f82b7078525804020c19b65dcab58f8e5",
+        "stdout": "120 {'COMMIT': 24, 'ACK': 120, 'REFUSE': 48}"
+      }
+    }
+  }
+}
