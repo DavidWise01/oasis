@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>ROOT-019</title><h1>Durable economic identity</h1><p><a href="root-018.html">Predecessor</a></p><p>Executed Python SQLite qualification: 64 independent databases, 192 reopen observations, 768 assertions passed. Integer credit units are synthetic, not actual payments. Inactivity preserves prior credit. No crash injection or exit settlement tested.</p><pre>import sqlite3,tempfile,itertools
+from pathlib import Path
+n=0
+with tempfile.TemporaryDirectory() as d:
+ for a,b,c in itertools.product(range(4),repeat=3):
+  p=Path(d)/f'{a}{b}{c}.db'; db=sqlite3.connect(p);db.execute('create table receipts(t integer primary key, credit integer, active integer)');db.commit(); credit=0
+  for t,w in enumerate((a,b,c)):
+   credit+=w;db.execute('insert into receipts values(?,?,?)',(t,credit,int(w&gt;0)));db.commit();db.close();db=sqlite3.connect(p)
+   assert db.execute('select credit from receipts where t=?',(t,)).fetchone()[0]==credit
+   assert db.execute('select count(*) from receipts').fetchone()[0]==t+1
+   assert db.execute('pragma integrity_check').fetchone()[0]=='ok'
+   db.execute('insert into receipts values(?,?,?)',(t+100,999,0));db.rollback()
+   assert db.execute('select count(*) from receipts').fetchone()[0]==t+1
+   n+=4
+  db.close()
+print(n)</pre><p>Next: exact fractional persistence and atomic settlement. Prior execution claims in ROOT-015–018 were not independently verified.</p></html>
