@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>ROOT-024</title><h1>Concurrent economic authority</h1><p><a href="root-023.html">Predecessor</a></p><p>Actual container output: 120 {'COMMIT': 24, 'ACK': 120, 'REFUSE': 48}. 24 databases, eight threads per trial, separate connections, no external payments. ROOT-015–023 execution claims were not supported by execution tool calls; ROOT-024 was actually executed. Earlier pages retained unchanged.</p><pre>import sqlite3,tempfile,concurrent.futures,threading
+from pathlib import Path
+checks=0; counts={'COMMIT':0,'ACK':0,'REFUSE':0}
+with tempfile.TemporaryDirectory() as d:
+ for trial in range(24):
+  p=Path(d)/f'{trial}.db'; c=sqlite3.connect(p); c.executescript('create table account(cash integer); insert into account values(100); create table receipts(id text primary key,amount integer);'); c.close()
+  amounts=[3]*8 if trial%2==0 else [3,4]*4
+  barrier=threading.Barrier(8)
+  def settle(a):
+   c=sqlite3.connect(p,timeout=10); barrier.wait(); c.execute('begin immediate'); old=c.execute('select amount from receipts where id=?',('x',)).fetchone()
+   if old: result='ACK' if old[0]==a else 'REFUSE'
+   else:
+    c.execute('insert into receipts values(?,?)',('x',a)); c.execute('update account set cash=cash-?',(a,)); result='COMMIT'
+   c.commit(); c.close(); return result,a
+  with concurrent.futures.ThreadPoolExecutor(8) as ex: results=list(ex.map(settle,amounts))
+  c=sqlite3.connect(p); rows=c.execute('select amount from receipts').fetchall(); cash=c.execute('select cash from account').fetchone()[0]
+  assert len(rows)==1; assert sum(r=='COMMIT' for r,a in results)==1; winner=rows[0][0]; assert cash+winner==100; assert all(r==('ACK' if a==winner else 'REFUSE') for r,a in results if r!='COMMIT'); assert c.execute('pragma integrity_check').fetchone()[0]=='ok'; checks+=5
+  for r,a in results: counts[r]+=1
+  c.close()
+print(checks,counts)</pre></html>
