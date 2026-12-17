@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>ROOT-020</title><h1>Atomic economic settlement</h1><p><a href="root-019.html">Predecessor</a></p><p>Actual local execution returned 1152 assertions, 64 databases, 192 settlements. Single synthetic account, one-third of inflow earned, exact fractions, explicit rollback and reopen. No external payment or forced crash tested. Prior ROOT-015–019 execution claims lack independently observed execution evidence; treat as unverified.</p><pre>import sqlite3,tempfile,itertools
+from fractions import Fraction as F
+from pathlib import Path
+n=0
+with tempfile.TemporaryDirectory() as d:
+ for k,(a,b,c) in enumerate(itertools.product(range(4),repeat=3)):
+  p=Path(d)/f'{k}.db'; db=sqlite3.connect(p)
+  db.execute('create table ledger(t integer primary key,cash integer,paid integer,num integer,den integer)');db.execute('insert into ledger values(0,0,0,0,1)');db.commit()
+  for t,w in enumerate((a,b,c),1):
+   old=db.execute('select * from ledger order by t desc limit 1').fetchone(); credit=F(old[3],old[4])+F(w,3); pay=int(credit); credit-=pay; cash=old[1]+w-pay; row=(t,cash,old[2]+pay,credit.numerator,credit.denominator)
+   db.execute('insert into ledger values(?,?,?,?,?)',row);db.rollback();assert db.execute('select * from ledger order by t desc limit 1').fetchone()==old;n+=1
+   db.execute('insert into ledger values(?,?,?,?,?)',row);db.commit();db.close();db=sqlite3.connect(p)
+   assert db.execute('select * from ledger order by t desc limit 1').fetchone()==row
+   assert cash+row[2]==sum((a,b,c)[:t]);assert 0&lt;=credit&lt;1;assert cash>=credit;assert db.execute('pragma integrity_check').fetchone()[0]=='ok';n+=5
+  db.close()
+print(n)</pre></html>
