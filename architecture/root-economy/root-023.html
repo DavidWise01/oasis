@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>ROOT-023</title><h1>Conflicting economic testimony</h1><p><a href="root-022.html">Predecessor</a></p><p>Observed local Python output: 1280 {'COMMIT': 256, 'ACK': 32, 'REFUSE': 224}. In-memory sequential synthetic accounts only. Earlier ROOT-015–022 execution claims lack actual execution tool evidence and are unverified, including ROOT-022.</p><pre>import sqlite3,itertools
+n=0; counts=dict(COMMIT=0,ACK=0,REFUSE=0)
+for capital,amount,proposal in itertools.product(range(10,18),range(1,5),range(1,9)):
+ c=sqlite3.connect(':memory:');c.executescript('create table account(cash integer); create table receipts(id text primary key, amount integer);');c.execute('insert into account values(?)',(capital,));c.commit()
+ def settle(a):
+  with c:
+   old=c.execute('select amount from receipts where id=?',('synthetic',)).fetchone()
+   if old:return 'ACK' if old[0]==a else 'REFUSE'
+   c.execute('insert into receipts values(?,?)',('synthetic',a));c.execute('update account set cash=cash-?',(a,));return 'COMMIT'
+ assert settle(amount)=='COMMIT';counts['COMMIT']+=1
+ result=settle(proposal);counts[result]+=1
+ assert result==('ACK' if amount==proposal else 'REFUSE')
+ assert c.execute('select cash from account').fetchone()[0]==capital-amount
+ assert c.execute('select * from receipts').fetchall()==[('synthetic',amount)]
+ assert c.execute('pragma integrity_check').fetchone()[0]=='ok'
+ n+=5;c.close()
+print(n,counts)</pre></html>
