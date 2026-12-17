@@ -1,0 +1,74 @@
+{
+  "generation": "R47G-R22R18",
+  "scope": "local structural validation of recovered JSON receipts, not recovery harness execution",
+  "receipt_count": 12,
+  "structural_pass": 12,
+  "reported_assertions": 108,
+  "trial_12": "HOLD",
+  "executable_provenance": "HOLD",
+  "physical_power_loss": "UNVERIFIED",
+  "independent_custody": "HOLD",
+  "external_finality": "HOLD",
+  "receipts": [
+    {
+      "trial": 0,
+      "filename": "r47g_r22r3-trial-00.json",
+      "sha256": "e630d5b1a644d643763fdaf49036d7fd71ae5042ecd2a9d1c446c74bba44ea8f"
+    },
+    {
+      "trial": 1,
+      "filename": "r47g_r22r3-trial-01.json",
+      "sha256": "1971371b76de5a0f9ed380fd843153cf10dfdd09ef631ac6dbb6497e8f2525c0"
+    },
+    {
+      "trial": 2,
+      "filename": "r47g_r22r3-trial-02.json",
+      "sha256": "afed90ed1bbc9f3d662dd6fee8d4512354ff9a31bbb4a67e1149854838acad86"
+    },
+    {
+      "trial": 3,
+      "filename": "r47g_r22r3-trial-03.json",
+      "sha256": "5479f47ccc06db7bffdd96bc80492e10f4460d2d48a24dd2b2d8affbd65b9d65"
+    },
+    {
+      "trial": 4,
+      "filename": "r47g_r22r3-trial-04.json",
+      "sha256": "fa7f71ed8784cdaa3fb068220c78293e2fb71de443e9f999e91f1d5545e30422"
+    },
+    {
+      "trial": 5,
+      "filename": "r47g_r22r3-trial-05.json",
+      "sha256": "440663c78d2addfca541275e2b0513a125c0af5d8ad8f7d27c54a6b0361dd848"
+    },
+    {
+      "trial": 6,
+      "filename": "r47g_r22r3-trial-06.json",
+      "sha256": "a262e6ee5d62fb5bbf85ee12d2e7129094f2df4eb4fdabe112bb6420ee269dc8"
+    },
+    {
+      "trial": 7,
+      "filename": "r47g_r22r3-trial-07.json",
+      "sha256": "b96a2dd1f69ed2b9d7938c72ad19ee59a4e66b48bee9d21737919fb566e4b4c7"
+    },
+    {
+      "trial": 8,
+      "filename": "r47g_r22r3-trial-08.json",
+      "sha256": "f9d5dbbbec49bb68fdefd8bcd241303bf3fdf5a78c11f5228bb24b8f9f2fff30"
+    },
+    {
+      "trial": 9,
+      "filename": "r47g_r22r3-trial-09.json",
+      "sha256": "8fa72ee727fdbca30aecb0639e8a25cd2f4da8bc12060b3951e60644b3ab135c"
+    },
+    {
+      "trial": 10,
+      "filename": "r47g_r22r3-trial-10.json",
+      "sha256": "c40c46f43e64a18fd89fba61bc0fb9fdc671fd9b005a16d9769a79cc3e947975"
+    },
+    {
+      "trial": 11,
+      "filename": "r47g_r22r3-trial-11.json",
+      "sha256": "d2e1c03e7f6253aea02c2738edddbf238d2605cf622917e2a065e21b13408f09"
+    }
+  ]
+}
